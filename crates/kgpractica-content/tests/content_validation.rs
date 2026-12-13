@@ -1,0 +1,714 @@
+//! Content validation integration tests. Each test copies the `valid-full` fixture course,
+//! breaks exactly one rule, and asserts the diagnostic code that must be reported.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use kgpractica_content::diagnostics::{ContentDiagnostics, Severity};
+use kgpractica_content::loader::{LoadOutcome, app_version, load_course};
+use serde_json::{Value, json};
+
+fn fixture() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../test-fixtures/courses/valid-full")
+}
+
+fn copy_dir(from: &Path, to: &Path) {
+    fs::create_dir_all(to).unwrap();
+    for entry in fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let target = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copy_dir(&entry.path(), &target);
+        } else {
+            fs::copy(entry.path(), target).unwrap();
+        }
+    }
+}
+
+struct Course {
+    _dir: tempfile::TempDir,
+    root: PathBuf,
+}
+
+impl Course {
+    fn new() -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("course");
+        copy_dir(&fixture(), &root);
+        Self { _dir: dir, root }
+    }
+
+    fn path(&self, rel: &str) -> PathBuf {
+        self.root.join(rel)
+    }
+
+    fn write(&self, rel: &str, contents: impl AsRef<[u8]>) {
+        let path = self.path(rel);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, contents).unwrap();
+    }
+
+    fn read(&self, rel: &str) -> String {
+        fs::read_to_string(self.path(rel)).unwrap()
+    }
+
+    fn json(&self, rel: &str) -> Value {
+        serde_json::from_str(&self.read(rel)).unwrap()
+    }
+
+    fn edit_json(&self, rel: &str, edit: impl FnOnce(&mut Value)) {
+        let mut value = self.json(rel);
+        edit(&mut value);
+        self.write(rel, serde_json::to_string_pretty(&value).unwrap());
+    }
+
+    fn edit_text(&self, rel: &str, edit: impl FnOnce(String) -> String) {
+        let text = self.read(rel);
+        self.write(rel, edit(text));
+    }
+
+    fn load(&self) -> LoadOutcome {
+        load_course(&self.root, &app_version())
+    }
+}
+
+const M1: &str = "modules/m1-basics";
+const LESSON1: &str = "modules/m1-basics/lesson.md";
+const ACTS1: &str = "modules/m1-basics/activities.json";
+
+fn errors(diags: &ContentDiagnostics) -> Vec<String> {
+    diags
+        .diagnostics
+        .iter()
+        .filter(|d| d.severity == Severity::Error)
+        .map(|d| d.code.clone())
+        .collect()
+}
+
+/// Asserts the course is rejected and `code` is among the errors.
+#[track_caller]
+fn assert_rejected(course: &Course, code: &str) -> ContentDiagnostics {
+    let outcome = course.load();
+    let errs = errors(&outcome.diagnostics);
+    assert!(outcome.model.is_none(), "course with error should not load");
+    assert!(
+        errs.iter().any(|c| c == code),
+        "expected `{code}`, got:\n{}",
+        outcome
+            .diagnostics
+            .diagnostics
+            .iter()
+            .map(|d| d.to_string())
+            .collect::<Vec<_>>()
+            .join("\n")
+    );
+    outcome.diagnostics
+}
+
+fn append_lesson(course: &Course, extra: &str) {
+    course.edit_text(LESSON1, |t| format!("{t}\n{extra}\n"));
+}
+
+// ---- The fixture itself ------------------------------------------------------------------
+
+#[test]
+fn valid_fixture_loads_cleanly() {
+    let outcome = Course::new().load();
+    assert!(
+        outcome.diagnostics.diagnostics.is_empty(),
+        "{:#?}",
+        outcome.diagnostics
+    );
+    let model = outcome.model.expect("valid course loads");
+    assert_eq!(model.modules.len(), 2);
+    assert_eq!(model.modules[0].descriptor.id, "m1-basics");
+    assert_eq!(model.modules[0].activities.len(), 13);
+    assert_eq!(model.modules[1].datasets, vec!["shop".to_owned()]);
+}
+
+#[test]
+fn missing_root_is_reported() {
+    let outcome = load_course(Path::new("definitely/not/here"), &app_version());
+    assert_eq!(errors(&outcome.diagnostics), vec!["root_unreadable"]);
+}
+
+// ---- Tree-level rules --------------------------------------------------------------------
+
+#[test]
+fn submissions_folder_is_reserved() {
+    let c = Course::new();
+    c.write("submissions/snapshot.json", "{}");
+    assert_rejected(&c, "reserved_submissions_folder");
+}
+
+#[test]
+fn git_directory_is_ignored() {
+    let c = Course::new();
+    c.write(".git/HEAD", "ref: refs/heads/main\n");
+    assert!(c.load().model.is_some());
+}
+
+#[cfg(windows)]
+#[test]
+fn junctions_are_rejected() {
+    let c = Course::new();
+    let outside = tempfile::tempdir().unwrap();
+    let out = std::process::Command::new("cmd")
+        .args(["/C", "mklink", "/J"])
+        .arg(c.root.join("assets").join("linked"))
+        .arg(outside.path())
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    assert_rejected(&c, "symlink_not_allowed");
+}
+
+#[cfg(unix)]
+#[test]
+fn symlinks_are_rejected() {
+    let c = Course::new();
+    std::os::unix::fs::symlink("/etc/hosts", c.path("assets/hosts.png")).unwrap();
+    assert_rejected(&c, "symlink_not_allowed");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn case_colliding_paths_are_rejected() {
+    let c = Course::new();
+    c.write("assets/images/Diagram.png", "x");
+    assert_rejected(&c, "case_colliding_paths");
+}
+
+#[test]
+fn oversized_lesson_is_rejected() {
+    let c = Course::new();
+    c.write(LESSON1, "word ".repeat(120_000));
+    assert_rejected(&c, "file_too_large");
+}
+
+// ---- Manifest, schema, versions, features ------------------------------------------------
+
+#[test]
+fn invalid_json_reports_position() {
+    let c = Course::new();
+    c.write(
+        "manifest.json",
+        "{\n  \"schema_version\": \"1.0\",\n  oops\n}",
+    );
+    let diags = assert_rejected(&c, "invalid_json");
+    assert!(
+        diags.diagnostics[0]
+            .location
+            .as_deref()
+            .unwrap()
+            .starts_with("line 3")
+    );
+}
+
+#[test]
+fn schema_violation_points_at_field() {
+    let c = Course::new();
+    c.edit_json("manifest.json", |m| m["content_id"] = json!("Not A Slug"));
+    let diags = assert_rejected(&c, "schema_violation");
+    assert!(
+        diags
+            .diagnostics
+            .iter()
+            .any(|d| d.location.as_deref() == Some("/content_id"))
+    );
+}
+
+#[test]
+fn unknown_schema_version_is_rejected() {
+    let c = Course::new();
+    c.edit_json("manifest.json", |m| m["schema_version"] = json!("2.0"));
+    assert_rejected(&c, "schema_violation");
+}
+
+#[test]
+fn newer_app_required() {
+    let c = Course::new();
+    c.edit_json("manifest.json", |m| {
+        m["minimum_app_version"] = json!("99.0.0")
+    });
+    assert_rejected(&c, "app_version_too_old");
+}
+
+#[test]
+fn undeclared_feature_is_rejected() {
+    let c = Course::new();
+    c.edit_json("manifest.json", |m| {
+        m["required_features"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|f| f != "activity:tdd@1");
+    });
+    assert_rejected(&c, "feature_undeclared");
+}
+
+#[test]
+fn unknown_activity_type_is_never_skipped() {
+    let c = Course::new();
+    c.edit_json("manifest.json", |m| {
+        m["required_features"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!("activity:hologram@1"))
+    });
+    c.edit_json(ACTS1, |a| {
+        a.as_array_mut()
+            .unwrap()
+            .push(json!({"id": "holo", "type": "hologram", "version": 1}))
+    });
+    let diags = assert_rejected(&c, "feature_unsupported");
+    assert!(
+        diags
+            .diagnostics
+            .iter()
+            .any(|d| d.message.contains("activity:hologram@1"))
+    );
+}
+
+#[test]
+fn unsupported_activity_version_is_rejected() {
+    let c = Course::new();
+    c.edit_json(ACTS1, |a| a[0]["version"] = json!(2));
+    let diags = assert_rejected(&c, "feature_undeclared");
+    assert!(
+        diags
+            .diagnostics
+            .iter()
+            .any(|d| d.message.contains("activity:multiple-choice@2"))
+    );
+}
+
+#[test]
+fn unused_feature_is_only_a_warning() {
+    let c = Course::new();
+    c.edit_text("modules/m2-data/lesson.md", |t| {
+        t.replace(":::animation{src=\"assets/animations/sort.json\" alt=\"Bars swapping places as they are sorted\" loop=\"false\"}\n:::\n", "")
+    });
+    let outcome = c.load();
+    assert!(outcome.model.is_some(), "{:#?}", outcome.diagnostics);
+    assert_eq!(outcome.diagnostics.codes(), vec!["feature_unused"]);
+}
+
+// ---- Course and module structure ---------------------------------------------------------
+
+#[test]
+fn module_id_must_match_course_entry() {
+    let c = Course::new();
+    c.edit_json(&format!("{M1}/module.json"), |m| {
+        m["id"] = json!("other-id")
+    });
+    assert_rejected(&c, "id_mismatch");
+}
+
+#[test]
+fn duplicate_module_order_is_rejected() {
+    let c = Course::new();
+    c.edit_json("course.json", |m| m["modules"][1]["order"] = json!(1));
+    assert_rejected(&c, "duplicate_order");
+}
+
+#[test]
+fn module_paths_cannot_escape() {
+    let c = Course::new();
+    c.edit_json(&format!("{M1}/module.json"), |m| {
+        m["lesson_file"] = json!("../../manifest.json")
+    });
+    assert_rejected(&c, "schema_violation");
+    let c = Course::new();
+    c.edit_json("course.json", |m| {
+        m["modules"][0]["path"] = json!("modules/../modules/m1-basics")
+    });
+    assert_rejected(&c, "invalid_path");
+}
+
+#[test]
+fn prerequisite_cycle_is_rejected() {
+    let c = Course::new();
+    c.edit_json(&format!("{M1}/module.json"), |m| {
+        m["prerequisites"] = json!(["m2-data"])
+    });
+    assert_rejected(&c, "prerequisite_cycle");
+}
+
+#[test]
+fn unknown_prerequisite_is_rejected() {
+    let c = Course::new();
+    c.edit_json(&format!("{M1}/module.json"), |m| {
+        m["prerequisites"] = json!(["nope"])
+    });
+    assert_rejected(&c, "unknown_reference");
+}
+
+#[test]
+fn required_activity_must_exist() {
+    let c = Course::new();
+    c.edit_json(&format!("{M1}/module.json"), |m| {
+        m["completion"]["required_activities"] = json!(["missing"])
+    });
+    assert_rejected(&c, "unknown_reference");
+}
+
+#[test]
+fn assessment_references_are_checked() {
+    let c = Course::new();
+    c.edit_json(&format!("{M1}/assessment.json"), |a| {
+        a["questions"] = json!([
+            {"activity_id": "missing", "points": 1, "required": true},
+            {"activity_id": "mc-1", "points": 1, "required": true},
+            {"activity_id": "mc-1", "points": 1, "required": true}
+        ]);
+    });
+    let diags = assert_rejected(&c, "unknown_reference");
+    assert!(diags.codes().contains(&"duplicate_id"));
+}
+
+// ---- Activities ---------------------------------------------------------------------------
+
+#[test]
+fn activity_schema_errors_point_at_the_item() {
+    let c = Course::new();
+    c.edit_json(ACTS1, |a| a[1]["options"] = json!("not a list"));
+    let diags = assert_rejected(&c, "schema_violation");
+    assert!(
+        diags
+            .diagnostics
+            .iter()
+            .any(|d| d.location.as_deref() == Some("/1/options")),
+        "{diags:#?}"
+    );
+}
+
+#[test]
+fn duplicate_activity_ids_are_rejected() {
+    let c = Course::new();
+    c.edit_json(ACTS1, |a| a[1]["id"] = json!("mc-1"));
+    assert_rejected(&c, "duplicate_id");
+}
+
+#[test]
+fn correct_option_must_exist() {
+    let c = Course::new();
+    c.edit_json(ACTS1, |a| a[0]["correct_option"] = json!("zzz"));
+    assert_rejected(&c, "unknown_reference");
+}
+
+#[test]
+fn blanks_must_match_template() {
+    let c = Course::new();
+    c.edit_json(ACTS1, |a| a[2]["template"] = json!("x {{other}} 1"));
+    assert_rejected(&c, "inconsistent_activity");
+}
+
+#[test]
+fn ordering_must_be_a_permutation() {
+    let c = Course::new();
+    c.edit_json(ACTS1, |a| a[4]["correct_order"] = json!(["i1", "i2"]));
+    assert_rejected(&c, "inconsistent_activity");
+}
+
+#[test]
+fn matching_pairs_reference_items() {
+    let c = Course::new();
+    c.edit_json(ACTS1, |a| a[3]["pairs"][0]["right"] = json!("r9"));
+    assert_rejected(&c, "unknown_reference");
+}
+
+#[test]
+fn check_snippets_are_python_only() {
+    let c = Course::new();
+    c.edit_json(ACTS1, |a| a[7]["tests"][0]["check"] = json!("assert True"));
+    assert_rejected(&c, "inconsistent_activity");
+}
+
+#[test]
+fn float_compare_needs_tolerance() {
+    let c = Course::new();
+    c.edit_json(ACTS1, |a| {
+        a[7]["tests"][1]
+            .as_object_mut()
+            .unwrap()
+            .remove("tolerance");
+    });
+    assert_rejected(&c, "schema_violation");
+}
+
+#[test]
+fn sql_activities_need_existing_dataset() {
+    let c = Course::new();
+    c.edit_json("modules/m2-data/activities.json", |a| {
+        a[1]["dataset"] = json!("warehouse")
+    });
+    assert_rejected(&c, "unknown_reference");
+}
+
+#[test]
+fn sql_expected_rows_match_columns() {
+    let c = Course::new();
+    c.edit_json("modules/m2-data/activities.json", |a| {
+        a[1]["expected"]["rows"] = json!([["Book", 12.0]])
+    });
+    assert_rejected(&c, "inconsistent_activity");
+}
+
+#[test]
+fn verbose_regex_flag_is_python_only() {
+    let c = Course::new();
+    c.edit_json(ACTS1, |a| a[11]["flavor"] = json!("javascript"));
+    assert_rejected(&c, "inconsistent_activity");
+}
+
+#[test]
+fn code_language_requires_its_runtime() {
+    let c = Course::new();
+    c.edit_json("manifest.json", |m| {
+        m["required_features"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|f| f != "runtime:c@1");
+    });
+    assert_rejected(&c, "feature_undeclared");
+}
+
+// ---- Lesson Markdown ----------------------------------------------------------------------
+
+#[test]
+fn unknown_directive_is_rejected() {
+    let c = Course::new();
+    append_lesson(&c, ":::script{src=\"x.js\"}\n:::");
+    assert_rejected(&c, "unknown_directive");
+}
+
+#[test]
+fn leaf_directives_are_rejected() {
+    let c = Course::new();
+    append_lesson(&c, "::embed{src=\"x\"}");
+    assert_rejected(&c, "unknown_directive");
+}
+
+#[test]
+fn directive_attributes_are_strict() {
+    let c = Course::new();
+    append_lesson(&c, ":::callout{type=\"danger\"}\nText\n:::");
+    assert_rejected(&c, "invalid_directive");
+    let c = Course::new();
+    append_lesson(&c, ":::callout{type=\"tip\" onclick=\"x\"}\nText\n:::");
+    assert_rejected(&c, "invalid_directive");
+}
+
+#[test]
+fn unclosed_directive_is_rejected() {
+    let c = Course::new();
+    append_lesson(&c, ":::callout{type=\"tip\"}\nNever closed");
+    assert_rejected(&c, "unclosed_block");
+}
+
+#[test]
+fn image_rules() {
+    let cases = [
+        (
+            ":::image{src=\"assets/images/diagram.png\" alt=\"\"}\n:::",
+            "invalid_directive",
+        ),
+        (
+            ":::image{src=\"../outside.png\" alt=\"x\"}\n:::",
+            "invalid_path",
+        ),
+        (
+            ":::image{src=\"assets/images/missing.png\" alt=\"x\"}\n:::",
+            "file_missing",
+        ),
+        (
+            ":::image{src=\"assets/transcripts/intro.md\" alt=\"x\"}\n:::",
+            "invalid_asset",
+        ),
+        ("![Remote](https://example.org/a.png)", "disallowed_url"),
+        ("![](assets/images/diagram.png)", "invalid_asset"),
+    ];
+    for (markdown, code) in cases {
+        let c = Course::new();
+        append_lesson(&c, markdown);
+        assert_rejected(&c, code);
+    }
+}
+
+#[test]
+fn image_content_must_match_extension() {
+    let c = Course::new();
+    c.write("assets/images/diagram.png", "<script>alert(1)</script>");
+    assert_rejected(&c, "invalid_asset");
+}
+
+#[test]
+fn link_schemes_are_restricted() {
+    for markdown in [
+        "[x](javascript:alert(1))",
+        "[x](http://example.org)",
+        "<javascript:alert(1)>",
+        "[x](data:text/html,hi)",
+    ] {
+        let c = Course::new();
+        append_lesson(&c, markdown);
+        assert_rejected(&c, "disallowed_url");
+    }
+}
+
+#[test]
+fn broken_relative_link_is_rejected() {
+    let c = Course::new();
+    append_lesson(&c, "[missing](docs/nowhere.md)");
+    assert_rejected(&c, "file_missing");
+}
+
+#[test]
+fn links_inside_inline_code_are_ignored() {
+    let c = Course::new();
+    append_lesson(&c, "Write `[x](javascript:void)` literally.");
+    assert!(c.load().model.is_some());
+}
+
+#[test]
+fn mermaid_rules() {
+    let c = Course::new();
+    append_lesson(
+        &c,
+        "```mermaid\ngraph TD\n  A --> B\n  click A callback\n```\n\nText.",
+    );
+    assert_rejected(&c, "invalid_directive");
+
+    let c = Course::new();
+    append_lesson(
+        &c,
+        "```mermaid\n%%{init: {'securityLevel': 'loose'}}%%\ngraph TD\n  A --> B\n```\n\nText.",
+    );
+    assert_rejected(&c, "invalid_directive");
+
+    let c = Course::new();
+    append_lesson(
+        &c,
+        "```mermaid\ngraph TD\n  A --> B\n```\n\n## Next heading",
+    );
+    assert_rejected(&c, "missing_text_description");
+
+    let c = Course::new();
+    let nodes: String = (0..250)
+        .map(|i| format!("  n{i} --> n{}\n", i + 1))
+        .collect();
+    append_lesson(&c, &format!("```mermaid\ngraph TD\n{nodes}```\n\nText."));
+    assert_rejected(&c, "mermaid_limit");
+}
+
+#[test]
+fn only_python_and_sql_can_be_traced() {
+    let c = Course::new();
+    append_lesson(&c, "```c trace\nint main(void) { return 0; }\n```");
+    assert_rejected(&c, "invalid_directive");
+}
+
+#[test]
+fn sql_trace_needs_existing_dataset() {
+    let c = Course::new();
+    c.edit_text("modules/m2-data/lesson.md", |t| {
+        t.replace("dataset=\"shop\"", "dataset=\"nope\"")
+    });
+    assert_rejected(&c, "unknown_reference");
+}
+
+#[test]
+fn media_rules() {
+    let m2 = "modules/m2-data/lesson.md";
+    let c = Course::new();
+    c.edit_text(m2, |t| {
+        t.replace("assets/video/demo.vtt", "assets/video/missing.vtt")
+    });
+    assert_rejected(&c, "file_missing");
+
+    let c = Course::new();
+    c.edit_text(m2, |t| {
+        t.replace("provider=\"youtube\"", "provider=\"dailymotion\"")
+    });
+    assert_rejected(&c, "invalid_directive");
+
+    let c = Course::new();
+    c.write("assets/video/demo.vtt", "not captions");
+    assert_rejected(&c, "invalid_asset");
+
+    let c = Course::new();
+    c.write("assets/video/demo.mp4", "GIF89a fake");
+    assert_rejected(&c, "invalid_asset");
+
+    let c = Course::new();
+    c.write("assets/animations/sort.json", "{\"not\": \"lottie\"}");
+    assert_rejected(&c, "invalid_asset");
+}
+
+#[test]
+fn interactive_data_is_validated() {
+    let c = Course::new();
+    c.edit_json(&format!("{M1}/visualizations/stack-demo.json"), |v| {
+        v["steps"] = json!([])
+    });
+    assert_rejected(&c, "schema_violation");
+
+    let c = Course::new();
+    c.edit_json(&format!("{M1}/visualizations/stack-demo.json"), |v| {
+        v["steps"][0]["state"] = json!({"ghost": {"kind": "stack", "items": []}});
+    });
+    assert_rejected(&c, "unknown_reference");
+
+    let c = Course::new();
+    fs::remove_file(c.path(&format!("{M1}/visualizations/stack-demo.json"))).unwrap();
+    assert_rejected(&c, "file_missing");
+}
+
+#[test]
+fn mermaid_is_not_an_interactive_type() {
+    let c = Course::new();
+    append_lesson(&c, ":::interactive{type=\"mermaid\" id=\"x\"}\n:::");
+    assert_rejected(&c, "invalid_directive");
+}
+
+#[test]
+fn long_sections_warn_but_load() {
+    let c = Course::new();
+    append_lesson(&c, &"lorem ".repeat(450));
+    let outcome = c.load();
+    assert!(outcome.model.is_some());
+    assert!(outcome.diagnostics.codes().contains(&"long_section"));
+}
+
+#[test]
+fn raw_html_warns() {
+    let c = Course::new();
+    append_lesson(&c, "<div>hello</div>");
+    let outcome = c.load();
+    assert!(outcome.model.is_some());
+    assert!(outcome.diagnostics.codes().contains(&"raw_html_ignored"));
+}
+
+#[test]
+fn all_errors_are_reported_together() {
+    let c = Course::new();
+    c.edit_json(ACTS1, |a| a[0]["correct_option"] = json!("zzz"));
+    append_lesson(&c, ":::script\n:::");
+    c.edit_json("manifest.json", |m| {
+        m["required_features"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|f| f != "activity:tdd@1");
+    });
+    let codes = errors(&c.load().diagnostics);
+    for expected in [
+        "unknown_reference",
+        "unknown_directive",
+        "feature_undeclared",
+    ] {
+        assert!(
+            codes.iter().any(|c| c == expected),
+            "{expected} missing from {codes:?}"
+        );
+    }
+}

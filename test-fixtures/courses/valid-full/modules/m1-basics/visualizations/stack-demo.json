@@ -1,0 +1,50 @@
+{
+  "description": "Pushing two values onto a stack.",
+  "structures": [
+    {
+      "id": "s",
+      "kind": "stack",
+      "label": "Stack"
+    }
+  ],
+  "steps": [
+    {
+      "caption": "The stack starts empty.",
+      "state": {
+        "s": {
+          "kind": "stack",
+          "items": []
+        }
+      }
+    },
+    {
+      "caption": "Push 1.",
+      "state": {
+        "s": {
+          "kind": "stack",
+          "items": [
+            1
+          ]
+        }
+      },
+      "highlight": [
+        "s/0"
+      ]
+    },
+    {
+      "caption": "Push 2.",
+      "state": {
+        "s": {
+          "kind": "stack",
+          "items": [
+            1,
+            2
+          ]
+        }
+      },
+      "highlight": [
+        "s/1"
+      ]
+    }
+  ]
+}

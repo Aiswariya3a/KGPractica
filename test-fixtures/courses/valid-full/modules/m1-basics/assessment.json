@@ -1,0 +1,21 @@
+{
+  "id": "m1-check",
+  "title": "Basics checkpoint",
+  "description": "Check your understanding.",
+  "passing_score": 70,
+  "attempt_limit": null,
+  "time_limit_minutes": 20,
+  "shuffle_questions": true,
+  "questions": [
+    {
+      "activity_id": "mc-1",
+      "points": 10,
+      "required": true
+    },
+    {
+      "activity_id": "code-py",
+      "points": 20,
+      "required": false
+    }
+  ]
+}

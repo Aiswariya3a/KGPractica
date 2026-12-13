@@ -1,0 +1,182 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.kgpractica.invalid/v1/viz/dsa.v1.schema.json",
+  "title": "Visualization data: dsa v1",
+  "description": "Authored data-structure steps. Each step gives the full state of every structure plus a caption (ADR-0016, DESIGN section 11).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["structures", "steps", "description"],
+  "properties": {
+    "description": { "$ref": "../common.schema.json#/$defs/text" },
+    "structures": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "label"],
+        "properties": {
+          "id": { "$ref": "../common.schema.json#/$defs/id" },
+          "kind": {
+            "enum": ["array", "linked-list", "stack", "queue", "hash-map", "binary-tree", "graph"]
+          },
+          "label": { "$ref": "../common.schema.json#/$defs/title" }
+        }
+      }
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["caption", "state"],
+        "properties": {
+          "caption": { "type": "string", "minLength": 1, "maxLength": 300 },
+          "state": {
+            "description": "Structure id to its state at this step.",
+            "type": "object",
+            "maxProperties": 4,
+            "additionalProperties": { "$ref": "#/$defs/state" }
+          },
+          "highlight": {
+            "description": "Elements changed in this step, as '<structure-id>/<element-id-or-index>'.",
+            "type": "array",
+            "maxItems": 50,
+            "items": { "type": "string", "maxLength": 140 }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "scalar": { "type": ["string", "number", "boolean", "null"] },
+    "nodeId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,32}$" },
+    "state": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "items"],
+          "properties": {
+            "kind": { "enum": ["array", "stack", "queue"] },
+            "items": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/scalar" } },
+            "pointers": {
+              "description": "Named indices such as i, j, top, front.",
+              "type": "object",
+              "maxProperties": 10,
+              "additionalProperties": { "type": "integer", "minimum": -1, "maximum": 100 }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "nodes", "head"],
+          "properties": {
+            "kind": { "const": "linked-list" },
+            "nodes": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "value", "next"],
+                "properties": {
+                  "id": { "$ref": "#/$defs/nodeId" },
+                  "value": { "$ref": "#/$defs/scalar" },
+                  "next": { "oneOf": [{ "$ref": "#/$defs/nodeId" }, { "type": "null" }] }
+                }
+              }
+            },
+            "head": { "oneOf": [{ "$ref": "#/$defs/nodeId" }, { "type": "null" }] }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "entries"],
+          "properties": {
+            "kind": { "const": "hash-map" },
+            "entries": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["key", "value"],
+                "properties": {
+                  "key": { "$ref": "#/$defs/scalar" },
+                  "value": { "$ref": "#/$defs/scalar" },
+                  "bucket": { "type": "integer", "minimum": 0, "maximum": 100 }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "nodes", "root"],
+          "properties": {
+            "kind": { "const": "binary-tree" },
+            "nodes": {
+              "type": "array",
+              "maxItems": 63,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "value"],
+                "properties": {
+                  "id": { "$ref": "#/$defs/nodeId" },
+                  "value": { "$ref": "#/$defs/scalar" },
+                  "left": { "oneOf": [{ "$ref": "#/$defs/nodeId" }, { "type": "null" }] },
+                  "right": { "oneOf": [{ "$ref": "#/$defs/nodeId" }, { "type": "null" }] }
+                }
+              }
+            },
+            "root": { "oneOf": [{ "$ref": "#/$defs/nodeId" }, { "type": "null" }] }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "nodes", "edges"],
+          "properties": {
+            "kind": { "const": "graph" },
+            "directed": { "type": "boolean", "default": false },
+            "nodes": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id"],
+                "properties": {
+                  "id": { "$ref": "#/$defs/nodeId" },
+                  "label": { "type": "string", "maxLength": 40 }
+                }
+              }
+            },
+            "edges": {
+              "type": "array",
+              "maxItems": 200,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["from", "to"],
+                "properties": {
+                  "from": { "$ref": "#/$defs/nodeId" },
+                  "to": { "$ref": "#/$defs/nodeId" },
+                  "weight": { "type": "number" }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

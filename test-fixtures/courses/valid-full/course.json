@@ -1,0 +1,20 @@
+{
+  "id": "sample-course",
+  "title": "Sample Course",
+  "description": "A fixture course that uses every supported feature.",
+  "subject": "Computing",
+  "language": "en",
+  "version": "1.0.0",
+  "modules": [
+    {
+      "id": "m1-basics",
+      "path": "modules/m1-basics",
+      "order": 1
+    },
+    {
+      "id": "m2-data",
+      "path": "modules/m2-data",
+      "order": 2
+    }
+  ]
+}

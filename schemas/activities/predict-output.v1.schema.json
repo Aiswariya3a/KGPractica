@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.kgpractica.invalid/v1/activities/predict-output.v1.schema.json",
+  "title": "Activity: predict-output v1",
+  "description": "Predict what a program prints.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "type", "version", "prompt", "language", "code", "expected_output"],
+  "properties": {
+    "id": {
+      "$ref": "../common.schema.json#/$defs/id"
+    },
+    "type": {
+      "const": "predict-output"
+    },
+    "version": {
+      "const": 1
+    },
+    "title": {
+      "$ref": "../common.schema.json#/$defs/title"
+    },
+    "prompt": {
+      "$ref": "../common.schema.json#/$defs/markdown"
+    },
+    "hints": {
+      "$ref": "../common.schema.json#/$defs/hints"
+    },
+    "explanation": {
+      "$ref": "../common.schema.json#/$defs/markdown"
+    },
+    "language": {
+      "$ref": "../common.schema.json#/$defs/codeLanguage"
+    },
+    "code": {
+      "$ref": "../common.schema.json#/$defs/code"
+    },
+    "stdin": {
+      "type": "string",
+      "maxLength": 100000
+    },
+    "expected_output": {
+      "type": "string",
+      "maxLength": 100000
+    },
+    "compare": {
+      "$ref": "../common.schema.json#/$defs/compareMode",
+      "default": "trimmed"
+    },
+    "dataset": {
+      "$ref": "../common.schema.json#/$defs/id"
+    }
+  }
+}

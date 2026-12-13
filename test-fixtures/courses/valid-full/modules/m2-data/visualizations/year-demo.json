@@ -1,0 +1,8 @@
+{
+  "flavor": "javascript",
+  "pattern": "\\d{4}",
+  "samples": [
+    "in 2024"
+  ],
+  "description": "Finding four-digit years."
+}

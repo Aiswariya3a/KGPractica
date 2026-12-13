@@ -34,9 +34,22 @@ npm run tauri dev      # run the desktop app with hot reload
 |---|---|
 | Frontend tests | `npm test` |
 | Lint / types / format | `npm run lint`, `npm run typecheck`, `npm run format:check` |
-| Rust tests (also regenerates IPC types in `src/ipc/bindings/`) | `cd src-tauri && cargo test` |
-| Rust lint | `cd src-tauri && cargo clippy --all-targets -- -D warnings` |
+| Rust tests (also regenerates IPC types in `src/ipc/bindings/`) | `cargo test --workspace` |
+| Rust lint | `cargo clippy --workspace --all-targets -- -D warnings` |
+| Validate a course folder | `cargo run -p kgpractica-content --bin kgpractica-validate -- <folder>` |
 | Production build | `npm run tauri build` |
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `src/` | React + TypeScript UI |
+| `src-tauri/` | Tauri desktop app (Rust): commands, capabilities, packaging |
+| `crates/kgpractica-content/` | Content loading and validation, plus the `kgpractica-validate` CLI |
+| `schemas/` | Canonical JSON Schemas for course content (bundled into the app) |
+| `test-fixtures/courses/` | Sample courses used by tests |
+| `docs/adr/` | Architecture decision records |
+| `docs/course-authoring/` | Material for course authors (CI template) |
 
 ## Adding a native command
 

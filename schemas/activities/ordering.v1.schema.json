@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.kgpractica.invalid/v1/activities/ordering.v1.schema.json",
+  "title": "Activity: ordering v1",
+  "description": "Put items in the correct order.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "type", "version", "prompt", "items", "correct_order"],
+  "properties": {
+    "id": {
+      "$ref": "../common.schema.json#/$defs/id"
+    },
+    "type": {
+      "const": "ordering"
+    },
+    "version": {
+      "const": 1
+    },
+    "title": {
+      "$ref": "../common.schema.json#/$defs/title"
+    },
+    "prompt": {
+      "$ref": "../common.schema.json#/$defs/markdown"
+    },
+    "hints": {
+      "$ref": "../common.schema.json#/$defs/hints"
+    },
+    "explanation": {
+      "$ref": "../common.schema.json#/$defs/markdown"
+    },
+    "items": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "text"],
+        "properties": {
+          "id": {
+            "$ref": "../common.schema.json#/$defs/id"
+          },
+          "text": {
+            "$ref": "../common.schema.json#/$defs/markdown"
+          }
+        }
+      }
+    },
+    "correct_order": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 20,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "../common.schema.json#/$defs/id"
+      }
+    },
+    "partial_credit": {
+      "type": "boolean",
+      "default": false
+    }
+  }
+}

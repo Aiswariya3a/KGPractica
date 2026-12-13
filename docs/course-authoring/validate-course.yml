@@ -1,0 +1,30 @@
+# Copy to .github/workflows/validate-course.yml in a COURSE repository.
+# Runs the same validation KGPractica applies before showing a course to learners.
+#
+# Replace APP_REPO_URL with the KGPractica app repository URL, and pin APP_REF to a
+# release tag so course CI uses the same validator version as your learners' app.
+name: Validate course
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  APP_REPO_URL: https://github.com/OWNER/kgpractica-app
+  APP_REF: v0.1.0
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install kgpractica-validate
+        # Builds only the content crate: no Tauri or system GUI libraries needed.
+        run: cargo install --locked --git "$APP_REPO_URL" --tag "$APP_REF" kgpractica-content --bin kgpractica-validate
+      - name: Validate
+        run: kgpractica-validate .

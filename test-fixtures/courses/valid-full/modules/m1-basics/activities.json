@@ -1,0 +1,285 @@
+[
+  {
+    "id": "mc-1",
+    "type": "multiple-choice",
+    "version": 1,
+    "prompt": "Which is a valid name?",
+    "hints": [
+      "Names cannot start with a digit."
+    ],
+    "options": [
+      {
+        "id": "a",
+        "text": "`total`",
+        "explanation": "Correct."
+      },
+      {
+        "id": "b",
+        "text": "`1total`"
+      }
+    ],
+    "correct_option": "a"
+  },
+  {
+    "id": "ms-1",
+    "type": "multi-select",
+    "version": 1,
+    "prompt": "Select the numbers.",
+    "options": [
+      {
+        "id": "a",
+        "text": "1"
+      },
+      {
+        "id": "b",
+        "text": "x"
+      },
+      {
+        "id": "c",
+        "text": "2"
+      }
+    ],
+    "correct_options": [
+      "a",
+      "c"
+    ]
+  },
+  {
+    "id": "fb-1",
+    "type": "fill-blanks",
+    "version": 1,
+    "prompt": "Complete the code.",
+    "template": "x {{op}} 1",
+    "blanks": [
+      {
+        "id": "op",
+        "accepted": [
+          "="
+        ]
+      }
+    ]
+  },
+  {
+    "id": "match-1",
+    "type": "matching",
+    "version": 1,
+    "prompt": "Match the pairs.",
+    "left": [
+      {
+        "id": "l1",
+        "text": "int"
+      },
+      {
+        "id": "l2",
+        "text": "str"
+      }
+    ],
+    "right": [
+      {
+        "id": "r1",
+        "text": "1"
+      },
+      {
+        "id": "r2",
+        "text": "'a'"
+      }
+    ],
+    "pairs": [
+      {
+        "left": "l1",
+        "right": "r1"
+      },
+      {
+        "left": "l2",
+        "right": "r2"
+      }
+    ]
+  },
+  {
+    "id": "ord-1",
+    "type": "ordering",
+    "version": 1,
+    "prompt": "Order the steps.",
+    "items": [
+      {
+        "id": "i1",
+        "text": "Read"
+      },
+      {
+        "id": "i2",
+        "text": "Compute"
+      },
+      {
+        "id": "i3",
+        "text": "Print"
+      }
+    ],
+    "correct_order": [
+      "i1",
+      "i2",
+      "i3"
+    ]
+  },
+  {
+    "id": "sa-1",
+    "type": "short-answer",
+    "version": 1,
+    "prompt": "Explain a variable.",
+    "response_guidance": "Use one sentence.",
+    "rubric": [
+      {
+        "id": "r1",
+        "criterion": "Mentions a name"
+      }
+    ]
+  },
+  {
+    "id": "code-py",
+    "type": "code-editor",
+    "version": 1,
+    "prompt": "Print the sum.",
+    "language": "python",
+    "starter_code": "print()",
+    "tests": [
+      {
+        "id": "t1",
+        "name": "Test t1",
+        "stdin": "",
+        "expected": {
+          "stdout": "6\n"
+        }
+      },
+      {
+        "id": "t2",
+        "name": "Hidden",
+        "visible": false,
+        "stdin": "",
+        "expected": {
+          "stdout": "6"
+        },
+        "compare": "trimmed",
+        "check": "assert True"
+      }
+    ]
+  },
+  {
+    "id": "code-c",
+    "type": "code-editor",
+    "version": 1,
+    "prompt": "Print the first argument.",
+    "language": "c",
+    "starter_code": "#include <stdio.h>\nint main(int argc, char **argv) { return 0; }",
+    "tests": [
+      {
+        "id": "t1",
+        "name": "Arg",
+        "args": [
+          "hi"
+        ],
+        "expected": {
+          "stdout": "hi",
+          "exit_code": 0
+        }
+      },
+      {
+        "id": "t2",
+        "name": "Float",
+        "stdin": "",
+        "expected": {
+          "stdout": "3.14"
+        },
+        "compare": "float",
+        "tolerance": 0.01
+      }
+    ]
+  },
+  {
+    "id": "po-1",
+    "type": "predict-output",
+    "version": 1,
+    "prompt": "What does this print?",
+    "language": "python",
+    "code": "print(1 + 1)",
+    "expected_output": "2"
+  },
+  {
+    "id": "dbg-1",
+    "type": "debugging",
+    "version": 1,
+    "prompt": "Fix the bug.",
+    "language": "python",
+    "starter_code": "print(1 +)",
+    "tests": [
+      {
+        "id": "t1",
+        "name": "Test t1",
+        "stdin": "",
+        "expected": {
+          "stdout": "2\n"
+        }
+      }
+    ]
+  },
+  {
+    "id": "pt-1",
+    "type": "practical-task",
+    "version": 1,
+    "prompt": "Build a calculator.",
+    "instructions": "Write a small calculator.",
+    "deliverable": {
+      "kind": "code",
+      "language": "python"
+    },
+    "rubric": [
+      {
+        "id": "r1",
+        "criterion": "Adds numbers",
+        "points": 5
+      }
+    ]
+  },
+  {
+    "id": "rx-1",
+    "type": "regex",
+    "version": 1,
+    "prompt": "Match years.",
+    "flavor": "python",
+    "flags": [
+      "verbose"
+    ],
+    "must_match": [
+      "1999",
+      "2024"
+    ],
+    "must_not_match": [
+      "99"
+    ],
+    "groups": [
+      {
+        "input": "2024",
+        "expected": [
+          "2024"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "tdd-1",
+    "type": "tdd",
+    "version": 1,
+    "prompt": "Write tests for add().",
+    "language": "python",
+    "specification": "`add(a, b)` returns the sum.",
+    "starter_tests": "import unittest\n",
+    "starter_code": "def add(a, b):\n    pass\n",
+    "reference_solution": "def add(a, b):\n    return a + b\n",
+    "mutants": [
+      {
+        "id": "sub",
+        "code": "def add(a, b):\n    return a - b\n",
+        "description": "Subtracts instead"
+      }
+    ],
+    "hidden_tests": "import unittest\n"
+  }
+]

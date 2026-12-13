@@ -42,8 +42,6 @@ jobs:
           components: clippy, rustfmt
 
       - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
 
       - run: npm ci
       - run: npm run lint
@@ -52,14 +50,14 @@ jobs:
       - run: npm test
 
       - name: cargo fmt
-        working-directory: src-tauri
-        run: cargo fmt --check
+        run: cargo fmt --all --check
       - name: cargo clippy
-        working-directory: src-tauri
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets -- -D warnings
       - name: cargo test
-        working-directory: src-tauri
-        run: cargo test
+        run: cargo test --workspace
+
+      - name: Validate the fixture course with the CLI
+        run: cargo run -q -p kgpractica-content --bin kgpractica-validate -- test-fixtures/courses/valid-full
 
       - name: IPC bindings are up to date
         shell: bash
@@ -67,10 +65,9 @@ jobs:
 
       - name: test-remotes feature is rejected in release builds
         if: runner.os == 'Linux'
-        working-directory: src-tauri
         shell: bash
         run: |
-          if cargo check --release --features test-remotes 2>/dev/null; then
+          if cargo check -p kgpractica --release --features test-remotes 2>/dev/null; then
             echo "::error::release build accepted the test-remotes feature"
             exit 1
           fi

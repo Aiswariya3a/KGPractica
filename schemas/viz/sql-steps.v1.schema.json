@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.kgpractica.invalid/v1/viz/sql-steps.v1.schema.json",
+  "title": "Visualization data: sql-steps v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["dataset", "query", "description"],
+  "properties": {
+    "dataset": { "$ref": "../common.schema.json#/$defs/id" },
+    "query": { "type": "string", "minLength": 1, "maxLength": 20000 },
+    "description": { "$ref": "../common.schema.json#/$defs/text" }
+  }
+}

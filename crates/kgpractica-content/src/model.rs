@@ -1,0 +1,112 @@
+//! Immutable course model built after validation succeeds. Activity bodies stay as validated
+//! JSON; typed views are added by the renderers' service layer (Phase 5/6).
+
+use std::path::PathBuf;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Manifest {
+    pub schema_version: String,
+    pub content_id: String,
+    pub content_version: String,
+    pub minimum_app_version: String,
+    pub required_features: Vec<String>,
+    pub course_file: String,
+    #[serde(default)]
+    pub trainer_recipients: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ModuleRef {
+    pub id: String,
+    pub path: String,
+    pub order: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Course {
+    pub id: String,
+    pub title: String,
+    pub description: String,
+    pub subject: String,
+    pub language: String,
+    pub version: String,
+    pub modules: Vec<ModuleRef>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Completion {
+    pub minimum_assessment_score: u8,
+    pub required_activities: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ModuleDescriptor {
+    pub id: String,
+    pub title: String,
+    pub description: String,
+    pub order: u32,
+    pub estimated_minutes: u32,
+    pub xp_reward: u32,
+    pub difficulty: String,
+    pub learning_objectives: Vec<String>,
+    pub prerequisites: Vec<String>,
+    pub lesson_file: String,
+    pub activities_file: String,
+    pub assessment_file: String,
+    pub completion: Completion,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AssessmentQuestion {
+    pub activity_id: String,
+    pub points: u32,
+    pub required: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Assessment {
+    pub id: String,
+    pub title: String,
+    pub description: String,
+    pub passing_score: u8,
+    pub attempt_limit: Option<u32>,
+    #[serde(default)]
+    pub time_limit_minutes: Option<u32>,
+    pub shuffle_questions: bool,
+    pub questions: Vec<AssessmentQuestion>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Activity {
+    pub id: String,
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub version: u32,
+    /// The full validated activity document.
+    pub data: Value,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Module {
+    pub descriptor: ModuleDescriptor,
+    /// Content-relative module directory.
+    pub dir: String,
+    pub lesson_file: String,
+    pub lesson_markdown: String,
+    pub activities: Vec<Activity>,
+    pub assessment: Assessment,
+    /// Dataset names available to SQL activities and blocks (`datasets/<name>.sql`).
+    pub datasets: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct CourseModel {
+    #[serde(skip)]
+    pub root: PathBuf,
+    pub manifest: Manifest,
+    pub course: Course,
+    pub modules: Vec<Module>,
+}

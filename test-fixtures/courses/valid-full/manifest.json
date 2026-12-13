@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "content_id": "sample-course",
+  "content_version": "1.0.0",
+  "minimum_app_version": "0.1.0",
+  "required_features": [
+    "activity:multiple-choice@1",
+    "activity:multi-select@1",
+    "activity:fill-blanks@1",
+    "activity:matching@1",
+    "activity:ordering@1",
+    "activity:short-answer@1",
+    "activity:code-editor@1",
+    "activity:predict-output@1",
+    "activity:debugging@1",
+    "activity:practical-task@1",
+    "activity:sql-query@1",
+    "activity:regex@1",
+    "activity:tdd@1",
+    "viz:mermaid@1",
+    "viz:python-trace@1",
+    "viz:sql-steps@1",
+    "viz:dsa@1",
+    "viz:regex@1",
+    "runtime:python@1",
+    "runtime:sql@1",
+    "runtime:c@1",
+    "media:video@1",
+    "media:video-embed@1",
+    "media:animation@1"
+  ],
+  "course_file": "course.json"
+}

@@ -1,0 +1,55 @@
+[
+  {
+    "id": "mc-1",
+    "type": "multiple-choice",
+    "version": 1,
+    "prompt": "Which clause filters rows?",
+    "options": [
+      {
+        "id": "a",
+        "text": "WHERE"
+      },
+      {
+        "id": "b",
+        "text": "ORDER BY"
+      }
+    ],
+    "correct_option": "a"
+  },
+  {
+    "id": "sql-1",
+    "type": "sql-query",
+    "version": 1,
+    "prompt": "List expensive products.",
+    "dataset": "shop",
+    "expected": {
+      "columns": [
+        "name"
+      ],
+      "rows": [
+        [
+          "Book"
+        ]
+      ]
+    },
+    "order_matters": false
+  },
+  {
+    "id": "code-sql",
+    "type": "code-editor",
+    "version": 1,
+    "prompt": "Count products.",
+    "language": "sql",
+    "starter_code": "SELECT",
+    "dataset": "shop",
+    "tests": [
+      {
+        "id": "t1",
+        "name": "Count",
+        "expected": {
+          "stdout": "2"
+        }
+      }
+    ]
+  }
+]

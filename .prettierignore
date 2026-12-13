@@ -5,3 +5,6 @@ src/ipc/bindings/
 public/pyodide/
 package-lock.json
 *.md
+test-fixtures/
+target/
+Cargo.lock

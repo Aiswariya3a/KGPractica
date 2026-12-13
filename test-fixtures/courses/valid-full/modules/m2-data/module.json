@@ -1,0 +1,24 @@
+{
+  "id": "m2-data",
+  "title": "M2 Data",
+  "description": "Fixture module.",
+  "order": 2,
+  "estimated_minutes": 30,
+  "xp_reward": 100,
+  "difficulty": "beginner",
+  "learning_objectives": [
+    "Practice the fixture."
+  ],
+  "prerequisites": [
+    "m1-basics"
+  ],
+  "lesson_file": "lesson.md",
+  "activities_file": "activities.json",
+  "assessment_file": "assessment.json",
+  "completion": {
+    "minimum_assessment_score": 70,
+    "required_activities": [
+      "mc-1"
+    ]
+  }
+}

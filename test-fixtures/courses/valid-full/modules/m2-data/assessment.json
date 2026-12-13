@@ -1,0 +1,15 @@
+{
+  "id": "m2-check",
+  "title": "Data checkpoint",
+  "description": "Check your understanding.",
+  "passing_score": 70,
+  "attempt_limit": 3,
+  "shuffle_questions": false,
+  "questions": [
+    {
+      "activity_id": "sql-1",
+      "points": 10,
+      "required": true
+    }
+  ]
+}

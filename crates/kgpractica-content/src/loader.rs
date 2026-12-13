@@ -1,0 +1,553 @@
+//! The content loading pipeline (ARCHITECTURE §5). Runs every check, collects every problem,
+//! and builds a [`CourseModel`] only when there are no errors.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::fs;
+use std::path::Path;
+
+use serde::de::DeserializeOwned;
+use serde_json::Value;
+
+use super::diagnostics::{ContentDiagnostics, codes};
+use super::features::FeatureUsage;
+use super::limits;
+use super::markdown_check::{LessonContext, check_lesson};
+use super::model::{Activity, Assessment, Course, CourseModel, Manifest, Module, ModuleDescriptor};
+use super::path_safe;
+use super::schema::schemas;
+use super::semantic::{ActivityContext, check_activity};
+use super::tree::{ContentTree, scan};
+
+pub const SUPPORTED_SCHEMA_VERSIONS: &[&str] = &["1.0"];
+
+#[derive(Debug)]
+pub struct LoadOutcome {
+    pub model: Option<CourseModel>,
+    pub diagnostics: ContentDiagnostics,
+}
+
+/// This build's version, compared with `minimum_app_version`.
+pub fn app_version() -> semver::Version {
+    semver::Version::parse(env!("CARGO_PKG_VERSION")).expect("crate version is semver")
+}
+
+pub fn load_course(root: &Path, app_version: &semver::Version) -> LoadOutcome {
+    let mut diags = ContentDiagnostics::default();
+    let model = Loader::run(root, app_version, &mut diags);
+    diags.sort();
+    LoadOutcome {
+        model: if diags.has_errors() { None } else { model },
+        diagnostics: diags,
+    }
+}
+
+struct Loader<'a> {
+    root: std::path::PathBuf,
+    tree: ContentTree,
+    diags: &'a mut ContentDiagnostics,
+    usage: FeatureUsage,
+}
+
+impl Loader<'_> {
+    fn run(
+        root: &Path,
+        app_version: &semver::Version,
+        diags: &mut ContentDiagnostics,
+    ) -> Option<CourseModel> {
+        let root = match dunce::canonicalize(root) {
+            Ok(path) if path.is_dir() => path,
+            _ => {
+                diags.error(
+                    codes::ROOT_UNREADABLE,
+                    None,
+                    "the course folder does not exist or is not a folder",
+                );
+                return None;
+            }
+        };
+        let tree = scan(&root, diags);
+        let mut loader = Loader {
+            root,
+            tree,
+            diags,
+            usage: FeatureUsage::default(),
+        };
+
+        // 1–4: manifest, schema version, app version.
+        let manifest: Manifest = loader.read_document("manifest.json", "manifest.schema.json")?;
+        if !SUPPORTED_SCHEMA_VERSIONS.contains(&manifest.schema_version.as_str()) {
+            loader.diags.error(
+                codes::UNSUPPORTED_SCHEMA_VERSION,
+                Some("manifest.json"),
+                format!(
+                    "schema_version {} is not supported by this app",
+                    manifest.schema_version
+                ),
+            );
+            return None;
+        }
+        match semver::Version::parse(&manifest.minimum_app_version) {
+            Ok(min) if &min > app_version => loader.diags.error(
+                codes::APP_TOO_OLD,
+                Some("manifest.json"),
+                format!("this course needs KGPractica {min} or newer; you have {app_version}. Update the app."),
+            ),
+            Ok(_) => {}
+            Err(_) => loader.diags.error(codes::SCHEMA, Some("manifest.json"), "minimum_app_version is not a valid version"),
+        }
+
+        // 5: course descriptor.
+        let course: Course = loader.read_document(&manifest.course_file, "course.schema.json")?;
+        if course.id != manifest.content_id {
+            loader.diags.warning(
+                codes::COURSE_ID_DIFFERS,
+                Some(&manifest.course_file),
+                format!(
+                    "course id `{}` differs from manifest content_id `{}`",
+                    course.id, manifest.content_id
+                ),
+            );
+        }
+
+        // 6–8: modules.
+        let mut module_ids = HashSet::new();
+        let mut orders = HashMap::new();
+        let mut modules = Vec::new();
+        for (i, entry) in course.modules.iter().enumerate() {
+            let pointer = format!("/modules/{i}");
+            if !module_ids.insert(entry.id.clone()) {
+                loader.diags.error_at(
+                    codes::DUPLICATE_ID,
+                    &manifest.course_file,
+                    pointer.clone(),
+                    format!("module `{}` is listed twice", entry.id),
+                );
+                continue;
+            }
+            if let Some(other) = orders.insert(entry.order, entry.id.clone()) {
+                loader.diags.error_at(
+                    codes::DUPLICATE_ORDER,
+                    &manifest.course_file,
+                    pointer.clone(),
+                    format!(
+                        "modules `{other}` and `{}` both have order {}",
+                        entry.id, entry.order
+                    ),
+                );
+            }
+            if let Some(module) = loader.load_module(&entry.id, &entry.path, entry.order, &manifest)
+            {
+                modules.push(module);
+            }
+        }
+        loader.check_prerequisites(&modules, &module_ids, &manifest.course_file);
+
+        // 9: features, all reported together.
+        loader
+            .usage
+            .check(&manifest.required_features, loader.diags);
+
+        modules.sort_by_key(|m| m.descriptor.order);
+        Some(CourseModel {
+            root: loader.root.clone(),
+            manifest,
+            course,
+            modules,
+        })
+    }
+
+    // ---- File reading ---------------------------------------------------------------------
+
+    fn read_bytes(&mut self, rel: &str, max_bytes: u64) -> Option<Vec<u8>> {
+        if let Err(e) = path_safe::check_relative(rel) {
+            self.diags
+                .error(codes::INVALID_PATH, Some(rel), e.to_string());
+            return None;
+        }
+        let Some(size) = self.tree.size_of(rel) else {
+            self.diags
+                .error(codes::FILE_MISSING, Some(rel), "file does not exist");
+            return None;
+        };
+        if size > max_bytes {
+            self.diags.error(
+                codes::FILE_TOO_LARGE,
+                Some(rel),
+                format!(
+                    "file is {} KiB; the limit is {} KiB",
+                    size / 1024,
+                    max_bytes / 1024
+                ),
+            );
+            return None;
+        }
+        let path = match path_safe::resolve(&self.root, rel) {
+            Ok(path) => path,
+            Err(e) => {
+                self.diags
+                    .error(codes::INVALID_PATH, Some(rel), e.to_string());
+                return None;
+            }
+        };
+        match fs::read(path) {
+            Ok(bytes) => Some(bytes),
+            Err(_) => {
+                self.diags
+                    .error(codes::FILE_UNREADABLE, Some(rel), "file could not be read");
+                None
+            }
+        }
+    }
+
+    fn read_text(&mut self, rel: &str, max_bytes: u64) -> Option<String> {
+        let bytes = self.read_bytes(rel, max_bytes)?;
+        match String::from_utf8(bytes) {
+            Ok(text) => Some(
+                text.strip_prefix('\u{feff}')
+                    .map(str::to_owned)
+                    .unwrap_or(text),
+            ),
+            Err(_) => {
+                self.diags
+                    .error(codes::INVALID_UTF8, Some(rel), "file is not valid UTF-8");
+                None
+            }
+        }
+    }
+
+    fn read_json(&mut self, rel: &str) -> Option<Value> {
+        let text = self.read_text(rel, limits::MAX_JSON_BYTES)?;
+        match serde_json::from_str(&text) {
+            Ok(value) => Some(value),
+            Err(e) => {
+                self.diags.error_at(
+                    codes::INVALID_JSON,
+                    rel,
+                    format!("line {}, column {}", e.line(), e.column()),
+                    format!("invalid JSON: {e}"),
+                );
+                None
+            }
+        }
+    }
+
+    /// Reads a JSON document, validates it against `schema`, then deserializes it.
+    fn read_document<T: DeserializeOwned>(&mut self, rel: &str, schema: &str) -> Option<T> {
+        let value = self.read_json(rel)?;
+        if !schemas().validate(schema, &value, rel, self.diags) {
+            return None;
+        }
+        match serde_json::from_value(value) {
+            Ok(doc) => Some(doc),
+            Err(e) => {
+                self.diags.error(
+                    codes::SCHEMA,
+                    Some(rel),
+                    format!("unexpected document shape: {e}"),
+                );
+                None
+            }
+        }
+    }
+
+    // ---- Modules ------------------------------------------------------------------------
+
+    fn load_module(
+        &mut self,
+        id: &str,
+        dir: &str,
+        order: u32,
+        manifest: &Manifest,
+    ) -> Option<Module> {
+        let descriptor_path = match path_safe::join(dir, "module.json") {
+            Ok(path) => path,
+            Err(e) => {
+                self.diags.error(
+                    codes::INVALID_PATH,
+                    Some(&manifest.course_file),
+                    format!("module `{id}` path `{dir}`: {e}"),
+                );
+                return None;
+            }
+        };
+        let descriptor: ModuleDescriptor =
+            self.read_document(&descriptor_path, "module.schema.json")?;
+        if descriptor.id != id {
+            self.diags.error(
+                codes::ID_MISMATCH,
+                Some(&descriptor_path),
+                format!(
+                    "module id `{}` does not match `{id}` in the course descriptor",
+                    descriptor.id
+                ),
+            );
+        }
+        if descriptor.order != order {
+            self.diags.error(
+                codes::ID_MISMATCH,
+                Some(&descriptor_path),
+                format!(
+                    "module order {} does not match {order} in the course descriptor",
+                    descriptor.order
+                ),
+            );
+        }
+
+        let datasets = self.load_datasets(dir);
+
+        // Activities.
+        let activities_path =
+            self.module_path(dir, &descriptor.activities_file, &descriptor_path)?;
+        let activities = self
+            .load_activities(&activities_path, dir, &datasets)
+            .unwrap_or_default();
+        let activity_ids: HashSet<&str> = activities.iter().map(|a| a.id.as_str()).collect();
+
+        for (i, required) in descriptor.completion.required_activities.iter().enumerate() {
+            if !activity_ids.contains(required.as_str()) {
+                self.diags.error_at(
+                    codes::UNKNOWN_REFERENCE,
+                    &descriptor_path,
+                    format!("/completion/required_activities/{i}"),
+                    format!("activity `{required}` does not exist in this module"),
+                );
+            }
+        }
+
+        // Assessment.
+        let assessment_path =
+            self.module_path(dir, &descriptor.assessment_file, &descriptor_path)?;
+        let assessment: Option<Assessment> =
+            self.read_document(&assessment_path, "assessment.schema.json");
+        if let Some(assessment) = &assessment {
+            let mut seen = HashSet::new();
+            for (i, q) in assessment.questions.iter().enumerate() {
+                let pointer = format!("/questions/{i}/activity_id");
+                if !activity_ids.contains(q.activity_id.as_str()) {
+                    self.diags.error_at(
+                        codes::UNKNOWN_REFERENCE,
+                        &assessment_path,
+                        pointer.clone(),
+                        format!("activity `{}` does not exist in this module", q.activity_id),
+                    );
+                }
+                if !seen.insert(q.activity_id.as_str()) {
+                    self.diags.error_at(
+                        codes::DUPLICATE_ID,
+                        &assessment_path,
+                        pointer,
+                        format!(
+                            "activity `{}` appears more than once in the assessment",
+                            q.activity_id
+                        ),
+                    );
+                }
+            }
+        }
+
+        // Lesson.
+        let lesson_path = self.module_path(dir, &descriptor.lesson_file, &descriptor_path)?;
+        if !lesson_path.ends_with(".md") {
+            self.diags.error(
+                codes::INVALID_PATH,
+                Some(&lesson_path),
+                "lesson files must be Markdown (.md)",
+            );
+        }
+        let lesson = self.read_text(&lesson_path, limits::MAX_MARKDOWN_BYTES)?;
+        let ctx = LessonContext {
+            root: &self.root,
+            tree: &self.tree,
+            file: &lesson_path,
+            module_dir: dir,
+            declared_features: &manifest.required_features,
+            datasets: &datasets,
+        };
+        check_lesson(&lesson, &ctx, &mut self.usage, self.diags);
+
+        Some(Module {
+            descriptor,
+            dir: dir.to_owned(),
+            lesson_file: lesson_path,
+            lesson_markdown: lesson,
+            activities,
+            assessment: assessment?,
+            datasets: datasets.into_iter().collect(),
+        })
+    }
+
+    /// Resolves a module-relative path from module.json into a content-relative one.
+    fn module_path(&mut self, dir: &str, rel: &str, descriptor_path: &str) -> Option<String> {
+        match path_safe::join(dir, rel) {
+            Ok(joined) => Some(joined),
+            Err(e) => {
+                self.diags.error(
+                    codes::INVALID_PATH,
+                    Some(descriptor_path),
+                    format!("`{rel}`: {e}"),
+                );
+                None
+            }
+        }
+    }
+
+    fn load_datasets(&mut self, dir: &str) -> BTreeSet<String> {
+        let datasets_dir = format!("{dir}/datasets");
+        let files: Vec<String> = self
+            .tree
+            .files_in(&datasets_dir)
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
+        let mut names = BTreeSet::new();
+        for file in files {
+            let name = file.rsplit('/').next().unwrap_or_default();
+            let Some(stem) = name.strip_suffix(".sql") else {
+                self.diags.warning(
+                    codes::INVALID_ASSET,
+                    Some(&file),
+                    "only `.sql` files are used from datasets/",
+                );
+                continue;
+            };
+            if !stem
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+                || stem.is_empty()
+            {
+                self.diags.error(
+                    codes::INVALID_PATH,
+                    Some(&file),
+                    "dataset names use lowercase letters, digits, and hyphens",
+                );
+                continue;
+            }
+            if self.read_text(&file, limits::MAX_DATASET_BYTES).is_some() {
+                names.insert(stem.to_owned());
+            }
+        }
+        names
+    }
+
+    fn load_activities(
+        &mut self,
+        rel: &str,
+        dir: &str,
+        datasets: &BTreeSet<String>,
+    ) -> Option<Vec<Activity>> {
+        let value = self.read_json(rel)?;
+        if !schemas().validate("activities.schema.json", &value, rel, self.diags) {
+            return None;
+        }
+        let ctx = ActivityContext {
+            file: rel,
+            module_dir: dir,
+            datasets,
+        };
+        let mut seen = HashSet::new();
+        let mut out = Vec::new();
+        for (i, item) in value.as_array().into_iter().flatten().enumerate() {
+            let id = item["id"].as_str().unwrap_or_default().to_owned();
+            let kind = item["type"].as_str().unwrap_or_default().to_owned();
+            let version = item["version"].as_u64().unwrap_or(0) as u32;
+            if !seen.insert(id.clone()) {
+                self.diags.error_at(
+                    codes::DUPLICATE_ID,
+                    rel,
+                    format!("/{i}/id"),
+                    format!("activity `{id}` is defined twice"),
+                );
+            }
+            // ADR-0002: type/version map to the feature activity:<type>@<version>.
+            self.usage
+                .record(format!("activity:{kind}@{version}"), format!("{rel} /{i}"));
+            let schema_name = format!("activities/{kind}.v{version}.schema.json");
+            if !schemas().contains(&schema_name) {
+                // Unsupported type/version: the feature check reports it with the identifier.
+                continue;
+            }
+            if schemas().validate_at(&schema_name, item, rel, &format!("/{i}"), self.diags) {
+                check_activity(i, item, &ctx, &mut self.usage, self.diags);
+                out.push(Activity {
+                    id,
+                    kind,
+                    version,
+                    data: item.clone(),
+                });
+            }
+        }
+        Some(out)
+    }
+
+    fn check_prerequisites(
+        &mut self,
+        modules: &[Module],
+        ids: &HashSet<String>,
+        course_file: &str,
+    ) {
+        let graph: BTreeMap<&str, Vec<&str>> = modules
+            .iter()
+            .map(|m| {
+                (
+                    m.descriptor.id.as_str(),
+                    m.descriptor
+                        .prerequisites
+                        .iter()
+                        .map(String::as_str)
+                        .collect(),
+                )
+            })
+            .collect();
+        for module in modules {
+            let file = format!("{}/module.json", module.dir);
+            for (i, prereq) in module.descriptor.prerequisites.iter().enumerate() {
+                if prereq == &module.descriptor.id {
+                    self.diags.error_at(
+                        codes::PREREQUISITE_CYCLE,
+                        &file,
+                        format!("/prerequisites/{i}"),
+                        "a module cannot require itself",
+                    );
+                } else if !ids.contains(prereq) {
+                    self.diags.error_at(
+                        codes::UNKNOWN_REFERENCE,
+                        &file,
+                        format!("/prerequisites/{i}"),
+                        format!("module `{prereq}` does not exist in this course"),
+                    );
+                }
+            }
+        }
+        // Cycle detection: depth-first search with colors.
+        let mut state: HashMap<&str, u8> = HashMap::new(); // 1 = visiting, 2 = done
+        fn visit<'g>(
+            n: &'g str,
+            g: &BTreeMap<&'g str, Vec<&'g str>>,
+            s: &mut HashMap<&'g str, u8>,
+        ) -> bool {
+            match s.get(n) {
+                Some(1) => return true,
+                Some(2) => return false,
+                _ => {}
+            }
+            s.insert(n, 1);
+            for next in g.get(n).into_iter().flatten() {
+                if *next != n && g.contains_key(next) && visit(next, g, s) {
+                    return true;
+                }
+            }
+            s.insert(n, 2);
+            false
+        }
+        for node in graph.keys() {
+            if visit(node, &graph, &mut state) {
+                self.diags.error(
+                    codes::PREREQUISITE_CYCLE,
+                    Some(course_file),
+                    "module prerequisites form a cycle",
+                );
+                break;
+            }
+        }
+    }
+}

@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.kgpractica.invalid/v1/test-case.schema.json",
+  "title": "Code test case (ADR-0015 harness)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "expected"],
+  "properties": {
+    "id": { "$ref": "common.schema.json#/$defs/id" },
+    "name": { "$ref": "common.schema.json#/$defs/title" },
+    "visible": {
+      "description": "true: shown before running. false: shown only after a failure. Hidden tests are not secret.",
+      "type": "boolean",
+      "default": true
+    },
+    "stdin": { "type": "string", "maxLength": 100000 },
+    "args": {
+      "description": "Command-line arguments (C only).",
+      "type": "array",
+      "maxItems": 20,
+      "items": { "type": "string", "maxLength": 1000 }
+    },
+    "files": {
+      "description": "Small read-only input files in the in-memory filesystem, by file name.",
+      "type": "object",
+      "maxProperties": 10,
+      "propertyNames": { "pattern": "^[A-Za-z0-9_][A-Za-z0-9._-]{0,63}$" },
+      "additionalProperties": { "type": "string", "maxLength": 100000 }
+    },
+    "expected": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "stdout": { "type": "string", "maxLength": 100000 },
+        "stderr": { "type": "string", "maxLength": 100000 },
+        "exit_code": { "type": "integer", "minimum": 0, "maximum": 255 }
+      }
+    },
+    "compare": { "$ref": "common.schema.json#/$defs/compareMode", "default": "trimmed" },
+    "tolerance": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+    "timeout_ms": { "type": "integer", "minimum": 100, "maximum": 30000 },
+    "check": {
+      "description": "Python only: assertions run after the learner's code, in the same namespace.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20000
+    }
+  },
+  "if": { "properties": { "compare": { "const": "float" } }, "required": ["compare"] },
+  "then": { "required": ["tolerance"] }
+}

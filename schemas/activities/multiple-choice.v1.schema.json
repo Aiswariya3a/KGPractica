@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.kgpractica.invalid/v1/activities/multiple-choice.v1.schema.json",
+  "title": "Activity: multiple-choice v1",
+  "description": "Select one correct option.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "type", "version", "prompt", "options", "correct_option"],
+  "properties": {
+    "id": {
+      "$ref": "../common.schema.json#/$defs/id"
+    },
+    "type": {
+      "const": "multiple-choice"
+    },
+    "version": {
+      "const": 1
+    },
+    "title": {
+      "$ref": "../common.schema.json#/$defs/title"
+    },
+    "prompt": {
+      "$ref": "../common.schema.json#/$defs/markdown"
+    },
+    "hints": {
+      "$ref": "../common.schema.json#/$defs/hints"
+    },
+    "explanation": {
+      "$ref": "../common.schema.json#/$defs/markdown"
+    },
+    "options": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 10,
+      "items": {
+        "$ref": "../common.schema.json#/$defs/choice"
+      }
+    },
+    "correct_option": {
+      "$ref": "../common.schema.json#/$defs/id"
+    }
+  }
+}

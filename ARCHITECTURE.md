@@ -90,6 +90,8 @@ Rust services expose typed commands for:
 
 Each service should have a frontend-independent interface and unit tests.
 
+Code layout: the repository is a Cargo workspace. `src-tauri/` is the desktop app. `crates/kgpractica-content/` holds the bundled schemas' loader and all content validation, with no Tauri dependency, so the `kgpractica-validate` CLI can run in course-repository CI.
+
 ### 3.4 Persistence
 
 SQLite is the authoritative local record of learner activity. Suggested logical entities:

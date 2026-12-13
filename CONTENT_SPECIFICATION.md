@@ -236,7 +236,12 @@ The app validates that every referenced activity exists and appears only once un
 
 ## 10. Assets and path safety
 
-- All asset references are relative paths.
+- All asset references are relative paths, resolved from the **course root** (for example `assets/images/x.png`, or `modules/01-intro/assets/x.png` for a module-local file). Paths inside `module.json` (`lesson_file`, `activities_file`, `assessment_file`) are relative to the module directory.
+- Paths use `/` separators and only ASCII letters, digits, `.`, `_`, and `-` (no spaces). This keeps paths portable across Windows, macOS, and Linux.
+- Files that differ only by letter case (`Image.png` and `image.png`) are rejected because they collide on Windows and macOS.
+- Symbolic links and junctions are rejected anywhere in the course.
+- Module-specific data lives in fixed folders: `datasets/<name>.sql` for SQL datasets and `visualizations/<id>.json` for `interactive` data (ADR-0016).
+- Proposed limits (`crates/kgpractica-content/src/limits.rs`): JSON 1 MiB, Markdown 512 KiB, image 5 MiB and 4096×4096, animation 5 MiB, video 50 MiB, transcript/captions 512 KiB, dataset 1 MiB, whole course 200 MiB and 10,000 files.
 - Reject absolute paths, traversal segments, encoded traversal, and symlink escapes.
 - Set configurable limits for file size, image dimensions, and total content size.
 - Permit a conservative set of raster image formats. SVG must be sanitized or rasterized before display; never load untrusted SVG with script-capable features.
@@ -257,6 +262,16 @@ The initial contract uses UTF-8 and BCP 47 language tags (for example, `en`, `en
 - Keep module and activity IDs stable across typo fixes and content edits; create new IDs for semantically new activities.
 
 ## 13. Authoring and CI checklist
+
+Run the validator locally or in CI; it applies exactly the checks the app applies:
+
+```sh
+kgpractica-validate path/to/course          # human-readable; exit 1 on errors
+kgpractica-validate path/to/course --json   # machine-readable diagnostics
+```
+
+A ready-made GitHub Actions workflow for course repositories is in
+`docs/course-authoring/validate-course.yml` of the app repository.
 
 A course repository should validate:
 1. JSON syntax and schema for every document.

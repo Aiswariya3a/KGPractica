@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.kgpractica.invalid/v1/common.schema.json",
+  "title": "KGPractica shared definitions",
+  "$defs": {
+    "id": {
+      "description": "Stable identifier: lowercase letters, digits, and hyphens; starts with a letter or digit.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+    },
+    "semver": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$"
+    },
+    "relativePath": {
+      "description": "Content-relative path using '/' separators. ASCII letters, digits, '.', '_', '-' only. Further checked for traversal by the app.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9._/-]*$"
+    },
+    "featureId": {
+      "type": "string",
+      "pattern": "^(activity|viz|runtime|media):[a-z][a-z0-9-]*@[1-9][0-9]*$"
+    },
+    "languageTag": {
+      "description": "BCP 47 language tag, e.g. en, en-GB, ta.",
+      "type": "string",
+      "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+    },
+    "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "text": { "type": "string", "minLength": 1, "maxLength": 10000 },
+    "markdown": {
+      "description": "CommonMark text, rendered with raw HTML disabled.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20000
+    },
+    "code": { "type": "string", "maxLength": 100000 },
+    "codeLanguage": { "enum": ["python", "c", "sql"] },
+    "hints": {
+      "type": "array",
+      "maxItems": 10,
+      "items": { "$ref": "#/$defs/markdown" }
+    },
+    "compareMode": {
+      "enum": [
+        "exact",
+        "trimmed",
+        "ignore_whitespace",
+        "tokens",
+        "unordered_lines",
+        "regex",
+        "float"
+      ]
+    },
+    "rubric": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "criterion"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "criterion": { "$ref": "#/$defs/text" },
+          "points": { "type": "integer", "minimum": 1, "maximum": 100 }
+        }
+      }
+    },
+    "choice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "text"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "text": { "$ref": "#/$defs/markdown" },
+        "explanation": { "$ref": "#/$defs/markdown" }
+      }
+    },
+    "activityBase": {
+      "description": "Fields every activity may have. Per-type schemas list them explicitly because additionalProperties is false.",
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "version": { "type": "integer", "minimum": 1 },
+        "title": { "$ref": "#/$defs/title" },
+        "prompt": { "$ref": "#/$defs/markdown" },
+        "hints": { "$ref": "#/$defs/hints" },
+        "explanation": { "$ref": "#/$defs/markdown" }
+      }
+    }
+  }
+}

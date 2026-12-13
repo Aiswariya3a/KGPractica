@@ -1,0 +1,22 @@
+{
+  "id": "m1-basics",
+  "title": "M1 Basics",
+  "description": "Fixture module.",
+  "order": 1,
+  "estimated_minutes": 30,
+  "xp_reward": 100,
+  "difficulty": "beginner",
+  "learning_objectives": [
+    "Practice the fixture."
+  ],
+  "prerequisites": [],
+  "lesson_file": "lesson.md",
+  "activities_file": "activities.json",
+  "assessment_file": "assessment.json",
+  "completion": {
+    "minimum_assessment_score": 70,
+    "required_activities": [
+      "mc-1"
+    ]
+  }
+}

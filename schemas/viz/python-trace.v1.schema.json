@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.kgpractica.invalid/v1/viz/python-trace.v1.schema.json",
+  "title": "Visualization data: python-trace v1",
+  "description": "Python code traced live when the learner clicks Visualize (ADR-0016).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["code", "description"],
+  "properties": {
+    "code": { "type": "string", "minLength": 1, "maxLength": 20000 },
+    "stdin": { "type": "string", "maxLength": 10000 },
+    "description": { "$ref": "../common.schema.json#/$defs/text" }
+  }
+}

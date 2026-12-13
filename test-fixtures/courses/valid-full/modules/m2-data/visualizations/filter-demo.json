@@ -1,0 +1,5 @@
+{
+  "dataset": "shop",
+  "query": "SELECT name FROM products WHERE price > 5",
+  "description": "Filtering products by price."
+}

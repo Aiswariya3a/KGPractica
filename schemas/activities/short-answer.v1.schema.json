@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.kgpractica.invalid/v1/activities/short-answer.v1.schema.json",
+  "title": "Activity: short-answer v1",
+  "description": "Free-text answer, self-reviewed against a rubric (ADR-0005).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "type", "version", "prompt", "response_guidance", "rubric"],
+  "properties": {
+    "id": {
+      "$ref": "../common.schema.json#/$defs/id"
+    },
+    "type": {
+      "const": "short-answer"
+    },
+    "version": {
+      "const": 1
+    },
+    "title": {
+      "$ref": "../common.schema.json#/$defs/title"
+    },
+    "prompt": {
+      "$ref": "../common.schema.json#/$defs/markdown"
+    },
+    "hints": {
+      "$ref": "../common.schema.json#/$defs/hints"
+    },
+    "explanation": {
+      "$ref": "../common.schema.json#/$defs/markdown"
+    },
+    "response_guidance": {
+      "$ref": "../common.schema.json#/$defs/markdown"
+    },
+    "rubric": {
+      "$ref": "../common.schema.json#/$defs/rubric"
+    },
+    "max_length": {
+      "type": "integer",
+      "minimum": 10,
+      "maximum": 20000
+    }
+  }
+}
