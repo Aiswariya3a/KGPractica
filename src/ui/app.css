@@ -1023,3 +1023,74 @@ tr.changed,
 .dsa-svg marker path {
   fill: var(--color-text-muted);
 }
+
+/* Regex visualization */
+.railroad-scroll {
+  overflow-x: auto;
+  padding: var(--space-2) 0;
+}
+.railroad svg path {
+  fill: none;
+  stroke: var(--color-text-muted);
+  stroke-width: 1.5;
+}
+.railroad .rr-term rect {
+  fill: var(--color-surface-raised);
+  stroke: var(--color-accent);
+  stroke-width: 1.5;
+}
+.railroad .rr-class rect,
+.railroad .rr-any rect {
+  stroke: var(--color-success);
+}
+.railroad .rr-anchor rect {
+  stroke: var(--color-warning);
+  stroke-dasharray: 4 3;
+}
+.railroad .rr-backref rect {
+  stroke: var(--color-text-muted);
+}
+.railroad text {
+  fill: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.railroad .rr-group > rect {
+  fill: none;
+  stroke: var(--color-border);
+  stroke-dasharray: 5 4;
+}
+.railroad .rr-group > text,
+.railroad .rr-label {
+  fill: var(--color-text-muted);
+  font-family: inherit;
+  font-size: 11px;
+}
+.railroad .rr-end {
+  fill: var(--color-text-muted);
+}
+.railroad figcaption {
+  margin-top: var(--space-2);
+}
+.regex-samples {
+  list-style: none;
+  padding: 0;
+}
+.regex-sample {
+  border-bottom: 1px solid var(--color-border);
+  padding: var(--space-2) 0;
+}
+.regex-text {
+  font-family: var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.regex-text mark {
+  background: rgb(125 211 252 / 0.3);
+  color: inherit;
+  border-bottom: 2px solid var(--color-accent);
+}
+.regex-matches {
+  margin: 0;
+  font-size: 0.9rem;
+}

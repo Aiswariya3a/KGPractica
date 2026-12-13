@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 import type { ComponentType } from "react";
 import { isObj, str } from "../activities/guards";
 import { getVisualizationData } from "../ipc/commands";
@@ -7,6 +8,8 @@ import { useLessonContext } from "../markdown/context";
 import { TraceLauncher } from "./python/TraceLauncher";
 import { SqlTraceBlock } from "./sql/SqlTraceBlock";
 import { DsaInteractive } from "./dsa/DsaInteractive";
+import { RegexViz } from "./regex/RegexViz";
+import type { RegexFlag, RegexFlavor } from "../runtime/regex/cases";
 
 /** An `interactive` block: the module's `visualizations/<id>.json`, validated by Rust at load. */
 export interface InteractiveProps {
@@ -49,6 +52,47 @@ function SqlStepsInteractive({ data }: InteractiveProps) {
   );
 }
 
+const REGEX_FLAGS: readonly string[] = ["ignore_case", "multiline", "dot_all", "verbose"];
+
+function RegexInteractive({ data }: InteractiveProps) {
+  // Stable arrays, so the match search runs once per data, not once per render.
+  const parsed = useMemo(() => {
+    if (!isObj(data)) return null;
+    const pattern = str(data, "pattern");
+    const flavor = data.flavor;
+    if (
+      pattern === null ||
+      (flavor !== "python" && flavor !== "javascript") ||
+      !Array.isArray(data.samples)
+    )
+      return null;
+    return {
+      pattern,
+      flavor: (flavor === "python" ? "python" : "javascript") as RegexFlavor,
+      samples: data.samples.filter((x): x is string => typeof x === "string"),
+      flags: (Array.isArray(data.flags) ? data.flags : []).filter((f): f is RegexFlag =>
+        REGEX_FLAGS.includes(String(f)),
+      ),
+      description: str(data, "description"),
+    };
+  }, [data]);
+  if (!parsed)
+    return (
+      <Unsupported what="This visualization" detail="Its data is not in the expected format." />
+    );
+  return (
+    <figure className="interactive">
+      <figcaption>{parsed.description}</figcaption>
+      <RegexViz
+        pattern={parsed.pattern}
+        flavor={parsed.flavor}
+        flags={parsed.flags}
+        samples={parsed.samples}
+      />
+    </figure>
+  );
+}
+
 /**
  * Explicit visualization registry (ARCHITECTURE §7, ADR-0016). `viz:mermaid@1` is rendered by
  * the Markdown pipeline itself; the others arrive here through `interactive` blocks.
@@ -57,6 +101,7 @@ export const VIZ_REGISTRY: Readonly<Record<string, ComponentType<InteractiveProp
   "python-trace": PythonTraceInteractive,
   "sql-steps": SqlStepsInteractive,
   dsa: DsaInteractive,
+  regex: RegexInteractive,
 };
 
 /** Features this frontend can render, for the parity test with Rust's supported list. */

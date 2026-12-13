@@ -232,8 +232,9 @@ describe("Visualize", () => {
     expect(screen.getByRole("button", { name: "Visualize" })).toBeInTheDocument();
   });
 
-  it("only registers visualizations the Rust side supports", () => {
+  it("renders exactly the visualizations the Rust side accepts", () => {
     const rust = readFileSync("crates/kgpractica-content/src/features.rs", "utf8");
-    for (const feature of VIZ_FEATURES) expect(rust).toContain(`"${feature}"`);
+    const accepted = [...rust.matchAll(/"(viz:[a-z-]+@\d+)"/g)].map((m) => m[1]);
+    expect([...new Set(accepted)].sort()).toEqual([...VIZ_FEATURES].sort());
   });
 });

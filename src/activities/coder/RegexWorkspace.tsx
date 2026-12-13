@@ -8,6 +8,7 @@ import { Button } from "../../ui/components/Button";
 import { StatusBadge } from "../../ui/components/StatusBadge";
 import { useCoderServices } from "./services";
 import { useDraft } from "./useDraft";
+import { RegexDiagram } from "../../viz/regex/RegexViz";
 
 export interface RegexData {
   id: string;
@@ -162,6 +163,10 @@ export function RegexWorkspace({
           {error ?? run?.error}
         </p>
       )}
+      <details className="viz-disclosure" open>
+        <summary>Diagram of your pattern</summary>
+        <RegexDiagram pattern={pattern} flavor={data.flavor} flags={data.flags} />
+      </details>
       <div className="regex-cases">
         <section aria-labelledby={`${id}-match`}>
           <h3 id={`${id}-match`}>Must match</h3>

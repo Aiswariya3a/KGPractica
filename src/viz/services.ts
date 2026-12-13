@@ -7,6 +7,8 @@ import { runtime } from "../runtime/runtimes";
 export interface VizServices {
   python(): RuntimeClient;
   sql(): RuntimeClient;
+  /** The JavaScript-flavor regex worker. */
+  regex(): RuntimeClient;
   /** A module's dataset script, for viz:sql-steps@1. */
   dataset(contentId: string, moduleId: string, name: string): Promise<string>;
 }
@@ -14,6 +16,7 @@ export interface VizServices {
 export const VizServicesContext = createContext<VizServices>({
   python: () => runtime("python"),
   sql: () => runtime("sql"),
+  regex: () => runtime("regex"),
   dataset: getDataset,
 });
 

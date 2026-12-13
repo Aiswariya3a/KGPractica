@@ -11,6 +11,8 @@ import type { PythonEngine } from "./python/engine";
 import { CASE_FILE, evaluateJs, groupsMatch } from "./regex/cases";
 import type { RegexCase } from "./regex/cases";
 import { checkGreen, checkRed, checkRegex, runSuite } from "./tdd";
+import { evaluateMatchesJs, findMatches, utf16Offset } from "./regex/matches";
+import type { MatchCase } from "./regex/matches";
 
 const require = createRequire(import.meta.url);
 
@@ -139,6 +141,67 @@ describe("TDD and regex checks (real Pyodide)", () => {
     const broken = await checkRegex(py, { ...c, pattern: "(" }, true);
     expect(broken.error).toMatch(/missing \)/);
     expect(broken.must_match).toEqual([false, false]);
+  });
+});
+
+describe("regex matches for viz:regex@1", () => {
+  const CASE: MatchCase = {
+    mode: "matches",
+    pattern: "(\\d+)(-x)?",
+    flags: [],
+    samples: ["a 12-x b 7", "😀 42", "none"],
+  };
+
+  it("finds every match with group spans in UTF-16 offsets (Python)", async () => {
+    const pyodide = await loadPyodide({
+      indexURL: dirname(require.resolve("pyodide/package.json")),
+    });
+    const engine = createPythonEngine(pyodide);
+    const py = inProcess((m) => {
+      const out = { stdout: "", stderr: "" };
+      const r = engine.run(m.request, (st, t) => (out[st] += t));
+      return { ...out, exit: r.exit_code ?? 1 };
+    });
+    const r = await findMatches(py, CASE, true);
+    expect(r.error).toBeUndefined();
+    expect(r.samples[0]?.matches).toEqual([
+      {
+        start: 2,
+        end: 6,
+        groups: [
+          [2, 4],
+          [4, 6],
+        ],
+      },
+      { start: 9, end: 10, groups: [[9, 10], null] },
+    ]);
+    // "😀" is one code point but two UTF-16 units.
+    expect(r.samples[1]?.matches[0]).toMatchObject({ start: 3, end: 5 });
+    expect(r.samples[2]?.matches).toEqual([]);
+    const named = await findMatches(py, { ...CASE, pattern: "(?P<n>\\d)", samples: ["1"] }, true);
+    expect(named.samples[0]?.matches[0]?.groups).toEqual([[0, 1]]);
+    expect((await findMatches(py, { ...CASE, pattern: "(" }, true)).error).toMatch(/missing \)/);
+  }, 120_000);
+
+  it("gives the same answers for JavaScript", () => {
+    const r = evaluateMatchesJs(CASE);
+    expect(r.samples[0]?.matches).toEqual([
+      {
+        start: 2,
+        end: 6,
+        groups: [
+          [2, 4],
+          [4, 6],
+        ],
+      },
+      { start: 9, end: 10, groups: [[9, 10], null] },
+    ]);
+    expect(r.samples[1]?.matches[0]).toMatchObject({ start: 3, end: 5 });
+    expect(
+      evaluateMatchesJs({ ...CASE, pattern: "x*", samples: ["y".repeat(150)] }).samples[0],
+    ).toMatchObject({ more: true });
+    expect(evaluateMatchesJs({ ...CASE, flags: ["verbose"] }).error).toMatch(/verbose/);
+    expect(utf16Offset("😀ab", 2)).toBe(3);
   });
 });
 

@@ -9,6 +9,7 @@ export function vizServices(given: Partial<VizServices>): VizServices {
   return {
     python: missing("Python"),
     sql: missing("SQL"),
+    regex: missing("regex"),
     dataset: () => Promise.reject(new Error("no datasets in this test")),
     ...given,
   };

@@ -313,8 +313,14 @@ Do not trust a renderer's claimed score. Recompute objective scoring in the appl
     - Binary trees and graphs are SVG drawings, each with a text outline or adjacency list. Highlights mark changed elements in text as well.
     - Authored steps come from `interactive` dsa blocks with the author's captions.
     - A Python trace can show its lists, dicts, `next`-linked objects and `left`/`right` trees as structures, through the "Show … as data structures" checkbox.
-  - **Registry.** `interactive` blocks resolve through `VIZ_REGISTRY` (python-trace, sql-steps, dsa), loading `visualizations/<id>.json` through `get_visualization_data`. A test checks that every registered visualization is in Rust's supported list.
-- **Not yet:** `viz:regex@1` (the last part of Phase 6b). `interactive` regex blocks show a visible notice until then.
+  - **`viz:regex@1`** (`src/viz/regex/`, `src/runtime/regex/matches.ts`):
+    - Patterns are parsed with `regexp-tree`. Python syntax is converted for drawing only: named groups, `\A`/`\Z`, verbose spacing and comments, leading inline flags.
+    - The parse becomes a railroad diagram drawn as React SVG elements, never `innerHTML`, so pattern text can't become markup. A plain-English reading sits underneath as its text equivalent.
+    - Patterns that can't be parsed, or that exceed 200 nodes, show a notice; matching still works.
+    - Matches come from the real engine: Python `re.finditer` in the Python worker, with code-point offsets converted to UTF-16, or JavaScript `matchAll` with indices in the regex worker. Each sample stops at 100 matches, and runs stop after 3 s.
+    - Each sample highlights its matches with `<mark>`, labelled for screen readers. Every match is listed with its groups, by name where available.
+    - Entry points: `interactive` regex blocks, and a live "Diagram of your pattern" in regex activities.
+  - **Registry.** `interactive` blocks resolve through `VIZ_REGISTRY` (python-trace, sql-steps, dsa, regex); `viz:mermaid@1` is rendered by the Markdown pipeline. A test requires the frontend's features to equal Rust's accepted `viz:` features exactly.
 
 ## 8. Code execution
 
