@@ -226,6 +226,35 @@ export class RuntimeClient {
     });
   }
 
+  /** Python: a step-by-step trace, bounded by the run time limit. */
+  trace(request: { source: string; stdin: string }): Promise<unknown> {
+    return this.enqueue(async () => {
+      await this.start();
+      return new Promise<unknown>((resolve, reject) => {
+        const id = this.nextId++;
+        const timer = setTimeout(() => {
+          this.stop("idle");
+          this.job = null;
+          reject(
+            new Error("The program ran longer than the time limit, so it could not be visualized."),
+          );
+        }, this.limits.runMs);
+        this.job = {
+          id,
+          stdout: "",
+          stderr: "",
+          settle: (message) => {
+            clearTimeout(timer);
+            this.job = null;
+            if (message.type === "trace-result") resolve(message.trace);
+            else if (message.type === "error") reject(new Error(message.message));
+          },
+        };
+        this.worker?.postMessage({ type: "trace", id, request });
+      });
+    });
+  }
+
   query(request: QueryRequest, options: { timeoutMs?: number } = {}): Promise<QueryResult> {
     return this.enqueue(async () => {
       await this.start();

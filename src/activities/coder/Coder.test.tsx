@@ -20,6 +20,8 @@ import type {
 import { readStdin } from "../../runtime/stdin";
 import { mockCommands } from "../../test/ipc";
 import { NO_PACKS } from "../../test/packs";
+import { VizServicesContext } from "../../viz/services";
+import type { VizServices } from "../../viz/services";
 import { ActivityHost } from "../ActivityHost";
 import type { CodeEditorHandle, CodeEditorProps } from "./CodeEditor";
 import { CoderServicesContext } from "./services";
@@ -140,6 +142,7 @@ function sumEngine(request: RunRequest) {
 function setup(
   activity: ActivityView,
   services: Partial<CoderServices> & Pick<CoderServices, "runtime">,
+  viz: VizServices = { python: () => services.runtime("python") },
 ) {
   const drafts: [string, string][] = [];
   const submits: Record<string, unknown>[] = [];
@@ -193,15 +196,17 @@ function setup(
         value={{ contentId: "py", moduleId: "m1", lessonFiles: {}, onOpenModule: vi.fn() }}
       >
         <CoderServicesContext.Provider value={value}>
-          <main>
-            <ActivityHost
-              contentId="py"
-              moduleId="m1"
-              activity={activity}
-              registry={activityRegistry}
-              onProgress={vi.fn()}
-            />
-          </main>
+          <VizServicesContext.Provider value={viz}>
+            <main>
+              <ActivityHost
+                contentId="py"
+                moduleId="m1"
+                activity={activity}
+                registry={activityRegistry}
+                onProgress={vi.fn()}
+              />
+            </main>
+          </VizServicesContext.Provider>
         </CoderServicesContext.Provider>
       </LessonContext.Provider>
     </QueryClientProvider>,
@@ -440,6 +445,32 @@ describe("Coder workspace", () => {
     const output = await screen.findByLabelText("Program output");
     await waitFor(() => expect(output).toHaveTextContent("Name? Ada Hi Ada"));
     expect(screen.queryByRole("textbox", { name: "Your program is waiting for input" })).toBeNull();
+  });
+
+  it("visualizes the code currently in the editor", async () => {
+    const { client } = fakeClient(sumEngine);
+    const traced: { source: string; stdin: string }[] = [];
+    const python = {
+      trace: (r: { source: string; stdin: string }) => {
+        traced.push(r);
+        return Promise.resolve({
+          version: 1,
+          steps: [],
+          stdout: "",
+          truncated: { steps: false, objects: false },
+          error: "SyntaxError: invalid syntax",
+          error_line: 3,
+        });
+      },
+    } as unknown as RuntimeClient;
+    setup(PY_ACTIVITY, { runtime: () => client }, { python: () => python });
+    await typeCode("print(a +");
+    await userEvent.click(screen.getByRole("tab", { name: "Visualize" }));
+    await userEvent.click(screen.getByRole("button", { name: "Visualize my code" }));
+    expect(await screen.findByRole("note", { name: "Visualization error" })).toHaveTextContent(
+      "line 3",
+    );
+    expect(traced[0]?.source).toBe("a = int(input())\nb = int(input())\nprint(a +");
   });
 
   it("explains when this build cannot download the C runtime", async () => {

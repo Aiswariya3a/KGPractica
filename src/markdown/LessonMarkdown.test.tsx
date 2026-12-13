@@ -143,8 +143,9 @@ describe("content blocks", () => {
   it("shows code without running it", () => {
     renderLesson("```python trace\nprint(1)\n```\n\n```c\nint main(void) { return 0; }\n```");
     expect(screen.getByText("print(1)").closest("pre")).not.toBeNull();
-    expect(screen.getByText(/Step-by-step visualization/)).toBeInTheDocument();
-    expect(screen.getAllByText(/Step-by-step/)).toHaveLength(1);
+    // Only the `python trace` block offers Visualize, and nothing runs before the click.
+    expect(screen.getAllByRole("button", { name: "Visualize" })).toHaveLength(1);
+    expect(screen.queryByRole("region", { name: "Python execution" })).toBeNull();
   });
 
   it("sanitizes Mermaid output", async () => {

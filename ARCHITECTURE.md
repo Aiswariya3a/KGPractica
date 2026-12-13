@@ -288,7 +288,16 @@ Do not trust a renderer's claimed score. Recompute objective scoring in the appl
   - `video`: native `<video>` with a required captions `<track>`, `preload="metadata"`, never autoplays.
   - `video-embed`: nothing is requested until the learner confirms a dialog naming the provider. Rust then builds the privacy-mode embed URL and opens a separate `video` window that has no capabilities and may only navigate to the provider's hosts. Offline, the button is replaced by a notice and the transcript opens inline.
   - `animation`: the dotLottie WebAssembly player is bundled locally with no CDN fallback. It shows the first frame and a play button; under reduced motion it offers a frame slider instead.
-- **Not yet interactive:** `python trace` / `sql trace` blocks show the code with a note (the stepper ships with ADR-0016 in a later phase), and `interactive` blocks show a visible "arrives in a later version" notice.
+- **Visualizations (ADR-0016, DESIGN §11), `src/viz/`:**
+  - **Step viewer (`Stepper`).** Every visualization uses it. It opens paused at step 1 and offers First, Back, Next and Last, arrow keys, Home and End, a slider, and Play with three speeds. Each step's caption is announced politely. The step buttons use `aria-disabled` so keyboard focus is never lost at either end, and there are no transitions under reduced motion.
+  - **`viz:python-trace@1`.** Nothing runs until the learner clicks Visualize, in a ```` ```python trace ```` block, an `interactive` block, or the coder's Visualize tab.
+    - A `sys.settrace` tracer in the Pyodide worker (`src/runtime/python/tracer.ts`) records only the learner's code: line, event, frames with variables, reachable objects with stable ids, and output so far. The format is in `schemas/execution-trace.schema.json`.
+    - Limits are 1,000 steps, 200 objects, 50 items per container and 200 characters per string, each flagged and explained when hit. The trace comes back as one structured message, not through the 2 MiB output, under the normal time limit.
+    - The view shows the code with the next line (→) and the line that just ran (✓), both also in text. Beside it: frames (functions and classes in the global frame collapsed), objects, and output.
+    - Changed variables and objects are outlined and marked in text. References are links to their object, with arrows drawn over them as decoration only.
+    - Captions describe what the previous line did, for example "Line 3 ran: `total` becomes 15."
+  - **Registry.** `interactive` blocks resolve through `VIZ_REGISTRY`, loading `visualizations/<id>.json` through `get_visualization_data`. A test checks that every registered visualization is in Rust's supported list.
+- **Not yet:** `viz:dsa@1`, `viz:sql-steps@1` and `viz:regex@1` (next parts of Phase 6b). `sql trace` blocks and those `interactive` types show a visible notice until then.
 
 ## 8. Code execution
 

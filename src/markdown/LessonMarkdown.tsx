@@ -12,6 +12,7 @@ import { LessonImage } from "./blocks/LessonImage";
 import { Unsupported } from "./blocks/Unsupported";
 import { ExternalLinkDialog, LocalVideo, VideoEmbed, VideoLink } from "./blocks/Video";
 import { useLessonContext } from "./context";
+import { Interactive } from "../viz/registry";
 import { remarkKgDirectives } from "./directives";
 
 type DivProps = ComponentPropsWithoutRef<"div"> & ExtraProps;
@@ -72,12 +73,7 @@ function Directive(props: DivProps) {
     case "animation":
       return <Animation src={get("src")} alt={get("alt")} loop={get("loop") === "true"} />;
     case "interactive":
-      return (
-        <Unsupported
-          what={`The interactive visualization “${get("id")}”`}
-          detail={`It needs viz:${get("type")}, which arrives in a later version of the app.`}
-        />
-      );
+      return <Interactive type={get("type")} id={get("id")} />;
     case "code":
       return (
         <CodeBlock

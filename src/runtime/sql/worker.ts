@@ -36,11 +36,17 @@ workerScope.onmessage = (event) => {
     if (message.type === "run") {
       const result = engine.run(message.request, outputSink(message.id, OUTPUT_LIMIT_CHARS));
       workerScope.postMessage({ type: "run-result", id: message.id, result });
-    } else {
+    } else if (message.type === "query") {
       workerScope.postMessage({
         type: "query-result",
         id: message.id,
         result: engine.query(message.request),
+      });
+    } else {
+      workerScope.postMessage({
+        type: "error",
+        id: message.id,
+        message: "SQL cannot be traced this way",
       });
     }
   } catch (e: unknown) {

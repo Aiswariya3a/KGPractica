@@ -1,5 +1,6 @@
 import type { PyodideAPI } from "pyodide";
 import type { RunRequest, RunResult } from "../protocol";
+import { TRACE_LIMITS, TRACER } from "./tracer";
 
 type Sink = (stream: "stdout" | "stderr", text: string) => void;
 type EngineResult = Pick<RunResult, "exit_code" | "check_passed" | "check_message">;
@@ -56,12 +57,16 @@ del _name
 export interface PythonEngine {
   /** `readLine` makes standard input interactive: it returns a line, or `null` for end-of-file. */
   run(request: RunRequest, sink: Sink, readLine?: () => string | null): EngineResult;
+  /** A step-by-step trace for viz:python-trace@1, as parsed JSON (validated by the caller). */
+  trace(source: string, stdin: string): unknown;
   version: string;
 }
 
 /** Wraps a loaded Pyodide. One run at a time; each run gets a new namespace and directory. */
 export function createPythonEngine(pyodide: PyodideAPI): PythonEngine {
   pyodide.runPython(HARNESS);
+  pyodide.runPython(TRACER);
+  const traceFn = pyodide.globals.get("_kg_trace") as (...args: unknown[]) => string;
   const run = pyodide.globals.get("_kg_run") as (...args: unknown[]) => {
     toJs(): unknown[];
     destroy(): void;
@@ -80,6 +85,10 @@ export function createPythonEngine(pyodide: PyodideAPI): PythonEngine {
 
   return {
     version: pyodide.version,
+    trace(source, stdin) {
+      const { steps, objects, items, chars } = TRACE_LIMITS;
+      return JSON.parse(traceFn(source, stdin, steps, objects, items, chars)) as unknown;
+    },
     run(request, sink, readLine) {
       counter += 1;
       let stdinUsed = false;

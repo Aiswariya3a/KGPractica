@@ -65,7 +65,9 @@ export type ToWorker =
       packUrl?: string;
     }
   | { type: "run"; id: number; request: RunRequest }
-  | { type: "query"; id: number; request: QueryRequest };
+  | { type: "query"; id: number; request: QueryRequest }
+  /** Python only: a step-by-step trace (viz:python-trace@1). */
+  | { type: "trace"; id: number; request: { source: string; stdin: string } };
 
 export type FromWorker =
   | { type: "ready"; meta: RuntimeMeta }
@@ -81,6 +83,8 @@ export type FromWorker =
       result: Omit<RunResult, "stdout" | "stderr" | "timed_out" | "output_limited">;
     }
   | { type: "query-result"; id: number; result: QueryResult }
+  /** The parsed trace; the app narrows it with `isTrace`. */
+  | { type: "trace-result"; id: number; trace: unknown }
   | { type: "error"; id: number; message: string };
 
 /** ADR-0013 limits. */

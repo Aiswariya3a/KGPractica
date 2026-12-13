@@ -4,6 +4,7 @@ import type { Response } from "../../ipc/bindings/Response";
 import { explainCError, explainPythonError, explainSqlError } from "../../runtime/errors";
 import { C_PACK_NAME, C_PACK_VERSION } from "../../runtime/c/version";
 import { RuntimePackGate } from "./RuntimePackGate";
+import { TraceLauncher } from "../../viz/python/TraceLauncher";
 import type { ErrorExplanation } from "../../runtime/errors";
 import { runTests } from "../../runtime/harness";
 import type { TestCase, TestOutcome } from "../../runtime/harness";
@@ -26,7 +27,7 @@ export interface CoderData {
 }
 
 type Busy = null | "starting" | "running" | { testing: number; of: number; submit: boolean };
-type Panel = "output" | "tests";
+type Panel = "output" | "tests" | "visualize";
 
 const RUNTIME: Partial<Record<CodeLanguage, RuntimeKind>> = {
   python: "python",
@@ -353,9 +354,23 @@ function CoderBody({
         tabs={[
           { key: "output", label: "Output" },
           { key: "tests", label: `Tests (${String(data.tests.length)})` },
+          ...(data.language === "python"
+            ? [{ key: "visualize" as Panel, label: "Visualize" }]
+            : []),
         ]}
       >
-        {panel === "output" ? (
+        {panel === "visualize" ? (
+          <div className="output">
+            <p className="muted">
+              Step through your code line by line: variables, objects and output at each step. Uses
+              the input from &quot;Input for Run&quot;, if any.
+            </p>
+            <TraceLauncher
+              label="Visualize my code"
+              getSource={() => ({ code: code.current, stdin })}
+            />
+          </div>
+        ) : panel === "output" ? (
           <div className="output">
             {explanation && (
               <div className="unsupported" role="note" aria-label="Error">

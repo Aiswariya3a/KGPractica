@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.kgpractica.invalid/v1/execution-trace.schema.json",
+  "title": "Execution trace v1",
+  "description": "A step-by-step trace of a program, produced by the app's sandboxed tracer for viz:python-trace@1 (ADR-0016). Not course content. Limits: 1,000 steps, 200 objects, 50 items per container, 200 characters per string.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "steps", "stdout", "truncated"],
+  "properties": {
+    "version": { "const": 1 },
+    "steps": { "type": "array", "maxItems": 1000, "items": { "$ref": "#/$defs/step" } },
+    "stdout": { "type": "string", "description": "Everything the program printed." },
+    "truncated": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["steps", "objects"],
+      "properties": { "steps": { "type": "boolean" }, "objects": { "type": "boolean" } }
+    },
+    "error": { "type": "string", "description": "The uncaught error, as `Type: message`." },
+    "error_line": { "type": ["integer", "null"] }
+  },
+  "$defs": {
+    "value": {
+      "oneOf": [
+        {
+          "description": "A primitive, inline.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["t", "k", "v"],
+          "properties": {
+            "t": { "const": "p" },
+            "k": {
+              "type": "string",
+              "description": "Python type name: int, float, str, bool, NoneType."
+            },
+            "v": { "type": ["string", "number", "boolean", "null"] }
+          }
+        },
+        {
+          "description": "A reference to an object in the step's heap.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["t", "id"],
+          "properties": { "t": { "const": "r" }, "id": { "type": "integer", "minimum": 1 } }
+        }
+      ]
+    },
+    "frame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "locals"],
+      "properties": {
+        "id": { "type": "integer" },
+        "name": { "type": "string", "description": "The function, or `Global frame`." },
+        "locals": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "prefixItems": [{ "type": "string" }, { "$ref": "#/$defs/value" }],
+            "items": false
+          }
+        }
+      }
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["line", "event", "stack", "heap", "stdout"],
+      "properties": {
+        "line": { "type": "integer", "minimum": 1 },
+        "event": { "enum": ["call", "line", "return", "exception"] },
+        "stack": { "type": "array", "items": { "$ref": "#/$defs/frame" } },
+        "heap": {
+          "type": "object",
+          "description": "Objects reachable from the stack at this step, by id.",
+          "maxProperties": 200,
+          "additionalProperties": { "type": "object", "required": ["kind"] }
+        },
+        "stdout": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Length of the output printed so far."
+        },
+        "returned": { "$ref": "#/$defs/value" },
+        "exception": { "type": "string" }
+      }
+    }
+  }
+}

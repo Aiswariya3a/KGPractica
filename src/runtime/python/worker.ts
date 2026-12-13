@@ -68,6 +68,22 @@ workerScope.onmessage = (event) => {
         workerScope.postMessage({ type: "error", id: message.id, message: errorMessage(e) });
       }
       return;
+    case "trace":
+      if (!engine) {
+        workerScope.postMessage({
+          type: "error",
+          id: message.id,
+          message: "Python is not ready yet",
+        });
+        return;
+      }
+      try {
+        const trace = engine.trace(message.request.source, message.request.stdin);
+        workerScope.postMessage({ type: "trace-result", id: message.id, trace });
+      } catch (e: unknown) {
+        workerScope.postMessage({ type: "error", id: message.id, message: errorMessage(e) });
+      }
+      return;
     case "query":
       workerScope.postMessage({
         type: "error",
