@@ -16,6 +16,7 @@ CREATE TABLE settings (
 
 CREATE TABLE course_installations (
     content_id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
     source_url TEXT NOT NULL,
     ref_name TEXT NOT NULL,
     commit_sha TEXT NOT NULL,

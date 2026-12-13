@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-preview-course-source"
+description = "Enables the preview_course_source command without any pre-configured scope."
+commands.allow = ["preview_course_source"]
+
+[[permission]]
+identifier = "deny-preview-course-source"
+description = "Denies the preview_course_source command without any pre-configured scope."
+commands.deny = ["preview_course_source"]

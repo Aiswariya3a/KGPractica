@@ -1,0 +1,22 @@
+[package]
+name = "kgpractica-git"
+description = "KGPractica Git runner: the learner's git CLI with an allowlist, isolated config, timeouts, and redaction (ADR-0006)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[features]
+# Test-only: accept local file remotes so tests can clone fixture repositories.
+# Never enabled in release builds (compile_error! guard in lib.rs; CI asserts this).
+test-remotes = []
+
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true
+ts-rs.workspace = true
+regex = "1.13.2"
+
+[dev-dependencies]
+tempfile = "3.27.0"
+kgpractica-git = { path = ".", features = ["test-remotes"] }

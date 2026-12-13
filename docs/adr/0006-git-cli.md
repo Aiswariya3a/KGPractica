@@ -19,7 +19,8 @@ an embedded Rust library, a bundled binary, or the learner's installed Git.
 - Invocation rules (Rust service only; the webview never runs Git):
   - spawn `git` directly with an argument array, never through a shell;
   - pass a fixed allowlist of subcommands (`clone`, `fetch`, `pull --ff-only`, `status`, `add`,
-    `commit`, `push`, `remote`, `rev-parse`, `merge-base`, `diff`, `log`, `version`);
+    `commit`, `push`, `remote`, `rev-parse`, `merge-base`, `diff`, `log`, `version`, and
+    `ls-remote` — see the amendment below);
   - never force-push, delete branches, or rewrite history (ADR-0009);
   - disable interactive prompts and repository hooks for every call (for example
     `GIT_TERMINAL_PROMPT=0` and an empty hooks path);
@@ -38,3 +39,18 @@ an embedded Rust library, a bundled binary, or the learner's installed Git.
   all three platforms.
 - Learners without Git cannot install a course until they install it.
 - The architecture table and `AGENTS.md` Git line are updated.
+
+## Amendment (2026-12-13): `ls-remote` for course preview
+
+`ls-remote` is added to the allowlist. It is read-only and lists a repository's default branch,
+branches, and tags before anything is downloaded, so the Welcome flow can show the source and let
+the learner pick a release (DESIGN §4). It runs with prompts and credential helpers disabled, so
+it only succeeds for repositories readable without signing in; the preview therefore shows them
+as public. This avoids an HTTP client and GitHub API rate limits during setup.
+
+Implementation notes (`crates/kgpractica-git`): user and system Git configuration are ignored
+(`GIT_CONFIG_NOSYSTEM`, an empty app-owned global config) and inherited `GIT_*` variables are
+removed. Settings are passed through `GIT_CONFIG_COUNT`, which overrides repository config:
+an empty hooks path, `core.fsmonitor=false`, `core.symlinks=false`, no credential helper or askpass,
+and only the `https` protocol.
+

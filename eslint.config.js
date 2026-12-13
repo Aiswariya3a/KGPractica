@@ -6,7 +6,14 @@ import globals from "globals";
 
 export default tseslint.config(
   {
-    ignores: ["dist/**", "src-tauri/**", "src/ipc/bindings/**", "public/pyodide/**", "coverage/**"],
+    ignores: [
+      "dist/**",
+      "target/**",
+      "src-tauri/**",
+      "src/ipc/bindings/**",
+      "public/pyodide/**",
+      "coverage/**",
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.strict,

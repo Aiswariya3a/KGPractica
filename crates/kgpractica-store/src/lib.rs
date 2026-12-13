@@ -2,6 +2,7 @@
 //! invariant 5). Opens and migrates the database, and hosts the progress service that applies
 //! the pure rules from `kgpractica-domain` inside transactions.
 
+pub mod courses;
 pub mod error;
 pub mod migrate;
 pub mod progress;

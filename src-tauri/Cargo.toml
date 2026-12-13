@@ -17,14 +17,24 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 [features]
 # Test-only: allows file:// Git remotes for integration tests (ADR-0011, plan Phase 3).
 # Never enabled in release builds; CI asserts this.
-test-remotes = []
+test-remotes = ["kgpractica-git/test-remotes"]
 
 [build-dependencies]
 tauri-build = { version = "2.8.1", features = [] }
 
 [dependencies]
+kgpractica-content = { path = "../crates/kgpractica-content" }
+kgpractica-domain = { path = "../crates/kgpractica-domain" }
+kgpractica-git = { path = "../crates/kgpractica-git" }
+kgpractica-store = { path = "../crates/kgpractica-store" }
+time = { version = "0.3.55", features = ["formatting", "local-offset"] }
+uuid = { version = "1.29.3", features = ["v4"] }
 tauri = { version = "2.13.1", features = [] }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 ts-rs.workspace = true
+
+[dev-dependencies]
+kgpractica-git = { path = "../crates/kgpractica-git", features = ["test-remotes"] }
+tempfile = "3.27.0"

@@ -3,6 +3,8 @@
 //! Messages are actionable and must never contain tokens, credentials, or full local
 //! paths (AGENTS.md: Rust errors must not leak secrets or sensitive paths).
 
+use kgpractica_git::GitError;
+use kgpractica_store::StoreError;
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -13,7 +15,31 @@ use ts_rs::TS;
 pub enum ErrorCode {
     InvalidArgument,
     Internal,
+    GitMissing,
+    GitTooOld,
+    RepositoryNotFound,
+    RefNotFound,
+    Network,
+    Timeout,
+    AlreadyInstalled,
+    NotFound,
+    StorageUnavailable,
 }
+
+/// Every code, for the frontend parity test.
+pub const ALL_ERROR_CODES: &[ErrorCode] = &[
+    ErrorCode::InvalidArgument,
+    ErrorCode::Internal,
+    ErrorCode::GitMissing,
+    ErrorCode::GitTooOld,
+    ErrorCode::RepositoryNotFound,
+    ErrorCode::RefNotFound,
+    ErrorCode::Network,
+    ErrorCode::Timeout,
+    ErrorCode::AlreadyInstalled,
+    ErrorCode::NotFound,
+    ErrorCode::StorageUnavailable,
+];
 
 /// The error shape the webview receives.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS, thiserror::Error)]
@@ -33,6 +59,34 @@ impl AppError {
     }
 }
 
+impl From<GitError> for AppError {
+    fn from(e: GitError) -> Self {
+        let code = match e {
+            GitError::NotInstalled => ErrorCode::GitMissing,
+            GitError::Timeout { .. } => ErrorCode::Timeout,
+            GitError::RepositoryNotFound => ErrorCode::RepositoryNotFound,
+            GitError::RefNotFound(_) => ErrorCode::RefNotFound,
+            GitError::Network => ErrorCode::Network,
+            GitError::Failed { .. } | GitError::Io(_) => ErrorCode::Internal,
+        };
+        Self::new(code, e.to_string())
+    }
+}
+
+impl From<StoreError> for AppError {
+    fn from(e: StoreError) -> Self {
+        let code = match e {
+            StoreError::Invalid(_) | StoreError::Scoring(_) => ErrorCode::InvalidArgument,
+            StoreError::NotFound(_) => ErrorCode::NotFound,
+            StoreError::DatabaseTooNew { .. }
+            | StoreError::MigrationAltered { .. }
+            | StoreError::MigrationFailed { .. } => ErrorCode::StorageUnavailable,
+            StoreError::Sqlite(_) | StoreError::Json(_) => ErrorCode::Internal,
+        };
+        Self::new(code, e.to_string())
+    }
+}
+
 pub type AppResult<T> = Result<T, AppError>;
 
 #[cfg(test)]
@@ -47,5 +101,35 @@ mod tests {
             json,
             serde_json::json!({"code": "invalid_argument", "message": "bad input"})
         );
+    }
+
+    #[test]
+    fn all_codes_listed() {
+        // Adding a variant without listing it fails to compile here.
+        for code in ALL_ERROR_CODES {
+            match code {
+                ErrorCode::InvalidArgument
+                | ErrorCode::Internal
+                | ErrorCode::GitMissing
+                | ErrorCode::GitTooOld
+                | ErrorCode::RepositoryNotFound
+                | ErrorCode::RefNotFound
+                | ErrorCode::Network
+                | ErrorCode::Timeout
+                | ErrorCode::AlreadyInstalled
+                | ErrorCode::NotFound
+                | ErrorCode::StorageUnavailable => {}
+            }
+        }
+        assert_eq!(ALL_ERROR_CODES.len(), 11);
+    }
+
+    #[test]
+    fn git_errors_map_to_codes() {
+        assert_eq!(
+            AppError::from(GitError::NotInstalled).code,
+            ErrorCode::GitMissing
+        );
+        assert_eq!(AppError::from(GitError::Network).code, ErrorCode::Network);
     }
 }

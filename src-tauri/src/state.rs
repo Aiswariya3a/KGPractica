@@ -1,0 +1,90 @@
+//! Application state shared by commands: paths, the Git runner, and the progress store.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard};
+
+use kgpractica_git::Git;
+use kgpractica_store::Store;
+
+use crate::clock;
+use crate::error::{AppError, AppResult, ErrorCode};
+
+/// App-owned directories under the platform app-data folder (ADR-0011).
+#[derive(Debug, Clone)]
+pub struct AppPaths {
+    pub data_dir: PathBuf,
+    /// `<data>/courses/<content_id>/content-<commit>`
+    pub courses_dir: PathBuf,
+    /// Temporary clones before validation; emptied at startup.
+    pub staging_dir: PathBuf,
+    pub git_isolation_dir: PathBuf,
+    pub database: PathBuf,
+}
+
+impl AppPaths {
+    pub fn new(data_dir: &Path) -> Self {
+        Self {
+            data_dir: data_dir.to_path_buf(),
+            courses_dir: data_dir.join("courses"),
+            staging_dir: data_dir.join("staging"),
+            git_isolation_dir: data_dir.join("git-env"),
+            database: data_dir.join("progress.db"),
+        }
+    }
+}
+
+pub struct Services {
+    pub paths: AppPaths,
+    pub git: Git,
+    store: Result<Mutex<Store>, String>,
+}
+
+pub type AppState = Arc<Services>;
+
+impl Services {
+    /// Creates directories, clears stale staging clones, and opens the database. A database
+    /// that cannot be opened is reported by every command that needs it, so the app can still
+    /// show what went wrong.
+    pub fn initialize(data_dir: &Path, home_dir: Option<&Path>) -> AppResult<Self> {
+        let paths = AppPaths::new(data_dir);
+        let io = |e: std::io::Error| {
+            AppError::new(
+                ErrorCode::Internal,
+                format!("could not prepare app data: {}", e.kind()),
+            )
+        };
+        fs::create_dir_all(&paths.courses_dir).map_err(io)?;
+        if paths.staging_dir.exists() {
+            let _ = crate::fsutil::remove_tree(&paths.staging_dir);
+        }
+        fs::create_dir_all(&paths.staging_dir).map_err(io)?;
+        let mut redactions = vec![(data_dir.to_path_buf(), "<app-data>".to_owned())];
+        if let Some(home) = home_dir {
+            redactions.push((home.to_path_buf(), "~".to_owned()));
+        }
+        let git = Git::new(&paths.git_isolation_dir, redactions)?;
+        let store = Store::open(&paths.database, &clock::now_rfc3339())
+            .map(Mutex::new)
+            .map_err(|e| e.to_string());
+        Ok(Self { paths, git, store })
+    }
+
+    pub fn store_mutex(&self) -> AppResult<&Mutex<Store>> {
+        self.store
+            .as_ref()
+            .map_err(|message| AppError::new(ErrorCode::StorageUnavailable, message.clone()))
+    }
+
+    pub fn store(&self) -> AppResult<MutexGuard<'_, Store>> {
+        match &self.store {
+            Ok(store) => store.lock().map_err(|_| {
+                AppError::new(ErrorCode::Internal, "the progress store is unavailable")
+            }),
+            Err(message) => Err(AppError::new(
+                ErrorCode::StorageUnavailable,
+                message.clone(),
+            )),
+        }
+    }
+}

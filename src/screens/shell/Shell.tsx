@@ -1,0 +1,69 @@
+import { NavLink, Navigate, Route, Routes } from "react-router";
+import type { CourseList } from "../../ipc/bindings/CourseList";
+import type { InstalledCourse } from "../../ipc/bindings/InstalledCourse";
+import { StateView } from "../../ui/components/StateView";
+import { HomeScreen } from "./HomeScreen";
+import { SettingsScreen } from "./SettingsScreen";
+
+const SECTIONS = [
+  { path: "/home", label: "Home" },
+  { path: "/path", label: "Learning path" },
+  { path: "/achievements", label: "Achievements" },
+  { path: "/submissions", label: "Submissions" },
+  { path: "/settings", label: "Settings" },
+] as const;
+
+function NotYet({ title }: { title: string }) {
+  return (
+    <StateView kind="empty" title={title}>
+      <p>This part of the app is still being built. Your course is installed and ready for it.</p>
+    </StateView>
+  );
+}
+
+/** Primary navigation (DESIGN §3). */
+export function Shell({
+  course,
+  courses,
+  onSelectCourse,
+  onAddCourse,
+}: {
+  course: InstalledCourse;
+  courses: CourseList;
+  onSelectCourse: (contentId: string) => void;
+  onAddCourse: () => void;
+}) {
+  return (
+    <div className="shell">
+      <nav className="shell-nav" aria-label="Main">
+        <div className="brand">KGPractica</div>
+        <ul>
+          {SECTIONS.map((s) => (
+            <li key={s.path}>
+              <NavLink to={s.path}>{s.label}</NavLink>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <main className="shell-main">
+        <Routes>
+          <Route path="/home" element={<HomeScreen course={course} />} />
+          <Route path="/path" element={<NotYet title="Learning path" />} />
+          <Route path="/achievements" element={<NotYet title="Achievements" />} />
+          <Route path="/submissions" element={<NotYet title="Submissions" />} />
+          <Route
+            path="/settings"
+            element={
+              <SettingsScreen
+                courses={courses}
+                onSelectCourse={onSelectCourse}
+                onAddCourse={onAddCourse}
+              />
+            }
+          />
+          <Route path="*" element={<Navigate to="/home" replace />} />
+        </Routes>
+      </main>
+    </div>
+  );
+}

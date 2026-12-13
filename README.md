@@ -48,6 +48,7 @@ npm run tauri dev      # run the desktop app with hot reload
 | `crates/kgpractica-content/` | Content loading and validation, plus the `kgpractica-validate` CLI |
 | `crates/kgpractica-domain/` | Pure learning rules: scoring, XP, mastery, achievements, hash chain |
 | `crates/kgpractica-store/` | SQLite database, migrations, and the progress service |
+| `crates/kgpractica-git/` | Git CLI runner: allowlisted operations, isolated config, timeouts, redaction |
 | `schemas/` | Canonical JSON Schemas for course content (bundled into the app) |
 | `test-fixtures/courses/` | Sample courses used by tests |
 | `docs/adr/` | Architecture decision records |

@@ -1,40 +1,86 @@
-import { useEffect, useState } from "react";
-import { getAppInfo } from "./ipc/commands";
+import {
+  QueryClient,
+  QueryClientProvider,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { useState } from "react";
+import { MemoryRouter } from "react-router";
+import { describeError } from "./app/errors";
 import type { AppError } from "./ipc/bindings/AppError";
-import type { AppInfo } from "./ipc/bindings/AppInfo";
+import type { CourseList } from "./ipc/bindings/CourseList";
+import { listCourses, selectCourse } from "./ipc/commands";
+import { Shell } from "./screens/shell/Shell";
+import { WelcomeScreen } from "./screens/welcome/WelcomeScreen";
+import { Button } from "./ui/components/Button";
+import { StateView } from "./ui/components/StateView";
 
-type LoadState =
-  { status: "loading" } | { status: "ready"; info: AppInfo } | { status: "error"; error: AppError };
+const COURSES_KEY = ["courses"] as const;
 
-/** Phase 0 shell: proves the typed IPC round trip. Screens arrive in Phase 3. */
-export function App() {
-  const [state, setState] = useState<LoadState>({ status: "loading" });
+function Root() {
+  const client = useQueryClient();
+  const [adding, setAdding] = useState(false);
+  const courses = useQuery<CourseList, AppError>({ queryKey: COURSES_KEY, queryFn: listCourses });
+  const select = useMutation<CourseList, AppError, string>({
+    mutationFn: selectCourse,
+    onSuccess: (list) => {
+      client.setQueryData(COURSES_KEY, list);
+      setAdding(false);
+    },
+  });
 
-  useEffect(() => {
-    let active = true;
-    getAppInfo().then(
-      (info) => {
-        if (active) setState({ status: "ready", info });
-      },
-      (error: AppError) => {
-        if (active) setState({ status: "error", error });
-      },
+  if (courses.isPending) {
+    return <StateView kind="loading" title="Opening KGPractica…" />;
+  }
+  if (courses.isError) {
+    return (
+      <StateView
+        kind="error"
+        title="Your progress could not be opened"
+        actions={<Button onClick={() => void courses.refetch()}>Try again</Button>}
+      >
+        <p>{describeError(courses.error)}</p>
+      </StateView>
     );
-    return () => {
-      active = false;
-    };
-  }, []);
+  }
 
+  const list = courses.data;
+  const active = list.courses.find((c) => c.content_id === list.active);
+  if (!active || adding) {
+    return (
+      <WelcomeScreen
+        installed={list.courses}
+        onOpenCourse={(id) => select.mutate(id)}
+        onInstalled={() => {
+          setAdding(false);
+          void client.invalidateQueries({ queryKey: COURSES_KEY });
+        }}
+        {...(active ? { onCancel: () => setAdding(false) } : {})}
+      />
+    );
+  }
   return (
-    <main style={{ padding: "var(--space-8)" }}>
-      <h1>KGPractica</h1>
-      {state.status === "loading" && <p role="status">Loading…</p>}
-      {state.status === "ready" && (
-        <p>
-          Version {state.info.version} on {state.info.os} ({state.info.arch})
-        </p>
-      )}
-      {state.status === "error" && <p role="alert">Could not start: {state.error.message}</p>}
-    </main>
+    <MemoryRouter initialEntries={["/home"]}>
+      <Shell
+        course={active}
+        courses={list}
+        onSelectCourse={(id) => select.mutate(id)}
+        onAddCourse={() => setAdding(true)}
+      />
+    </MemoryRouter>
+  );
+}
+
+export function App({ client }: { client?: QueryClient }) {
+  const [queryClient] = useState(
+    () =>
+      client ??
+      new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } }),
+  );
+  return (
+    <QueryClientProvider client={queryClient}>
+      <Root />
+    </QueryClientProvider>
   );
 }
