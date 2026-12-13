@@ -209,6 +209,26 @@ pub fn visualization_data(model: &CourseModel, module_id: &str, viz_id: &str) ->
     })
 }
 
+/// A module's SQL dataset script (`datasets/<name>.sql`), run by the SQL runtime worker into a
+/// fresh in-memory database. It is data for the sandbox, never executed natively.
+pub fn dataset(model: &CourseModel, module_id: &str, name: &str) -> AppResult<String> {
+    let m = module(model, module_id)?;
+    check_id(name, "the dataset name")?;
+    if !m.datasets.iter().any(|d| d == name) {
+        return Err(AppError::new(
+            ErrorCode::NotFound,
+            "this module has no dataset with that name",
+        ));
+    }
+    let rel = path_safe::join(&m.dir, &format!("datasets/{name}.sql"))
+        .map_err(|e| invalid(e.to_string()))?;
+    let path = path_safe::resolve(&model.root, &rel)
+        .map_err(|_| AppError::new(ErrorCode::NotFound, "the dataset was not found"))?;
+    let bytes = read_limited(&path, limits::MAX_DATASET_BYTES)?;
+    String::from_utf8(bytes)
+        .map_err(|_| AppError::new(ErrorCode::ContentInvalid, "the dataset is not UTF-8 text"))
+}
+
 /// A Markdown or plain-text transcript (course-relative path).
 pub fn text_asset(model: &CourseModel, rel: &str) -> AppResult<String> {
     let ext = rel

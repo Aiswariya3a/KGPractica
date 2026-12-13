@@ -1,0 +1,72 @@
+/** Messages between the app and a runtime worker (ADR-0015). Workers have no IPC access. */
+
+export type RuntimeKind = "python" | "sql";
+
+export interface RunRequest {
+  source: string;
+  /** Standard input; reading past its end gets end-of-file. */
+  stdin: string;
+  /** Small read-only input files by name, placed in the in-memory filesystem. */
+  files?: Record<string, string>;
+  /** Python only: assertions run after the program, in its namespace. */
+  check?: string;
+  /** SQL only: the dataset script loaded into a fresh in-memory database first. */
+  dataset?: string;
+}
+
+export interface RunResult {
+  stdout: string;
+  stderr: string;
+  /** `null` when the run was stopped (time or output limit). */
+  exit_code: number | null;
+  check_passed: boolean | null;
+  /** Why `check` failed, e.g. the assertion message. */
+  check_message?: string;
+  timed_out: boolean;
+  /** Output went over the 2 MiB limit and the run was stopped. */
+  output_limited: boolean;
+}
+
+export interface QueryRequest {
+  source: string;
+  dataset?: string;
+}
+
+export type Cell = string | number | null;
+
+export interface QueryResult {
+  /** The last result set the statements produced, if any. */
+  columns: string[];
+  rows: Cell[][];
+  /** More rows than the display limit were produced. */
+  truncated: boolean;
+  error?: string;
+}
+
+export interface RuntimeMeta {
+  engine: string;
+  version: string;
+}
+
+export type ToWorker =
+  | { type: "init"; baseUrl: string }
+  | { type: "run"; id: number; request: RunRequest }
+  | { type: "query"; id: number; request: QueryRequest };
+
+export type FromWorker =
+  | { type: "ready"; meta: RuntimeMeta }
+  | { type: "init-error"; message: string }
+  | { type: "output"; id: number; stream: "stdout" | "stderr"; text: string }
+  | {
+      type: "run-result";
+      id: number;
+      result: Omit<RunResult, "stdout" | "stderr" | "timed_out" | "output_limited">;
+    }
+  | { type: "query-result"; id: number; result: QueryResult }
+  | { type: "error"; id: number; message: string };
+
+/** ADR-0013 limits. */
+export const RUN_TIME_LIMIT_MS = 30_000;
+export const OUTPUT_LIMIT_CHARS = 2 * 1024 * 1024;
+/** Rows shown and submitted for a query (matches the Rust bound). */
+export const QUERY_ROW_LIMIT = 10_000;

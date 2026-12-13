@@ -35,6 +35,7 @@ function view(
     version: 1,
     data: { type, version: 1, ...data },
     progress: progress(id, extra),
+    draft: null,
   };
 }
 

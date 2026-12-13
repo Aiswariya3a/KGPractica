@@ -1,0 +1,459 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { forwardRef, useImperativeHandle, useState } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { axe } from "vitest-axe";
+import { activityRegistry } from "..";
+import type { ActivityView } from "../../ipc/bindings/ActivityView";
+import type { AttemptResult } from "../../ipc/bindings/AttemptResult";
+import { LessonContext } from "../../markdown/context";
+import { RuntimeClient } from "../../runtime/client";
+import type { WorkerLike } from "../../runtime/client";
+import type {
+  FromWorker,
+  QueryResult,
+  RunRequest,
+  RunResult,
+  ToWorker,
+} from "../../runtime/protocol";
+import { mockCommands } from "../../test/ipc";
+import { ActivityHost } from "../ActivityHost";
+import type { CodeEditorHandle, CodeEditorProps } from "./CodeEditor";
+import { CoderServicesContext } from "./services";
+import type { CoderServices } from "./services";
+
+// CodeMirror needs layout APIs jsdom lacks; a labelled textarea stands in with the same contract.
+vi.mock("./CodeEditor", () => ({
+  CodeEditor: forwardRef<CodeEditorHandle, CodeEditorProps>(function FakeEditor(props, ref) {
+    const [value, setValue] = useState(props.initialCode);
+    useImperativeHandle(ref, () => ({
+      setCode: (code: string) => {
+        setValue(code);
+        props.onChange(code);
+      },
+      goToLine: () => undefined,
+    }));
+    return (
+      <textarea
+        aria-label={props.label}
+        value={value}
+        readOnly={props.readOnly}
+        onChange={(e) => {
+          setValue(e.target.value);
+          props.onChange(e.target.value);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && e.ctrlKey && e.shiftKey) props.onRunTests();
+          else if (e.key === "Enter" && e.ctrlKey) props.onRun();
+        }}
+      />
+    );
+  }),
+}));
+
+type Engine = (request: RunRequest) => Partial<RunResult> & { stdout?: string; stderr?: string };
+
+/** A runtime client backed by a scripted fake worker. */
+function fakeClient(engine: Engine, query?: (source: string) => QueryResult) {
+  const runs: RunRequest[] = [];
+  const client = new RuntimeClient(() => {
+    const w: WorkerLike & { emit: (m: FromWorker) => void } = {
+      onmessage: null,
+      onerror: null,
+      terminate: () => undefined,
+      emit: (m) => w.onmessage?.({ data: m } as MessageEvent<FromWorker>),
+      postMessage: (m: ToWorker) =>
+        queueMicrotask(() => {
+          if (m.type === "init")
+            w.emit({ type: "ready", meta: { engine: "pyodide", version: "314.0.8" } });
+          if (m.type === "run") {
+            runs.push(m.request);
+            const r = engine(m.request);
+            if (r.stdout) w.emit({ type: "output", id: m.id, stream: "stdout", text: r.stdout });
+            if (r.stderr) w.emit({ type: "output", id: m.id, stream: "stderr", text: r.stderr });
+            w.emit({
+              type: "run-result",
+              id: m.id,
+              result: { exit_code: r.exit_code ?? 0, check_passed: r.check_passed ?? null },
+            });
+          }
+          if (m.type === "query" && query)
+            w.emit({ type: "query-result", id: m.id, result: query(m.request.source) });
+        }),
+    };
+    return w;
+  }, "/runtimes/fake/");
+  return { client, runs };
+}
+
+const PY_ACTIVITY: ActivityView = {
+  id: "code-py",
+  type: "code-editor",
+  version: 1,
+  data: {
+    id: "code-py",
+    type: "code-editor",
+    version: 1,
+    title: "Sum",
+    prompt: "Print the sum of the two numbers you read.",
+    language: "python",
+    starter_code: "a = int(input())\nb = int(input())\n",
+    tests: [
+      { id: "t1", name: "Small numbers", stdin: "2\n3\n", expected: { stdout: "5" } },
+      {
+        id: "t2",
+        name: "Negative numbers",
+        visible: false,
+        stdin: "-2\n-3\n",
+        expected: { stdout: "-5" },
+      },
+    ],
+  },
+  progress: {
+    activity_id: "code-py",
+    attempts: 0,
+    passed: false,
+    mastered: false,
+    best_score: null,
+    awaiting_review: null,
+  },
+  draft: null,
+};
+
+function sumEngine(request: RunRequest) {
+  const lines = request.stdin.split("\n").filter(Boolean).map(Number);
+  if (request.source.includes("print(a + b)"))
+    return { stdout: `${String((lines[0] ?? 0) + (lines[1] ?? 0))}\n` };
+  if (request.source.includes("boom")) {
+    return {
+      stderr:
+        "Traceback (most recent call last):\n  File \"main.py\", line 3, in <module>\nNameError: name 'boom' is not defined\n",
+      exit_code: 1,
+    };
+  }
+  return { stdout: "" };
+}
+
+function setup(
+  activity: ActivityView,
+  services: Partial<CoderServices> & Pick<CoderServices, "runtime">,
+) {
+  const drafts: [string, string][] = [];
+  const submits: Record<string, unknown>[] = [];
+  mockCommands({
+    submit_attempt: (args) => {
+      submits.push(args);
+      const response = args.response as {
+        kind: string;
+        results?: { id: string; stdout: string }[];
+      };
+      const feedback = (response.results ?? []).map((r) => ({
+        item: r.id,
+        correct: r.stdout.trim() !== "" && !r.stdout.includes("wrong"),
+      }));
+      const passed = feedback.length > 0 && feedback.every((f) => f.correct);
+      const result: AttemptResult = {
+        outcome: {
+          attempt_id: 1,
+          status: "scored",
+          score: {
+            score: feedback.filter((f) => f.correct).length,
+            max: Math.max(1, feedback.length),
+          },
+          passed,
+          feedback:
+            response.kind === "query_result" ? [{ item: "result", correct: true }] : feedback,
+          xp_awarded: passed ? [{ reason: "first_pass", amount: 20 }] : [],
+          activity_mastered: false,
+        },
+        explanations: [],
+        progress: { ...activity.progress, attempts: 1, passed },
+      };
+      return result;
+    },
+  });
+  const value: CoderServices = {
+    runtimeLabel: (kind) =>
+      kind === "python" ? "Python in WebAssembly (Pyodide)" : "SQLite in WebAssembly (sql.js)",
+    loadDataset: () => Promise.resolve("CREATE TABLE t (x);"),
+    saveDraft: (id, code) => {
+      drafts.push([id, code]);
+      return Promise.resolve();
+    },
+    ...services,
+  };
+  const utils = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <LessonContext.Provider
+        value={{ contentId: "py", moduleId: "m1", lessonFiles: {}, onOpenModule: vi.fn() }}
+      >
+        <CoderServicesContext.Provider value={value}>
+          <main>
+            <ActivityHost
+              contentId="py"
+              moduleId="m1"
+              activity={activity}
+              registry={activityRegistry}
+              onProgress={vi.fn()}
+            />
+          </main>
+        </CoderServicesContext.Provider>
+      </LessonContext.Provider>
+    </QueryClientProvider>,
+  );
+  return { ...utils, drafts, submits };
+}
+
+async function typeCode(text: string) {
+  const editor = screen.getByRole("textbox", { name: "Python code" });
+  await userEvent.click(editor);
+  await userEvent.keyboard("{Control>}{End}{/Control}");
+  await userEvent.type(editor, text);
+}
+
+describe("Coder workspace", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("runs code with the given input and shows the output", async () => {
+    const { client, runs } = fakeClient(sumEngine);
+    const { container } = setup(PY_ACTIVITY, { runtime: () => client });
+    expect(
+      screen.getByText("Python in WebAssembly (Pyodide)", { exact: false }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Check answer" })).toBeNull();
+    expect((await axe(container)).violations).toEqual([]);
+
+    await typeCode("print(a + b)");
+    await userEvent.click(screen.getByText("Input for Run"));
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Text your program reads from input()" }),
+      "4{Enter}5",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(await screen.findByLabelText("Program output")).toHaveTextContent("9");
+    expect(screen.getByRole("status")).toHaveTextContent("Finished.");
+    expect(runs.at(-1)).toMatchObject({ stdin: "4\n5" });
+  });
+
+  it("explains errors in plain language first", async () => {
+    const { client } = fakeClient(sumEngine);
+    setup(PY_ACTIVITY, { runtime: () => client });
+    await typeCode("boom");
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    const note = await screen.findByRole("note", { name: "Error" });
+    expect(note).toHaveTextContent("A name is used before it has a value");
+    expect(within(note).getByRole("button", { name: "Go to line 3" })).toBeInTheDocument();
+    expect(screen.getByText("Show full error")).toBeInTheDocument();
+  });
+
+  it("runs only visible tests locally and keeps hidden ones hidden until they fail", async () => {
+    const { client, runs } = fakeClient(sumEngine);
+    setup(PY_ACTIVITY, { runtime: () => client });
+    await typeCode("print(a + b)");
+    await userEvent.click(screen.getByRole("button", { name: "Run tests" }));
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("1 of 1 tests passed."),
+    );
+    expect(runs).toHaveLength(1);
+    const panel = screen.getByRole("tabpanel");
+    expect(within(panel).getByText("Small numbers")).toBeInTheDocument();
+    expect(within(panel).queryByText("Negative numbers")).toBeNull();
+    expect(panel).toHaveTextContent("1 more test runs when you submit");
+  });
+
+  it("submits every test's raw output for Rust to score", async () => {
+    const { client } = fakeClient(sumEngine);
+    const { submits } = setup(PY_ACTIVITY, { runtime: () => client });
+    await typeCode("print(a + b)");
+    await userEvent.click(screen.getByRole("button", { name: "Submit for checking" }));
+    expect(await screen.findByText("+20 XP")).toBeInTheDocument();
+    expect(submits[0]).toMatchObject({
+      activityId: "code-py",
+      runtimeMeta: { engine: "pyodide", version: "314.0.8" },
+      response: {
+        kind: "test_run",
+        results: [
+          {
+            id: "t1",
+            stdout: "5\n",
+            stderr: "",
+            exit_code: 0,
+            timed_out: false,
+            check_passed: null,
+          },
+          {
+            id: "t2",
+            stdout: "-5\n",
+            stderr: "",
+            exit_code: 0,
+            timed_out: false,
+            check_passed: null,
+          },
+        ],
+      },
+    });
+    // Try again keeps the code.
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(screen.getByRole("textbox", { name: "Python code" })).toHaveValue(
+      "a = int(input())\nb = int(input())\nprint(a + b)",
+    );
+  });
+
+  it("shows a failing hidden test with its expected output", async () => {
+    const { client } = fakeClient((r) =>
+      r.stdin.startsWith("-") ? { stdout: "wrong\n" } : { stdout: "5\n" },
+    );
+    setup(PY_ACTIVITY, { runtime: () => client });
+    await userEvent.click(screen.getByRole("button", { name: "Submit for checking" }));
+    await screen.findByText("Not yet");
+    await userEvent.click(screen.getByRole("tab", { name: "Tests (2)" }));
+    const panel = screen.getByRole("tabpanel");
+    expect(within(panel).getByText("Negative numbers")).toBeInTheDocument();
+    expect(within(panel).getByText("(hidden test)")).toBeInTheDocument();
+    expect(within(panel).getByText("-5")).toBeInTheDocument();
+  });
+
+  it("autosaves the draft after typing stops", async () => {
+    const { client } = fakeClient(sumEngine);
+    const { drafts } = setup(PY_ACTIVITY, { runtime: () => client });
+    await typeCode("x");
+    await waitFor(
+      () => expect(drafts.at(-1)).toEqual(["code-py", "a = int(input())\nb = int(input())\nx"]),
+      { timeout: 2000 },
+    );
+    expect(await screen.findByText("Saved on this computer")).toBeInTheDocument();
+  });
+
+  it("starts from the saved draft and can reset to the starter code", async () => {
+    const { client } = fakeClient(sumEngine);
+    setup({ ...PY_ACTIVITY, draft: "print('mine')" }, { runtime: () => client });
+    const editor = screen.getByRole("textbox", { name: "Python code" });
+    expect(editor).toHaveValue("print('mine')");
+    await userEvent.click(screen.getByRole("button", { name: "Reset code" }));
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Reset code" }),
+    );
+    expect(editor).toHaveValue("a = int(input())\nb = int(input())\n");
+  });
+
+  it("supports the keyboard shortcuts", async () => {
+    const { client, runs } = fakeClient(sumEngine);
+    setup(PY_ACTIVITY, { runtime: () => client });
+    await typeCode("print(a + b)");
+    await userEvent.keyboard("{Control>}{Enter}{/Control}");
+    await screen.findByLabelText("Program output");
+    await userEvent.keyboard("{Control>}{Shift>}{Enter}{/Shift}{/Control}");
+    await waitFor(() => expect(runs).toHaveLength(2));
+  });
+
+  it("shows a stopped run plainly", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const silent = new RuntimeClient(
+      () => {
+        const w: WorkerLike = {
+          onmessage: null,
+          onerror: null,
+          terminate: () => undefined,
+          postMessage: (m: ToWorker) => {
+            if (m.type === "init")
+              queueMicrotask(() =>
+                w.onmessage?.({
+                  data: { type: "ready", meta: { engine: "pyodide", version: "1" } },
+                } as MessageEvent<FromWorker>),
+              );
+          },
+        };
+        return w;
+      },
+      "/x/",
+      { runMs: 50, loadMs: 1000, outputChars: 100 },
+    );
+    setup(PY_ACTIVITY, { runtime: () => silent });
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("ran longer than the time limit"),
+    );
+  });
+
+  it("shows a visible notice for C until its runtime pack exists", () => {
+    const { client } = fakeClient(sumEngine);
+    const data = { ...(PY_ACTIVITY.data as Record<string, unknown>), language: "c" };
+    setup({ ...PY_ACTIVITY, data }, { runtime: () => client });
+    expect(screen.getByRole("note", { name: "Runtime not available" })).toHaveTextContent(
+      "runtime:c@1",
+    );
+  });
+});
+
+describe("SQL query workspace", () => {
+  const SQL_ACTIVITY: ActivityView = {
+    id: "sql-1",
+    type: "sql-query",
+    version: 1,
+    data: {
+      id: "sql-1",
+      type: "sql-query",
+      version: 1,
+      prompt: "List expensive products.",
+      dataset: "shop",
+    },
+    progress: {
+      activity_id: "sql-1",
+      attempts: 0,
+      passed: false,
+      mastered: false,
+      best_score: null,
+      awaiting_review: null,
+    },
+    draft: "SELECT name FROM products WHERE price > 10",
+  };
+
+  it("runs the query against the dataset and submits the result set", async () => {
+    const queries: string[] = [];
+    const { client } = fakeClient(sumEngine, (source) => {
+      queries.push(source);
+      return { columns: ["name"], rows: [["Book"]], truncated: false };
+    });
+    const { container, submits } = setup(SQL_ACTIVITY, { runtime: () => client });
+    expect(screen.getByText(/Row order doesn't matter/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Run query" }));
+    const table = await screen.findByRole("region", { name: "Query result" });
+    expect(within(table).getByRole("columnheader", { name: "name" })).toBeInTheDocument();
+    expect(within(table).getByRole("cell", { name: "Book" })).toBeInTheDocument();
+    expect((await axe(container)).violations).toEqual([]);
+    await userEvent.click(screen.getByRole("button", { name: "Submit for checking" }));
+    await waitFor(() =>
+      expect(submits[0]?.response).toEqual({
+        kind: "query_result",
+        columns: ["name"],
+        rows: [["Book"]],
+      }),
+    );
+  });
+
+  it("does not submit errors or oversized results", async () => {
+    let answer: QueryResult = {
+      columns: [],
+      rows: [],
+      truncated: false,
+      error: "no such table: nope",
+    };
+    const { client } = fakeClient(sumEngine, () => answer);
+    const { submits } = setup(SQL_ACTIVITY, { runtime: () => client });
+    await userEvent.click(screen.getByRole("button", { name: "Submit for checking" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Fix the error");
+    expect(screen.getByRole("note", { name: "SQL error" })).toHaveTextContent("no such table");
+    answer = { columns: ["x"], rows: [[1]], truncated: true };
+    await userEvent.click(screen.getByRole("button", { name: "Submit for checking" }));
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent("more than 10000 rows"),
+    );
+    expect(submits).toHaveLength(0);
+  });
+});

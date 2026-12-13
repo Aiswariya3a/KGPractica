@@ -30,6 +30,7 @@ fn submission(module: &str, id: &str, response: Value, hints: u32) -> Submission
         response,
         hints_used: hints,
         started_at: NOW.into(),
+        runtime_meta: None,
     }
 }
 
@@ -128,12 +129,33 @@ fn responses_are_bounded_and_typed() {
     assert!(parse_response(&sa, json!("text")).is_err());
     let huge = json!({"kind": "free_text", "text": "x".repeat(MAX_RESPONSE_BYTES)});
     assert!(parse_response(&sa, huge).is_err());
-    let code = activity("code-editor", json!({"id": "c"}));
+    let tdd = activity("tdd", json!({"id": "t"}));
+    let phases = json!({"kind": "tdd_phases", "red": true, "green": true, "refactor": null});
     assert_eq!(
-        parse_response(&code, json!({"kind": "test_run", "results": []}))
-            .unwrap_err()
-            .code,
+        parse_response(&tdd, phases).unwrap_err().code,
         ErrorCode::Unsupported
+    );
+    let code = activity("code-editor", json!({"id": "c"}));
+    let run = |stdout: &str| {
+        json!({"kind": "test_run", "results": [{"id": "t1", "stdout": stdout, "stderr": "",
+               "exit_code": 0, "timed_out": false, "check_passed": null}]})
+    };
+    assert!(parse_response(&code, run("ok")).is_ok());
+    let big = "x".repeat(MAX_STREAM_BYTES + 1);
+    assert!(
+        parse_response(&code, run(&big)).is_err(),
+        "output over the runtime cap"
+    );
+    let sql = activity("sql-query", json!({"id": "q"}));
+    let query = |rows: Value| json!({"kind": "query_result", "columns": ["a"], "rows": rows});
+    assert!(parse_response(&sql, query(json!([[1], ["x"], [null]]))).is_ok());
+    assert!(
+        parse_response(&sql, query(json!([[1, 2]]))).is_err(),
+        "ragged row"
+    );
+    assert!(
+        parse_response(&sql, query(json!([[[1]]]))).is_err(),
+        "nested value"
     );
 }
 
@@ -305,4 +327,78 @@ fn practice_flow_on_the_fixture_course() {
     let listed = module_activities(&store, &model, "m1-basics").unwrap();
     let mc = listed.activities.iter().find(|a| a.id == "mc-1").unwrap();
     assert!(mc.progress.passed);
+}
+
+#[test]
+fn coding_views_keep_tests_and_hide_sql_answers() {
+    let model = fixture();
+    let m1 = lessons::module(&model, "m1-basics").unwrap();
+    let code = m1.activities.iter().find(|a| a.id == "code-py").unwrap();
+    let view = learner_view(code, 1);
+    assert_eq!(
+        view["tests"], code.data["tests"],
+        "tests are not secret; the runner needs them"
+    );
+    let m2 = lessons::module(&model, "m2-data").unwrap();
+    let sql = m2.activities.iter().find(|a| a.id == "sql-1").unwrap();
+    let view = learner_view(sql, 1);
+    assert!(view.get("expected").is_none());
+    assert_eq!(view["dataset"], "shop");
+}
+
+#[test]
+fn runtime_meta_is_small_and_flat() {
+    assert_eq!(check_runtime_meta(None).unwrap(), None);
+    assert!(check_runtime_meta(Some(json!({"engine": "pyodide", "version": "314.0.8"}))).is_ok());
+    assert!(check_runtime_meta(Some(json!({"engine": {"nested": true}}))).is_err());
+    assert!(check_runtime_meta(Some(json!("pyodide"))).is_err());
+    assert!(check_runtime_meta(Some(json!({"v": "x".repeat(300)}))).is_err());
+}
+
+#[test]
+fn drafts_and_code_submissions() {
+    let model = fixture();
+    let mut store = Store::open_in_memory(NOW).unwrap();
+    save_draft(&store, &model, "m1-basics", "code-py", "print(6)").unwrap();
+    let err = save_draft(&store, &model, "m1-basics", "mc-1", "x").unwrap_err();
+    assert_eq!(err.code, ErrorCode::InvalidArgument);
+    let long = "x".repeat(MAX_DRAFT_CHARS + 1);
+    assert!(save_draft(&store, &model, "m1-basics", "code-py", &long).is_err());
+    let listed = module_activities(&store, &model, "m1-basics").unwrap();
+    let code = listed
+        .activities
+        .iter()
+        .find(|a| a.id == "code-py")
+        .unwrap();
+    assert_eq!(code.draft.as_deref(), Some("print(6)"));
+    let mc = listed.activities.iter().find(|a| a.id == "mc-1").unwrap();
+    assert!(mc.draft.is_none());
+
+    let results = json!({"kind": "test_run", "results": [
+        {"id": "t1", "stdout": "6\n", "stderr": "", "exit_code": 0, "timed_out": false, "check_passed": null},
+        {"id": "t2", "stdout": "6\n", "stderr": "", "exit_code": 0, "timed_out": false, "check_passed": true}
+    ]});
+    let mut sub = submission("m1-basics", "code-py", results, 0);
+    sub.runtime_meta = Some(json!({"engine": "pyodide", "version": "314.0.8"}));
+    let passed = submit(&mut store, &model, sub).unwrap();
+    assert!(passed.outcome.passed);
+    assert_eq!(passed.outcome.score.map(|s| (s.score, s.max)), Some((2, 2)));
+
+    let query = json!({"kind": "query_result", "columns": ["name"], "rows": [["Book"]]});
+    let sql = submit(&mut store, &model, submission("m2-data", "sql-1", query, 0)).unwrap();
+    assert!(sql.outcome.passed);
+    let wrong = json!({"kind": "query_result", "columns": ["name"], "rows": [["Pen"]]});
+    let sql = submit(&mut store, &model, submission("m2-data", "sql-1", wrong, 0)).unwrap();
+    assert!(!sql.outcome.passed);
+}
+
+#[test]
+fn datasets_are_read_only_by_name() {
+    let model = fixture();
+    let sql = lessons::dataset(&model, "m2-data", "shop").unwrap();
+    assert!(sql.contains("CREATE TABLE products"));
+    let code = |m: &str, n: &str| lessons::dataset(&model, m, n).unwrap_err().code;
+    assert_eq!(code("m2-data", "nope"), ErrorCode::NotFound);
+    assert_eq!(code("m2-data", "../shop"), ErrorCode::InvalidArgument);
+    assert_eq!(code("m1-basics", "shop"), ErrorCode::NotFound);
 }

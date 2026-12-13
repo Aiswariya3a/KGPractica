@@ -89,6 +89,15 @@ export function ActivityHost({
   const startedAt = useRef(new Date().toISOString());
   const resultRef = useRef<HTMLHeadingElement>(null);
   const onChange = useCallback((r: Response | null) => setResponse(r), []);
+  const submitRef = useRef<(r: Response, meta?: Record<string, string>) => void>(() => undefined);
+  const onRendererSubmit = useCallback(
+    (r: Response, meta?: Record<string, string>) => submitRef.current(r, meta),
+    [],
+  );
+  useEffect(() => {
+    // Always the latest `submit`, so the callback handed to renderers can stay stable.
+    submitRef.current = (r, meta) => void submit(r, meta);
+  });
 
   useEffect(() => {
     if (phase.kind === "result" || phase.kind === "reviewed" || phase.kind === "review")
@@ -106,8 +115,8 @@ export function ActivityHost({
     );
   }
 
-  async function submit() {
-    if (!response) return;
+  async function submit(final: Response | null = response, runtimeMeta?: Record<string, string>) {
+    if (!final) return;
     setError(null);
     setPhase({ kind: "submitting" });
     try {
@@ -115,9 +124,10 @@ export function ActivityHost({
         contentId,
         moduleId,
         activityId: activity.id,
-        response,
+        response: final,
         hintsUsed: hintsShown,
         startedAt: startedAt.current,
+        ...(runtimeMeta ? { runtimeMeta } : {}),
       });
       onProgress(result.progress);
       setPhase(
@@ -148,7 +158,8 @@ export function ActivityHost({
     setResponse(null);
     setMet([]);
     setError(null);
-    setRound((r) => r + 1);
+    // Coding renderers stay mounted so the learner keeps their code.
+    if (!renderer?.ownsSubmit) setRound((r) => r + 1);
     startedAt.current = new Date().toISOString();
     setPhase({ kind: "answering" });
   }
@@ -173,6 +184,8 @@ export function ActivityHost({
           disabled={!answering || phase.kind === "submitting"}
           feedback={feedback}
           onChange={onChange}
+          onSubmit={onRendererSubmit}
+          draft={activity.draft}
         />
       )}
 
@@ -201,7 +214,7 @@ export function ActivityHost({
         </p>
       )}
 
-      {answering && (
+      {answering && !renderer.ownsSubmit && (
         <div className="btn-row">
           <Button
             variant="primary"

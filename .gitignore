@@ -4,7 +4,7 @@ dist/
 /target/
 src-tauri/target/
 src-tauri/gen/
-public/pyodide/
+public/runtimes/
 coverage/
 playwright-report/
 test-results/

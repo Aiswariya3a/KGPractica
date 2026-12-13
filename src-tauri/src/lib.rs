@@ -45,6 +45,8 @@ pub fn run() {
             commands::activities::get_module_activities,
             commands::activities::submit_attempt,
             commands::activities::record_self_review,
+            commands::activities::save_draft,
+            commands::activities::get_dataset,
         ])
         .run(tauri::generate_context!())
         .expect("error while running KGPractica");

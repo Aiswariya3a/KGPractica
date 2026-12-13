@@ -307,6 +307,41 @@ Controls:
 
 Document package and native-extension limitations. A later native execution mode would require a separate security review and sandbox design; it must not be silently substituted.
 
+### 8.1 Implementation (v1, Python and SQL)
+
+- **Bundled runtimes:**
+  - `scripts/copy-runtimes.mjs` copies Pyodide and the sql.js WebAssembly file from `node_modules` into `public/runtimes/` before every dev run and build.
+  - Each file is checked against the SHA-256 and package version pinned in `runtimes.lock.json`. A mismatch stops the build until someone reviews the change and re-pins with `npm run runtimes -- --update`.
+- **Workers** (`src/runtime/{python,sql}/worker.ts`):
+  - Each runtime has its own module worker, started from a `blob:` URL that imports the real script (`src/runtime/runtimes.ts`). A blob worker inherits the window's Content-Security-Policy, so it can fetch only same-origin files and load only same-origin scripts. Pyodide's few `eval` paths (C-extension loading, `emscripten_run_script`) are therefore blocked.
+  - Once the engine has loaded, `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `WebTransport`, `importScripts`, `indexedDB` and `caches` are replaced with stubs that throw.
+  - Python also loses the modules `js`, `pyodide_js`, `pyodide.http` and `micropip`, and `loadPackage` is disabled: courses use the standard library only.
+  - Workers have no IPC.
+- **Supervisor** (`src/runtime/client.ts`):
+  - Runs one job at a time.
+  - Enforces the 30 s wall clock (a test's `timeout_ms` can only shorten it) and the 2 MiB output limit. On a breach it terminates the worker; the run settles with the output so far, and the next job starts a fresh worker.
+  - Engine start-up is bounded at 60 s. "Stop" and "Reset runtime" terminate the worker.
+- **Engines:**
+  - `python/engine.ts`: every run gets a new namespace (`__name__ == "__main__"`), its own working directory with the test's files, and stdin from the request, with end-of-file after it. `sys.exit` codes are kept, and uncaught exceptions print a traceback without the harness frame (exit code 1). A test's `check` runs afterwards in the same namespace.
+  - `sql/engine.ts`: every run uses a fresh in-memory database seeded from the dataset, with the output format in CONTENT_SPECIFICATION §7.
+  - Both engines are tested against the real Pyodide and sql.js in Node.
+- **Harness** (`src/runtime/harness.ts`, `compare.ts`):
+  - Tests run one after another, with input from the test, never interactively.
+  - Pass/fail is decided locally with the same rules and comparison modes as Rust, tested against `test-fixtures/compare-vectors.json`, for instant feedback.
+  - On submission, the raw outputs (each capped at 512 KiB and marked if cut) go to `submit_attempt`, and Rust re-scores them. Only `check` outcomes are taken as reported (product invariant 7).
+- **Coder workspace** (`src/activities/coder/`):
+  - CodeMirror 6, which doesn't capture Tab, so keyboard users can leave it; Escape leaves too, Ctrl+] indents, Ctrl+Enter runs and Ctrl+Shift+Enter runs the tests.
+  - Run, with optional input, shows the output and a plain-language explanation of the error with "Go to line".
+  - Run tests uses the visible tests only. Submit for checking runs every test.
+  - The Tests panel opens the first failure with expected and actual output; a hidden test appears once it fails. Reset code asks for confirmation.
+  - Drafts are saved to SQLite (migration 0002, `drafts`: updated, never deleted) about a second after typing stops.
+  - `sql-query` shows the result table and submits the last result set. Errors and results over 10,000 rows aren't submitted.
+- **Settings → Code runtimes** runs a tiny program in each runtime, to confirm code runs on this machine.
+- **Not yet:**
+  - Interactive console input (it needs cross-origin isolation).
+  - Regex and TDD activities, and the signed C runtime pack.
+  - These come in the next parts of Phase 6. C activities show a visible "runtime required" notice until then.
+
 ## 9. GitHub integration and synchronization
 
 ### Git executable

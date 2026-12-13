@@ -14,11 +14,18 @@ pub struct Migration {
 }
 
 /// Released migrations. Append only; never edit or reorder an entry once released.
-pub const MIGRATIONS: &[Migration] = &[Migration {
-    version: 1,
-    name: "init",
-    sql: include_str!("migrations/0001_init.sql"),
-}];
+pub const MIGRATIONS: &[Migration] = &[
+    Migration {
+        version: 1,
+        name: "init",
+        sql: include_str!("migrations/0001_init.sql"),
+    },
+    Migration {
+        version: 2,
+        name: "drafts",
+        sql: include_str!("migrations/0002_drafts.sql"),
+    },
+];
 
 fn checksum(sql: &str) -> String {
     Sha256::digest(sql.as_bytes())
@@ -179,11 +186,19 @@ mod tests {
     fn refuses_altered_migration() {
         let mut conn = Connection::open_in_memory().unwrap();
         migrate(&mut conn, MIGRATIONS, NOW).unwrap();
-        let altered = [Migration {
-            version: 1,
-            name: "init",
-            sql: "-- changed\n",
-        }];
+        // Every released migration, with the first one edited after it was applied.
+        let altered: Vec<Migration> = MIGRATIONS
+            .iter()
+            .map(|m| Migration {
+                version: m.version,
+                name: m.name,
+                sql: if m.version == 1 {
+                    "-- changed\n"
+                } else {
+                    m.sql
+                },
+            })
+            .collect();
         assert!(matches!(
             migrate(&mut conn, &altered, NOW).unwrap_err(),
             StoreError::MigrationAltered { version: 1 }

@@ -3,6 +3,8 @@ import type { CourseList } from "../../ipc/bindings/CourseList";
 import { getAppInfo } from "../../ipc/commands";
 import { Button } from "../../ui/components/Button";
 import { StatusBadge } from "../../ui/components/StatusBadge";
+import { runtime, runtimeLabel } from "../../runtime/runtimes";
+import { RuntimeCheck } from "./RuntimeCheck";
 
 export function SettingsScreen({
   courses,
@@ -40,6 +42,7 @@ export function SettingsScreen({
           <Button onClick={onAddCourse}>Add a course</Button>
         </div>
       </section>
+      <RuntimeCheck runtime={runtime} label={runtimeLabel} />
       <section className="card" aria-labelledby="about-title">
         <h2 id="about-title">About</h2>
         {info.data ? (

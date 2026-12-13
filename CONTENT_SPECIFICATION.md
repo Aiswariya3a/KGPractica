@@ -189,6 +189,17 @@ Keep lesson sections short (one idea per section) and follow each with a quick c
 
 `code-editor`, `debugging`, and `predict-output` also require `language` (`python`, `c`, or `sql`). Test cases follow the ADR-0015 harness (stdin, arguments, files, expected stdout/stderr/exit code, comparison mode, timeout).
 
+- **Hidden tests are not secret.** A test with `visible: false` isn't listed before the learner submits, and it is shown, with its expected output, once it fails. The runner needs every test's input, files and `check` snippet, so tests reach the learner's machine. Don't treat them as hidden answer keys.
+- **SQL program output.** When `language` is `sql`, the program's statements run in order against a fresh in-memory copy of the module's dataset. Standard output matches the `sqlite3` shell's default list mode:
+  - no header row;
+  - one line per row, values separated by `|`;
+  - `NULL` printed as an empty string;
+  - numbers in their shortest form, so a REAL `12.0` prints as `12` (use the `float` comparison for real numbers);
+  - blobs printed as `X'hex'`.
+
+  An error stops the run, writes `Error: <message>` to standard error, and sets exit code 1. `ATTACH` works only with `':memory:'` databases.
+- **`sql-query`.** The last result set the learner's statements produce is compared with `expected`, which is not shown to the learner before checking. At most 10,000 rows are accepted.
+
 Activity schema examples are in `schemas/activity.schema.json`. The schema is intentionally strict (`additionalProperties: false`) to prevent typos and undocumented behavior.
 
 ### Assessment answer-key warning

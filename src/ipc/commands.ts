@@ -32,6 +32,8 @@ export const COMMAND_NAMES = [
   "get_module_activities",
   "submit_attempt",
   "record_self_review",
+  "save_draft",
+  "get_dataset",
 ] as const;
 export type CommandName = (typeof COMMAND_NAMES)[number];
 
@@ -155,6 +157,8 @@ export interface AttemptSubmission {
   hintsUsed: number;
   /** RFC 3339 time the learner started this attempt. */
   startedAt: string;
+  /** Runtime engine and version for coding activities; informational only. */
+  runtimeMeta?: Record<string, string>;
 }
 
 /** Rust scores, records and awards XP; the renderer only sends the raw response. */
@@ -176,4 +180,19 @@ export function recordSelfReview(
     attemptId,
     met,
   });
+}
+
+/** Autosaves unsubmitted code for a coding activity. */
+export async function saveDraft(
+  contentId: string,
+  moduleId: string,
+  activityId: string,
+  code: string,
+): Promise<void> {
+  await call<unknown>("save_draft", { contentId, moduleId, activityId, code });
+}
+
+/** A module's SQL dataset script, run only inside the SQL runtime worker. */
+export function getDataset(contentId: string, moduleId: string, name: string): Promise<string> {
+  return call<string>("get_dataset", { contentId, moduleId, name });
 }

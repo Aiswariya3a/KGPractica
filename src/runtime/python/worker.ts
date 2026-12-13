@@ -1,0 +1,66 @@
+// Python runtime worker (ADR-0015). Started from a blob: URL so it inherits the app's CSP.
+import type { PyodideAPI } from "pyodide";
+import { OUTPUT_LIMIT_CHARS } from "../protocol";
+import type { ToWorker } from "../protocol";
+import { lockDownNetwork } from "../sandbox";
+import { errorMessage, outputSink, workerScope } from "../workerScope";
+import { createPythonEngine } from "./engine";
+import type { PythonEngine } from "./engine";
+
+let engine: PythonEngine | null = null;
+
+async function init(baseUrl: string): Promise<PythonEngine> {
+  // The pinned, hash-checked copy in public/runtimes/pyodide (scripts/copy-runtimes.mjs).
+  const module = (await import(/* @vite-ignore */ `${baseUrl}pyodide.mjs`)) as {
+    loadPyodide: (options: { indexURL: string; fullStdLib?: boolean }) => Promise<PyodideAPI>;
+  };
+  const pyodide = await module.loadPyodide({ indexURL: baseUrl });
+  // No package downloads: courses use the standard library only.
+  for (const name of ["loadPackage", "loadPackagesFromImports"]) {
+    Object.defineProperty(pyodide, name, {
+      value: () => Promise.reject(new Error("Installing packages is not available in KGPractica")),
+    });
+  }
+  lockDownNetwork();
+  return createPythonEngine(pyodide);
+}
+
+workerScope.onmessage = (event) => {
+  const message: ToWorker = event.data;
+  switch (message.type) {
+    case "init":
+      init(message.baseUrl).then(
+        (e) => {
+          engine = e;
+          workerScope.postMessage({
+            type: "ready",
+            meta: { engine: "pyodide", version: e.version },
+          });
+        },
+        (e: unknown) => workerScope.postMessage({ type: "init-error", message: errorMessage(e) }),
+      );
+      return;
+    case "run":
+      if (!engine) {
+        workerScope.postMessage({
+          type: "error",
+          id: message.id,
+          message: "Python is not ready yet",
+        });
+        return;
+      }
+      try {
+        const result = engine.run(message.request, outputSink(message.id, OUTPUT_LIMIT_CHARS));
+        workerScope.postMessage({ type: "run-result", id: message.id, result });
+      } catch (e: unknown) {
+        workerScope.postMessage({ type: "error", id: message.id, message: errorMessage(e) });
+      }
+      return;
+    case "query":
+      workerScope.postMessage({
+        type: "error",
+        id: message.id,
+        message: "Python does not run SQL queries",
+      });
+  }
+};

@@ -24,6 +24,8 @@ pub const REGISTERED_COMMANDS: &[&str] = &[
     "get_module_activities",
     "submit_attempt",
     "record_self_review",
+    "save_draft",
+    "get_dataset",
 ];
 
 #[cfg(test)]

@@ -5,4 +5,8 @@ export type ActivityView = { id: string, type: string, version: number,
 /**
  * The activity without answer keys; renderers narrow it before use.
  */
-data: unknown, progress: ActivityProgress, };
+data: unknown, progress: ActivityProgress, 
+/**
+ * The learner's saved, unsubmitted code for coding activities.
+ */
+draft: string | null, };

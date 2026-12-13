@@ -16,4 +16,6 @@ export default defineConfig({
     target: "es2022",
     sourcemap: false,
   },
+  // Runtime workers are loaded as module workers from a blob: URL (src/runtime/runtimes.ts).
+  worker: { format: "es" },
 });

@@ -1,0 +1,41 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useCoderServices } from "./services";
+
+export type DraftStatus = "saved" | "saving" | "unsaved" | "failed";
+
+/** Saves code about a second after the learner stops typing, and on leaving the activity. */
+export function useDraft(activityId: string, delayMs = 800) {
+  const services = useCoderServices();
+  const [status, setStatus] = useState<DraftStatus>("saved");
+  const pending = useRef<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  const flush = useCallback(() => {
+    clearTimeout(timer.current);
+    const code = pending.current;
+    if (code === null) return;
+    pending.current = null;
+    setStatus("saving");
+    services.saveDraft(activityId, code).then(
+      () => setStatus((s) => (pending.current === null && s === "saving" ? "saved" : s)),
+      () => {
+        pending.current ??= code;
+        setStatus("failed");
+      },
+    );
+  }, [activityId, services]);
+
+  const change = useCallback(
+    (code: string) => {
+      pending.current = code;
+      setStatus("unsaved");
+      clearTimeout(timer.current);
+      timer.current = setTimeout(flush, delayMs);
+    },
+    [delayMs, flush],
+  );
+
+  useEffect(() => flush, [flush]);
+
+  return { status, change, flush };
+}

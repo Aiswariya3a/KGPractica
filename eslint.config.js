@@ -8,6 +8,7 @@ export default tseslint.config(
   {
     ignores: [
       "dist/**",
+      "public/runtimes/**",
       "target/**",
       "src-tauri/**",
       "src/ipc/bindings/**",
@@ -31,6 +32,11 @@ export default tseslint.config(
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_", ignoreRestSiblings: true },
       ],
     },
+  },
+  {
+    // Build scripts run in Node.
+    files: ["scripts/**/*.mjs"],
+    languageOptions: { globals: { ...globals.node } },
   },
   {
     files: ["**/*.test.{ts,tsx}", "src/test/**"],

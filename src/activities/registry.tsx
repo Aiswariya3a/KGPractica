@@ -18,6 +18,7 @@ export function defineRenderer<D>(spec: RendererSpec<D>): RegisteredRenderer {
     type: spec.type,
     version: spec.version,
     selfReview: spec.selfReview ?? false,
+    ownsSubmit: spec.ownsSubmit ?? false,
     accepts: (data) => parse(data) !== null,
     Render,
   };

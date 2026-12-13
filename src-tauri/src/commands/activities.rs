@@ -45,6 +45,7 @@ pub async fn submit_attempt(
     response: Value,
     hints_used: u32,
     started_at: String,
+    runtime_meta: Option<Value>,
 ) -> AppResult<AttemptResult> {
     let state = state.inner().clone();
     blocking(move || {
@@ -57,6 +58,7 @@ pub async fn submit_attempt(
             response,
             hints_used,
             started_at,
+            runtime_meta,
         };
         activities::submit(&mut *state.store()?, &model, submission)
     })
@@ -85,6 +87,43 @@ pub async fn record_self_review(
             attempt_id,
             &met,
         )
+    })
+    .await
+}
+
+/// Autosaves the learner's unsubmitted code (never deleted; ADR-0015 coder workspace).
+#[tauri::command]
+pub async fn save_draft(
+    state: State<'_, AppState>,
+    content_id: String,
+    module_id: String,
+    activity_id: String,
+    code: String,
+) -> AppResult<()> {
+    let state = state.inner().clone();
+    blocking(move || {
+        let model = state
+            .models
+            .get(state.store_mutex()?, &state.paths, &content_id)?;
+        activities::save_draft(&*state.store()?, &model, &module_id, &activity_id, &code)
+    })
+    .await
+}
+
+/// A module's SQL dataset script, for the SQL runtime worker.
+#[tauri::command]
+pub async fn get_dataset(
+    state: State<'_, AppState>,
+    content_id: String,
+    module_id: String,
+    name: String,
+) -> AppResult<String> {
+    let state = state.inner().clone();
+    blocking(move || {
+        let model = state
+            .models
+            .get(state.store_mutex()?, &state.paths, &content_id)?;
+        crate::services::lessons::dataset(&model, &module_id, &name)
     })
     .await
 }

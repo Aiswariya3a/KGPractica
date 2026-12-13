@@ -2,7 +2,8 @@ dist/
 node_modules/
 src-tauri/
 src/ipc/bindings/
-public/pyodide/
+public/runtimes/
+runtimes.lock.json
 package-lock.json
 *.md
 test-fixtures/

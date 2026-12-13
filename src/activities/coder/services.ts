@@ -1,0 +1,19 @@
+import { createContext, useContext } from "react";
+import type { RuntimeClient } from "../../runtime/client";
+import type { RuntimeKind } from "../../runtime/protocol";
+
+/** What the coder needs from the app; the practice screen provides it, tests provide fakes. */
+export interface CoderServices {
+  runtime(kind: RuntimeKind): RuntimeClient;
+  runtimeLabel(kind: RuntimeKind): string;
+  loadDataset(name: string): Promise<string>;
+  saveDraft(activityId: string, code: string): Promise<void>;
+}
+
+export const CoderServicesContext = createContext<CoderServices | null>(null);
+
+export function useCoderServices(): CoderServices {
+  const services = useContext(CoderServicesContext);
+  if (!services) throw new Error("CoderServicesContext is missing");
+  return services;
+}

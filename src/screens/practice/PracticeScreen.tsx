@@ -8,7 +8,10 @@ import type { ActivityProgress } from "../../ipc/bindings/ActivityProgress";
 import type { ActivityView } from "../../ipc/bindings/ActivityView";
 import type { AppError } from "../../ipc/bindings/AppError";
 import type { ModuleActivities } from "../../ipc/bindings/ModuleActivities";
-import { getModuleActivities } from "../../ipc/commands";
+import { getDataset, getModuleActivities, saveDraft } from "../../ipc/commands";
+import { CoderServicesContext } from "../../activities/coder/services";
+import type { CoderServices } from "../../activities/coder/services";
+import { runtime, runtimeLabel } from "../../runtime/runtimes";
 import { LessonContext } from "../../markdown/context";
 import type { LessonContextValue } from "../../markdown/context";
 import { Button } from "../../ui/components/Button";
@@ -81,6 +84,16 @@ export function PracticeScreen({ contentId }: { contentId: string }) {
     [contentId, moduleId, outline.data, navigate],
   );
 
+  const coder = useMemo<CoderServices>(
+    () => ({
+      runtime,
+      runtimeLabel,
+      loadDataset: (name) => getDataset(contentId, moduleId, name),
+      saveDraft: (activityId, code) => saveDraft(contentId, moduleId, activityId, code),
+    }),
+    [contentId, moduleId],
+  );
+
   if (activities.isPending) return <StateView kind="loading" title="Loading practice…" />;
   if (activities.isError) {
     return (
@@ -110,6 +123,7 @@ export function PracticeScreen({ contentId }: { contentId: string }) {
       moduleId={moduleId}
       contentId={contentId}
       context={context}
+      coder={coder}
       onProgress={onProgress}
     />
   );
@@ -120,12 +134,14 @@ function PracticeView({
   contentId,
   moduleId,
   context,
+  coder,
   onProgress,
 }: {
   data: ModuleActivities;
   contentId: string;
   moduleId: string;
   context: LessonContextValue;
+  coder: CoderServices;
   onProgress: (progress: ActivityProgress) => void;
 }) {
   const list = data.activities;
@@ -173,15 +189,17 @@ function PracticeView({
           {list.length}
         </p>
         <LessonContext.Provider value={context}>
-          <ActivityHost
-            key={current.id}
-            contentId={contentId}
-            moduleId={moduleId}
-            activity={current}
-            registry={activityRegistry}
-            onProgress={onProgress}
-            onNext={index + 1 < list.length ? () => setChosen(index + 1) : undefined}
-          />
+          <CoderServicesContext.Provider value={coder}>
+            <ActivityHost
+              key={current.id}
+              contentId={contentId}
+              moduleId={moduleId}
+              activity={current}
+              registry={activityRegistry}
+              onProgress={onProgress}
+              onNext={index + 1 < list.length ? () => setChosen(index + 1) : undefined}
+            />
+          </CoderServicesContext.Provider>
         </LessonContext.Provider>
       </div>
     </div>

@@ -1,0 +1,465 @@
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import type { ItemFeedback } from "../../ipc/bindings/ItemFeedback";
+import type { Response } from "../../ipc/bindings/Response";
+import { explainPythonError, explainSqlError } from "../../runtime/errors";
+import type { ErrorExplanation } from "../../runtime/errors";
+import { runTests } from "../../runtime/harness";
+import type { TestCase, TestOutcome } from "../../runtime/harness";
+import type { RunResult, RuntimeKind } from "../../runtime/protocol";
+import { Button } from "../../ui/components/Button";
+import { Dialog } from "../../ui/components/Dialog";
+import { StatusBadge } from "../../ui/components/StatusBadge";
+import { Tabs } from "../../ui/components/Tabs";
+import { CodeEditor } from "./CodeEditor";
+import type { CodeEditorHandle, CodeLanguage } from "./CodeEditor";
+import { useCoderServices } from "./services";
+import { useDraft } from "./useDraft";
+
+export interface CoderData {
+  id: string;
+  language: CodeLanguage;
+  starterCode: string;
+  tests: TestCase[];
+  dataset?: string;
+}
+
+type Busy = null | "starting" | "running" | { testing: number; of: number; submit: boolean };
+type Panel = "output" | "tests";
+
+const RUNTIME: Partial<Record<CodeLanguage, RuntimeKind>> = { python: "python", sql: "sql" };
+
+function explain(language: CodeLanguage, stderr: string): ErrorExplanation | null {
+  return language === "python" ? explainPythonError(stderr) : explainSqlError(stderr);
+}
+
+function errorText(e: unknown): string {
+  return e instanceof Error ? e.message : "The runtime stopped unexpectedly.";
+}
+
+/** Plain status of one run, never color alone. */
+function runSummary(r: RunResult): string {
+  if (r.timed_out) return "Stopped: the program ran longer than the time limit.";
+  if (r.output_limited) return "Stopped: the program printed more than 2 MiB.";
+  return r.exit_code === 0 ? "Finished." : `Finished with exit code ${String(r.exit_code)}.`;
+}
+
+/**
+ * Coder workspace (ADR-0015): editor, Run with optional input, Run tests, and Submit, with an
+ * Output and a Tests panel. Code runs only in the sandboxed WebAssembly worker.
+ */
+export function CoderWorkspace({
+  data,
+  idPrefix,
+  disabled,
+  feedback,
+  draft,
+  onSubmit,
+  debugging = false,
+}: {
+  data: CoderData;
+  idPrefix: string;
+  disabled: boolean;
+  feedback: ItemFeedback[] | null;
+  draft: string | null;
+  onSubmit: (response: Response, runtimeMeta?: Record<string, string>) => void;
+  debugging?: boolean;
+}) {
+  const services = useCoderServices();
+  const kind = RUNTIME[data.language];
+  const editor = useRef<CodeEditorHandle>(null);
+  const [initialCode] = useState(() => draft ?? data.starterCode);
+  const code = useRef(initialCode);
+  const saving = useDraft(data.id);
+  const [stdin, setStdin] = useState("");
+  const [busy, setBusy] = useState<Busy>(null);
+  const [panel, setPanel] = useState<Panel>("output");
+  const [run, setRun] = useState<RunResult | null>(null);
+  const [live, setLive] = useState("");
+  const [outcomes, setOutcomes] = useState<TestOutcome[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [status, setStatus] = useState("");
+  const stdinId = useId();
+  const hintId = `${idPrefix}-coder-hint`;
+
+  // A failed hidden test is shown from then on (CONTENT_SPECIFICATION §7).
+  const failedIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const o of outcomes ?? []) if (!o.passed) ids.add(o.test.id);
+    for (const f of feedback ?? []) if (!f.correct) ids.add(f.item);
+    return ids;
+  }, [outcomes, feedback]);
+  const shownTests = data.tests.filter((t) => t.visible || failedIds.has(t.id));
+  const hiddenCount = data.tests.length - shownTests.length;
+
+  const datasetCache = useRef<Promise<string> | null>(null);
+  function dataset(): Promise<string | undefined> {
+    if (!data.dataset) return Promise.resolve(undefined);
+    datasetCache.current ??= services.loadDataset(data.dataset);
+    return datasetCache.current;
+  }
+
+  useEffect(() => {
+    if (!kind) return;
+    // Warm the runtime while the learner reads the prompt.
+    services
+      .runtime(kind)
+      .start()
+      .catch(() => undefined);
+  }, [kind, services]);
+
+  if (!kind) {
+    return (
+      <div className="unsupported" role="note" aria-label="Runtime not available">
+        <strong>
+          <span aria-hidden="true">⚠ </span>This activity needs the {data.language.toUpperCase()}{" "}
+          runtime.
+        </strong>
+        <p className="muted">
+          It needs <code>runtime:{data.language}@1</code>, which arrives in a later version of
+          KGPractica. Your other activities still work.
+        </p>
+      </div>
+    );
+  }
+  const client = services.runtime(kind);
+  const working = busy !== null;
+  const locked = disabled || working;
+
+  async function start() {
+    if (client.status !== "ready") {
+      setBusy("starting");
+      setStatus(`Starting ${services.runtimeLabel(kind ?? "python")}…`);
+    }
+    await client.start();
+  }
+
+  async function doRun() {
+    if (locked) return;
+    setError(null);
+    setPanel("output");
+    setRun(null);
+    setLive("");
+    try {
+      await start();
+      setBusy("running");
+      setStatus("Running…");
+      const ds = await dataset();
+      const result = await client.run(
+        { source: code.current, stdin, ...(ds !== undefined ? { dataset: ds } : {}) },
+        { onOutput: (_s, text) => setLive((l) => l + text) },
+      );
+      setRun(result);
+      setStatus(runSummary(result));
+    } catch (e: unknown) {
+      setError(errorText(e));
+      setStatus("");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function doTests(submit: boolean) {
+    if (locked) return;
+    setError(null);
+    setPanel("tests");
+    try {
+      await start();
+      const ds = await dataset();
+      const tests = submit ? data.tests : data.tests.filter((t) => t.visible);
+      const runResult = await runTests(client, code.current, tests, {
+        ...(ds !== undefined ? { dataset: ds } : {}),
+        onTest: (i) => {
+          setBusy({ testing: i + 1, of: tests.length, submit });
+          setStatus(`Running test ${String(i + 1)} of ${String(tests.length)}…`);
+        },
+      });
+      setOutcomes(runResult.outcomes);
+      const passed = runResult.outcomes.filter((o) => o.passed).length;
+      setStatus(`${String(passed)} of ${String(tests.length)} tests passed.`);
+      if (submit) {
+        saving.flush();
+        const meta = client.runtimeMeta();
+        onSubmit({ kind: "test_run", results: runResult.results }, meta ? { ...meta } : undefined);
+      }
+    } catch (e: unknown) {
+      setError(errorText(e));
+      setStatus("");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function resetCode() {
+    setConfirmReset(false);
+    editor.current?.setCode(data.starterCode);
+  }
+
+  const explanation = run && run.stderr ? explain(data.language, run.stderr) : null;
+  const output = run ? run.stdout : live;
+  const verdict = (id: string): boolean | undefined =>
+    feedback?.find((f) => f.item === id)?.correct ??
+    outcomes?.find((o) => o.test.id === id)?.passed;
+
+  return (
+    <section className="coder" aria-label="Code workspace">
+      <p id={hintId} className="muted coder-hint">
+        {debugging ? "Find and fix the bug. " : ""}
+        Ctrl+Enter runs, Ctrl+Shift+Enter runs the tests. Tab and Escape leave the editor; Ctrl+]
+        indents.
+      </p>
+      <CodeEditor
+        ref={editor}
+        initialCode={initialCode}
+        language={data.language}
+        label={`${data.language === "sql" ? "SQL" : "Python"} code`}
+        describedBy={hintId}
+        readOnly={disabled}
+        onChange={(c) => {
+          code.current = c;
+          saving.change(c);
+        }}
+        onRun={() => void doRun()}
+        onRunTests={() => void doTests(false)}
+      />
+      <div className="coder-bar">
+        <span className="muted">
+          {services.runtimeLabel(kind)}
+          {client.runtimeMeta() ? ` ${client.runtimeMeta()?.version ?? ""}` : ""}
+        </span>
+        <span className="muted" aria-live="polite">
+          {saving.status === "saving" && "Saving…"}
+          {saving.status === "saved" && "Saved on this computer"}
+          {saving.status === "unsaved" && "Unsaved changes"}
+          {saving.status === "failed" && "Not saved. It will retry when you edit again."}
+        </span>
+      </div>
+      <details className="stdin-box">
+        <summary>Input for Run</summary>
+        <label htmlFor={stdinId}>Text your program reads from input()</label>
+        <textarea
+          id={stdinId}
+          className="mono"
+          rows={3}
+          value={stdin}
+          onChange={(e) => setStdin(e.target.value)}
+        />
+      </details>
+      <div className="btn-row">
+        <Button onClick={() => void doRun()} disabled={locked} aria-keyshortcuts="Control+Enter">
+          Run
+        </Button>
+        <Button
+          onClick={() => void doTests(false)}
+          disabled={locked}
+          aria-keyshortcuts="Control+Shift+Enter"
+        >
+          Run tests
+        </Button>
+        <Button variant="primary" onClick={() => void doTests(true)} disabled={locked}>
+          {busy && typeof busy === "object" && busy.submit ? "Checking…" : "Submit for checking"}
+        </Button>
+        <Button variant="ghost" onClick={() => setConfirmReset(true)} disabled={locked}>
+          Reset code
+        </Button>
+        {working && (
+          <Button
+            variant="ghost"
+            onClick={() => {
+              client.reset();
+              setBusy(null);
+              setStatus("The runtime was reset.");
+            }}
+          >
+            Stop
+          </Button>
+        )}
+      </div>
+      <p className="muted" role="status">
+        {status}
+      </p>
+      {error && (
+        <p role="alert" className="form-error">
+          {error}{" "}
+          <Button variant="ghost" onClick={() => client.reset()}>
+            Reset runtime
+          </Button>
+        </p>
+      )}
+      <Tabs
+        label="Results"
+        selected={panel}
+        onSelect={setPanel}
+        tabs={[
+          { key: "output", label: "Output" },
+          { key: "tests", label: `Tests (${String(data.tests.length)})` },
+        ]}
+      >
+        {panel === "output" ? (
+          <div className="output">
+            {explanation && (
+              <div className="unsupported" role="note" aria-label="Error">
+                <strong>
+                  <span aria-hidden="true">⚠ </span>
+                  {explanation.summary}
+                </strong>
+                {explanation.line !== undefined && (
+                  <>
+                    {" "}
+                    <Button
+                      variant="ghost"
+                      onClick={() => editor.current?.goToLine(explanation.line ?? 1)}
+                    >
+                      Go to line {explanation.line}
+                    </Button>
+                  </>
+                )}
+              </div>
+            )}
+            {output === "" && !run?.stderr ? (
+              <p className="muted">
+                {run ? "The program printed nothing." : "Run your code to see its output here."}
+              </p>
+            ) : (
+              <pre
+                className="console"
+                // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable output must be keyboard-focusable (WCAG 2.1.1)
+                tabIndex={0}
+                aria-label="Program output"
+              >
+                {output}
+              </pre>
+            )}
+            {run?.stderr && (
+              <details open={!explanation}>
+                <summary>Show full error</summary>
+                <pre
+                  className="console console-error"
+                  // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable output must be keyboard-focusable (WCAG 2.1.1)
+                  tabIndex={0}
+                  aria-label="Error output"
+                >
+                  {run.stderr}
+                </pre>
+              </details>
+            )}
+          </div>
+        ) : (
+          <TestList
+            tests={shownTests}
+            hiddenCount={hiddenCount}
+            outcomes={outcomes}
+            verdict={verdict}
+          />
+        )}
+      </Tabs>
+      {confirmReset && (
+        <Dialog
+          title="Reset to the starter code?"
+          onCancel={() => setConfirmReset(false)}
+          actions={
+            <>
+              <Button variant="primary" onClick={resetCode}>
+                Reset code
+              </Button>
+              <Button onClick={() => setConfirmReset(false)}>Keep my code</Button>
+            </>
+          }
+        >
+          <p>
+            Your current code is replaced with the starter code. Code you already submitted stays in
+            your history.
+          </p>
+        </Dialog>
+      )}
+    </section>
+  );
+}
+
+function TestList({
+  tests,
+  hiddenCount,
+  outcomes,
+  verdict,
+}: {
+  tests: TestCase[];
+  hiddenCount: number;
+  outcomes: TestOutcome[] | null;
+  verdict: (id: string) => boolean | undefined;
+}) {
+  const firstFailure = tests.find((t) => verdict(t.id) === false)?.id;
+  return (
+    <div>
+      <ul className="test-list">
+        {tests.map((t) => {
+          const v = verdict(t.id);
+          const outcome = outcomes?.find((o) => o.test.id === t.id);
+          return (
+            <li key={t.id}>
+              <details open={t.id === firstFailure}>
+                <summary>
+                  {v === true && <StatusBadge tone="success">Passed</StatusBadge>}
+                  {v === false && <StatusBadge tone="danger">Failed</StatusBadge>}
+                  {v === undefined && <StatusBadge tone="neutral">Not run</StatusBadge>} {t.name}
+                  {!t.visible && <span className="muted"> (hidden test)</span>}
+                </summary>
+                <TestDetail test={t} outcome={outcome} />
+              </details>
+            </li>
+          );
+        })}
+      </ul>
+      {hiddenCount > 0 && (
+        <p className="muted">
+          {hiddenCount} more {hiddenCount === 1 ? "test runs" : "tests run"} when you submit. A
+          hidden test is shown if it fails.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function TestDetail({ test, outcome }: { test: TestCase; outcome: TestOutcome | undefined }) {
+  const r = outcome?.result;
+  return (
+    <div className="test-detail">
+      {test.stdin !== "" && (
+        <>
+          <p className="muted">Input</p>
+          <pre className="console">{test.stdin}</pre>
+        </>
+      )}
+      {test.expected.stdout !== undefined && (
+        <div className="diff">
+          <div>
+            <p className="muted">Expected output</p>
+            <pre className="console">{test.expected.stdout}</pre>
+          </div>
+          {r && (
+            <div>
+              <p className="muted">Your output</p>
+              <pre className="console">{r.stdout}</pre>
+            </div>
+          )}
+        </div>
+      )}
+      {test.expected.exit_code !== undefined && (
+        <p>
+          Expected exit code {test.expected.exit_code}
+          {r && `, got ${r.exit_code === null ? "none (stopped)" : String(r.exit_code)}`}.
+        </p>
+      )}
+      {test.compare !== "exact" && (
+        <p className="muted">Compared: {test.compare.replace("_", " ")}.</p>
+      )}
+      {r?.timed_out && <p>The program ran longer than this test allows.</p>}
+      {r?.check_message && <p>Check failed: {r.check_message}</p>}
+      {r?.stderr && (
+        <>
+          <p className="muted">Error output</p>
+          <pre className="console console-error">{r.stderr}</pre>
+        </>
+      )}
+    </div>
+  );
+}

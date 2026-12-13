@@ -32,10 +32,25 @@ pub const RENDERED_TYPES: &[&str] = &[
     "short-answer",
     "practical-task",
     "predict-output",
+    "code-editor",
+    "debugging",
+    "sql-query",
 ];
+
+/// Activities edited in the coder workspace, whose drafts are saved.
+pub const CODE_TYPES: &[&str] = &["code-editor", "debugging", "sql-query"];
 
 /// Upper bound on a serialized response; schema limits keep real responses far smaller.
 const MAX_RESPONSE_BYTES: usize = 256 * 1024;
+/// Test-run and query responses carry program output, so they get a larger bound.
+const MAX_RUN_RESPONSE_BYTES: usize = 16 * 1024 * 1024;
+/// Per-field cap on reported stdout/stderr; the worker truncates longer output (ADR-0013).
+const MAX_STREAM_BYTES: usize = 512 * 1024;
+const MAX_QUERY_ROWS: usize = 10_000;
+const MAX_QUERY_COLUMNS: usize = 200;
+/// Code drafts follow the schema's `code` limit.
+pub const MAX_DRAFT_CHARS: usize = 100_000;
+const MAX_RUNTIME_META_BYTES: usize = 4096;
 /// Default free-text limit when an activity sets no `max_length`.
 const DEFAULT_TEXT_LIMIT: usize = 20_000;
 
@@ -51,6 +66,8 @@ pub struct ActivityView {
     #[ts(type = "unknown")]
     pub data: Value,
     pub progress: ActivityProgress,
+    /// The learner's saved, unsubmitted code for coding activities.
+    pub draft: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -165,6 +182,12 @@ pub fn learner_view(activity: &Activity, seed: u64) -> Value {
         "predict-output" => {
             data.remove("expected_output");
         }
+        // Tests are not secret (CONTENT_SPECIFICATION §7): the runner needs stdin, files and
+        // `check`, and a failing test shows its expected output.
+        "code-editor" | "debugging" => {}
+        "sql-query" => {
+            data.remove("expected");
+        }
         "short-answer" | "practical-task" => {}
         // Not rendered yet: only what a compatibility notice needs.
         _ => {
@@ -254,14 +277,22 @@ pub fn module_activities(
         .activities
         .iter()
         .zip(progress)
-        .map(|(activity, progress)| ActivityView {
-            id: activity.id.clone(),
-            kind: activity.kind.clone(),
-            version: activity.version,
-            data: learner_view(activity, random_seed()),
-            progress,
+        .map(|(activity, progress)| {
+            let draft = if CODE_TYPES.contains(&activity.kind.as_str()) {
+                store.draft(&model.manifest.content_id, &activity.id)?
+            } else {
+                None
+            };
+            Ok(ActivityView {
+                id: activity.id.clone(),
+                kind: activity.kind.clone(),
+                version: activity.version,
+                data: learner_view(activity, random_seed()),
+                progress,
+                draft,
+            })
         })
-        .collect();
+        .collect::<AppResult<Vec<_>>>()?;
     Ok(ModuleActivities {
         content_id: model.manifest.content_id.clone(),
         module_id: module.descriptor.id.clone(),
@@ -286,7 +317,16 @@ pub fn parse_response(activity: &Activity, response: Value) -> AppResult<Respons
         ));
     }
     let size = serde_json::to_vec(&response).map_or(usize::MAX, |b| b.len());
-    if size > MAX_RESPONSE_BYTES {
+    let is_run = matches!(
+        response.get("kind").and_then(Value::as_str),
+        Some("test_run" | "query_result")
+    );
+    let limit = if is_run {
+        MAX_RUN_RESPONSE_BYTES
+    } else {
+        MAX_RESPONSE_BYTES
+    };
+    if size > limit {
         return Err(invalid("the response is too large"));
     }
     let response: Response = serde_json::from_value(response)
@@ -305,6 +345,22 @@ pub fn parse_response(activity: &Activity, response: Value) -> AppResult<Respons
         }
         Response::PredictedOutput { output } if output.chars().count() > 100_000 => {
             Err(invalid("the predicted output is too long"))
+        }
+        Response::TestRun { results }
+            if results.iter().any(|r| {
+                r.stdout.len() > MAX_STREAM_BYTES || r.stderr.len() > MAX_STREAM_BYTES
+            }) =>
+        {
+            Err(invalid("a test's output is larger than the runtime allows"))
+        }
+        Response::QueryResult { columns, rows }
+            if columns.len() > MAX_QUERY_COLUMNS
+                || rows.len() > MAX_QUERY_ROWS
+                || rows.iter().any(|r| {
+                    r.len() != columns.len() || r.iter().any(|v| v.is_array() || v.is_object())
+                }) =>
+        {
+            Err(invalid("the query result is malformed or too large"))
         }
         _ => Ok(response),
     }
@@ -348,6 +404,28 @@ pub struct Submission {
     pub response: Value,
     pub hints_used: u32,
     pub started_at: String,
+    /// Runtime engine and versions, as reported by the worker; informational only.
+    pub runtime_meta: Option<Value>,
+}
+
+/// Runtime metadata must be a small object of short strings (engine names and versions).
+pub fn check_runtime_meta(meta: Option<Value>) -> AppResult<Option<Value>> {
+    let Some(meta) = meta else {
+        return Ok(None);
+    };
+    let flat = meta.as_object().is_some_and(|o| {
+        o.len() <= 16
+            && o.iter()
+                .all(|(k, v)| k.len() <= 64 && v.as_str().is_some_and(|s| s.len() <= 256))
+    });
+    let small = serde_json::to_vec(&meta).is_ok_and(|b| b.len() <= MAX_RUNTIME_META_BYTES);
+    if flat && small {
+        Ok(Some(meta))
+    } else {
+        Err(invalid(
+            "the runtime details are not in the expected format",
+        ))
+    }
 }
 
 pub fn submit(
@@ -361,6 +439,7 @@ pub fn submit(
     check_hints(activity, submission.hints_used)?;
     let now = clock::now_rfc3339();
     let started_at = check_started_at(&submission.started_at, &now)?;
+    let runtime_meta = check_runtime_meta(submission.runtime_meta)?;
     let input = AttemptInput {
         response: response.clone(),
         hints_used: submission.hints_used,
@@ -368,7 +447,7 @@ pub fn submit(
         submitted_at: now,
         local_date: clock::local_date(),
         assessment_session_id: None,
-        runtime_meta: None,
+        runtime_meta,
     };
     let outcome = store.submit_attempt(
         &context(model, module, activity),
@@ -420,6 +499,33 @@ pub fn self_review(
         explanations,
         progress,
     })
+}
+
+/// Saves the learner's unsubmitted code for a coding activity.
+pub fn save_draft(
+    store: &Store,
+    model: &CourseModel,
+    module_id: &str,
+    activity_id: &str,
+    code: &str,
+) -> AppResult<()> {
+    let module = lessons::module(model, module_id)?;
+    let activity = find_activity(module, activity_id)?;
+    if !CODE_TYPES.contains(&activity.kind.as_str()) {
+        return Err(invalid("only coding activities have drafts"));
+    }
+    if code.chars().count() > MAX_DRAFT_CHARS {
+        return Err(invalid(format!(
+            "the code is longer than {MAX_DRAFT_CHARS} characters"
+        )));
+    }
+    store.save_draft(
+        &model.manifest.content_id,
+        &activity.id,
+        code,
+        &clock::now_rfc3339(),
+    )?;
+    Ok(())
 }
 
 #[cfg(test)]
