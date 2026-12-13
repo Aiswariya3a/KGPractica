@@ -10,6 +10,11 @@ export default defineConfig({
     strictPort: true,
     host: "localhost",
     watch: { ignored: ["**/src-tauri/**"] },
+    // Same cross-origin isolation as tauri.conf.json (ADR-0015 interactive input).
+    headers: {
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Cross-Origin-Embedder-Policy": "require-corp",
+    },
   },
   envPrefix: ["VITE_"],
   build: {

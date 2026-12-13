@@ -6,7 +6,9 @@ import { practicalTask, shortAnswer } from "./renderers/FreeText";
 import { matching } from "./renderers/Matching";
 import { ordering } from "./renderers/Ordering";
 import { predictOutput } from "./renderers/PredictOutput";
+import { regex } from "./renderers/Regex";
 import { sqlQuery } from "./renderers/SqlQuery";
+import { tdd } from "./renderers/Tdd";
 
 /** Every renderer in this build, registered explicitly in a fixed order. */
 export const activityRegistry = new ActivityRegistry()
@@ -20,4 +22,6 @@ export const activityRegistry = new ActivityRegistry()
   .register(predictOutput)
   .register(codeEditor)
   .register(debugging)
-  .register(sqlQuery);
+  .register(sqlQuery)
+  .register(regex)
+  .register(tdd);

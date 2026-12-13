@@ -54,7 +54,8 @@ del _name
 `;
 
 export interface PythonEngine {
-  run(request: RunRequest, sink: Sink): EngineResult;
+  /** `readLine` makes standard input interactive: it returns a line, or `null` for end-of-file. */
+  run(request: RunRequest, sink: Sink, readLine?: () => string | null): EngineResult;
   version: string;
 }
 
@@ -79,11 +80,12 @@ export function createPythonEngine(pyodide: PyodideAPI): PythonEngine {
 
   return {
     version: pyodide.version,
-    run(request, sink) {
+    run(request, sink, readLine) {
       counter += 1;
       let stdinUsed = false;
       pyodide.setStdin({
         stdin: () => {
+          if (readLine) return readLine();
           if (stdinUsed || request.stdin === "") return null;
           stdinUsed = true;
           return request.stdin;

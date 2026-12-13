@@ -39,6 +39,27 @@ describe("Python engine (real Pyodide)", () => {
     expect(r.exit_code).toBe(0);
   });
 
+  it("reads interactive input line by line, with prompts shown first", () => {
+    const { out, sink } = collect();
+    const lines = ["Ada\n", null];
+    const seen: string[] = [];
+    const r = py.run(
+      {
+        source:
+          "name = input('Name? ')\nprint('Hi', name)\ntry:\n    input()\nexcept EOFError:\n    print('done')",
+        stdin: "ignored",
+      },
+      sink,
+      () => {
+        seen.push(out.stdout);
+        return lines.shift() ?? null;
+      },
+    );
+    expect(r.exit_code).toBe(0);
+    expect(seen[0]).toBe("Name? ");
+    expect(out.stdout).toBe("Name? Hi Ada\ndone\n");
+  });
+
   it("reports uncaught errors without the harness frame", () => {
     const { out, sink } = collect();
     const r = py.run({ source: "x = 1\nprint(y)", stdin: "" }, sink);

@@ -35,10 +35,14 @@ pub const RENDERED_TYPES: &[&str] = &[
     "code-editor",
     "debugging",
     "sql-query",
+    "regex",
+    "tdd",
 ];
 
 /// Activities edited in the coder workspace, whose drafts are saved.
-pub const CODE_TYPES: &[&str] = &["code-editor", "debugging", "sql-query"];
+pub const CODE_TYPES: &[&str] = &["code-editor", "debugging", "sql-query", "regex", "tdd"];
+/// Regex patterns follow the schema's `starter_pattern` limit.
+const MAX_PATTERN_CHARS: usize = 1000;
 
 /// Upper bound on a serialized response; schema limits keep real responses far smaller.
 const MAX_RESPONSE_BYTES: usize = 256 * 1024;
@@ -187,6 +191,21 @@ pub fn learner_view(activity: &Activity, seed: u64) -> Value {
         "code-editor" | "debugging" => {}
         "sql-query" => {
             data.remove("expected");
+        }
+        // The cases are the specification the learner works from.
+        "regex" => {}
+        // The runner fetches these with `tdd_harness` only when checking; mutant descriptions
+        // stay, because they say what the learner's tests should catch.
+        "tdd" => {
+            data.remove("reference_solution");
+            data.remove("hidden_tests");
+            if let Some(Value::Array(mutants)) = data.get_mut("mutants") {
+                for mutant in mutants {
+                    if let Some(obj) = mutant.as_object_mut() {
+                        obj.remove("code");
+                    }
+                }
+            }
         }
         "short-answer" | "practical-task" => {}
         // Not rendered yet: only what a compatibility notice needs.
@@ -353,6 +372,9 @@ pub fn parse_response(activity: &Activity, response: Value) -> AppResult<Respons
         {
             Err(invalid("a test's output is larger than the runtime allows"))
         }
+        Response::RegexChecks { pattern, .. } if pattern.chars().count() > MAX_PATTERN_CHARS => {
+            Err(invalid("the pattern is too long"))
+        }
         Response::QueryResult { columns, rows }
             if columns.len() > MAX_QUERY_COLUMNS
                 || rows.len() > MAX_QUERY_ROWS
@@ -498,6 +520,68 @@ pub fn self_review(
         outcome,
         explanations,
         progress,
+    })
+}
+
+/// What the TDD checks run against (ADR-0018). Not shown to the learner, but delivered to their
+/// machine like all course content, so it cannot be kept secret.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct TddHarness {
+    pub reference_solution: String,
+    pub mutants: Vec<TddMutant>,
+    pub hidden_tests: String,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct TddMutant {
+    pub id: String,
+    pub code: String,
+}
+
+pub fn tdd_harness(
+    model: &CourseModel,
+    module_id: &str,
+    activity_id: &str,
+) -> AppResult<TddHarness> {
+    let module = lessons::module(model, module_id)?;
+    let activity = find_activity(module, activity_id)?;
+    if activity.kind != "tdd" {
+        return Err(invalid("only TDD activities have a test harness"));
+    }
+    let text = |key: &str| {
+        activity
+            .data
+            .get(key)
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .ok_or_else(|| {
+                AppError::new(
+                    ErrorCode::ContentInvalid,
+                    format!("the activity has no `{key}`"),
+                )
+            })
+    };
+    let mutants = activity
+        .data
+        .get("mutants")
+        .and_then(Value::as_array)
+        .map(|list| {
+            list.iter()
+                .filter_map(|m| {
+                    Some(TddMutant {
+                        id: m.get("id")?.as_str()?.to_owned(),
+                        code: m.get("code")?.as_str()?.to_owned(),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    Ok(TddHarness {
+        reference_solution: text("reference_solution")?,
+        mutants,
+        hidden_tests: text("hidden_tests")?,
     })
 }
 

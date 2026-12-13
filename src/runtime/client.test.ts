@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RuntimeClient } from "./client";
 import type { WorkerLike } from "./client";
 import type { FromWorker, ToWorker } from "./protocol";
+import { readStdin } from "./stdin";
 
 /** A scripted worker: `respond` decides what the "engine" does with each message. */
 class FakeWorker implements WorkerLike {
@@ -50,6 +51,7 @@ describe("RuntimeClient", () => {
   function client(
     respond: (m: ToWorker, w: FakeWorker) => void,
     limits = { runMs: 1000, loadMs: 1000, outputChars: 100 },
+    interactive = false,
   ) {
     return new RuntimeClient(
       () => {
@@ -59,6 +61,7 @@ describe("RuntimeClient", () => {
       },
       "/runtimes/fake/",
       limits,
+      interactive,
     );
   }
 
@@ -186,5 +189,64 @@ describe("RuntimeClient", () => {
       }
     });
     expect((await c.run({ source: "a", stdin: "" })).exit_code).toBe(0);
+  });
+
+  it("passes interactive input and does not count waiting time", async () => {
+    vi.useFakeTimers();
+    let buffer: SharedArrayBuffer | undefined;
+    const c = client(
+      (m, w) => {
+        if (m.type === "init") {
+          buffer = m.stdinBuffer;
+          w.emit(READY);
+        }
+        if (m.type === "run") {
+          expect(m.request.interactive).toBe(true);
+          w.emit({ type: "output", id: m.id, stream: "stdout", text: "Name? " });
+          w.emit({ type: "stdin-request", id: m.id });
+          // The fake "worker" picks the line up once the app has written it.
+          const poll = () => {
+            if (!buffer || Atomics.load(new Int32Array(buffer, 0, 1), 0) === 0) {
+              setTimeout(poll, 10);
+              return;
+            }
+            const line = readStdin(buffer);
+            w.emit({ type: "output", id: m.id, stream: "stdout", text: `Hi ${line ?? "?"}` });
+            w.emit({ type: "run-result", id: m.id, result: { exit_code: 0, check_passed: null } });
+          };
+          poll();
+        }
+      },
+      { runMs: 1000, loadMs: 1000, outputChars: 100 },
+      true,
+    );
+    expect(c.interactive).toBe(true);
+    let asked = 0;
+    const pending = c.run(
+      { source: "x", stdin: "", interactive: true },
+      { onInputRequest: () => (asked += 1) },
+    );
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(asked).toBe(1);
+    expect(workers[0]?.terminated).toBe(false);
+    c.provideInput("Ada\n");
+    await vi.advanceTimersByTimeAsync(20);
+    const r = await pending;
+    expect(r).toMatchObject({ stdout: "Name? Hi Ada\n", timed_out: false });
+  });
+
+  it("falls back to given input without cross-origin isolation", async () => {
+    const c = client((m, w) => {
+      if (m.type === "init") {
+        expect(m.stdinBuffer).toBeUndefined();
+        w.emit(READY);
+      }
+      if (m.type === "run") {
+        expect(m.request.interactive).toBe(false);
+        w.emit({ type: "run-result", id: m.id, result: { exit_code: 0, check_passed: null } });
+      }
+    });
+    expect(c.interactive).toBe(false);
+    await c.run({ source: "x", stdin: "1\n", interactive: true });
   });
 });

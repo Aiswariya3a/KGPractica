@@ -79,6 +79,10 @@ export function CoderWorkspace({
   const [error, setError] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [status, setStatus] = useState("");
+  const [waiting, setWaiting] = useState(false);
+  const [line, setLine] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const inputId = useId();
   const stdinId = useId();
   const hintId = `${idPrefix}-coder-hint`;
 
@@ -107,6 +111,10 @@ export function CoderWorkspace({
       .start()
       .catch(() => undefined);
   }, [kind, services]);
+
+  useEffect(() => {
+    if (waiting) inputRef.current?.focus();
+  }, [waiting]);
 
   if (!kind) {
     return (
@@ -145,10 +153,21 @@ export function CoderWorkspace({
       setBusy("running");
       setStatus("Running…");
       const ds = await dataset();
+      const interactive = client.interactive && data.language === "python";
       const result = await client.run(
-        { source: code.current, stdin, ...(ds !== undefined ? { dataset: ds } : {}) },
-        { onOutput: (_s, text) => setLive((l) => l + text) },
+        { source: code.current, stdin, interactive, ...(ds !== undefined ? { dataset: ds } : {}) },
+        {
+          // Errors are shown separately, after a plain-language summary.
+          onOutput: (stream, text) => {
+            if (stream === "stdout") setLive((l) => l + text);
+          },
+          onInputRequest: () => {
+            setWaiting(true);
+            setStatus("Waiting for your input…");
+          },
+        },
       );
+      setWaiting(false);
       setRun(result);
       setStatus(runSummary(result));
     } catch (e: unknown) {
@@ -190,13 +209,23 @@ export function CoderWorkspace({
     }
   }
 
+  function send(text: string | null) {
+    setWaiting(false);
+    setStatus("Running…");
+    // Echo the line so the console reads like a terminal.
+    if (text !== null) setLive((l) => l + text + "\n");
+    client.provideInput(text === null ? null : `${text}\n`);
+    setLine("");
+  }
+
   function resetCode() {
     setConfirmReset(false);
     editor.current?.setCode(data.starterCode);
   }
 
   const explanation = run && run.stderr ? explain(data.language, run.stderr) : null;
-  const output = run ? run.stdout : live;
+  // The streamed transcript, including echoed input lines, is what the learner saw happen.
+  const output = live;
   const verdict = (id: string): boolean | undefined =>
     feedback?.find((f) => f.item === id)?.correct ??
     outcomes?.find((o) => o.test.id === id)?.passed;
@@ -234,17 +263,19 @@ export function CoderWorkspace({
           {saving.status === "failed" && "Not saved. It will retry when you edit again."}
         </span>
       </div>
-      <details className="stdin-box">
-        <summary>Input for Run</summary>
-        <label htmlFor={stdinId}>Text your program reads from input()</label>
-        <textarea
-          id={stdinId}
-          className="mono"
-          rows={3}
-          value={stdin}
-          onChange={(e) => setStdin(e.target.value)}
-        />
-      </details>
+      {!(client.interactive && data.language === "python") && (
+        <details className="stdin-box">
+          <summary>Input for Run</summary>
+          <label htmlFor={stdinId}>Text your program reads from input()</label>
+          <textarea
+            id={stdinId}
+            className="mono"
+            rows={3}
+            value={stdin}
+            onChange={(e) => setStdin(e.target.value)}
+          />
+        </details>
+      )}
       <div className="btn-row">
         <Button onClick={() => void doRun()} disabled={locked} aria-keyshortcuts="Control+Enter">
           Run
@@ -267,6 +298,7 @@ export function CoderWorkspace({
             variant="ghost"
             onClick={() => {
               client.reset();
+              setWaiting(false);
               setBusy(null);
               setStatus("The runtime was reset.");
             }}
@@ -315,6 +347,30 @@ export function CoderWorkspace({
                   </>
                 )}
               </div>
+            )}
+            {waiting && (
+              <form
+                className="console-input"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  send(line);
+                }}
+              >
+                <label htmlFor={inputId}>Your program is waiting for input</label>
+                <input
+                  ref={inputRef}
+                  id={inputId}
+                  className="mono"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={line}
+                  onChange={(e) => setLine(e.target.value)}
+                />
+                <Button type="submit" variant="primary">
+                  Send
+                </Button>
+                <Button onClick={() => send(null)}>End input</Button>
+              </form>
             )}
             {output === "" && !run?.stderr ? (
               <p className="muted">

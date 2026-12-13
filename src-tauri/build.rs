@@ -18,6 +18,7 @@ const APP_COMMANDS: &[&str] = &[
     "record_self_review",
     "save_draft",
     "get_dataset",
+    "get_tdd_harness",
 ];
 
 fn main() {

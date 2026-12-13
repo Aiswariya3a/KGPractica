@@ -22,6 +22,7 @@
     "allow-submit-attempt",
     "allow-record-self-review",
     "allow-save-draft",
-    "allow-get-dataset"
+    "allow-get-dataset",
+    "allow-get-tdd-harness"
   ]
 }

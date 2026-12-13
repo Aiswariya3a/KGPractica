@@ -337,10 +337,25 @@ Document package and native-extension limitations. A later native execution mode
   - Drafts are saved to SQLite (migration 0002, `drafts`: updated, never deleted) about a second after typing stops.
   - `sql-query` shows the result table and submits the last result set. Errors and results over 10,000 rows aren't submitted.
 - **Settings → Code runtimes** runs a tiny program in each runtime, to confirm code runs on this machine.
-- **Not yet:**
-  - Interactive console input (it needs cross-origin isolation).
-  - Regex and TDD activities, and the signed C runtime pack.
-  - These come in the next parts of Phase 6. C activities show a visible "runtime required" notice until then.
+- **Interactive input:**
+  - The window is cross-origin isolated: `security.headers` in `tauri.conf.json` and `server.headers` in Vite set COOP `same-origin` and COEP `require-corp`. Course assets keep loading because the asset protocol sends CORP and CORS for the app origin.
+  - A `SharedArrayBuffer` (`src/runtime/stdin.ts`) carries one line or end-of-file at a time. Python's `input()` posts `stdin-request` and blocks in `Atomics.wait`.
+  - The supervisor pauses the time limit while the program waits, so the learner's typing time doesn't count.
+  - The console shows the full transcript, including echoed input, with an input field that takes focus, Send (Enter), and End input (end-of-file).
+  - Without isolation (`crossOriginIsolated` false), Run falls back to the input box. Test runs are never interactive.
+- **Regex** (`src/runtime/regex/`, ADR-0018):
+  - A string matches only if the pattern matches all of it (Python `re.fullmatch` semantics) in both flavors. Groups are compared on that full match.
+  - Python patterns run with `re` in the Python worker. JavaScript patterns run in a small regex worker as a sticky `(?:pattern)(?![\s\S])`, which backtracks like `fullmatch` and stays whole-string under the `m` flag.
+  - A check is stopped after 3 s, so a catastrophically backtracking pattern never freezes the app.
+  - Rust takes the per-case outcomes as reported.
+- **TDD** (`src/runtime/tdd.ts`, ADR-0018):
+  - The implementation is loaded as the module `solution`, and its names are also visible to the tests. Only `unittest.TestCase` classes defined by the test code are run.
+  - **Red:** the learner's tests run at least one test and pass on the reference solution, and every mutant makes at least one fail.
+  - **Green:** the implementation passes the learner's tests and the author's hidden tests. A hidden-test file with no tests counts as passing.
+  - **Refactor:** after a Green pass, the implementation was changed and still passes.
+  - Submit re-runs Red and Green on the current code.
+  - The reference solution, mutant code and hidden tests are left out of the activity view and fetched with `get_tdd_harness` only when a check runs. They still reach the learner's machine and are not secret.
+- **Not yet:** the signed C runtime pack (next part of Phase 6). C activities show a visible "runtime required" notice until then.
 
 ## 9. GitHub integration and synchronization
 

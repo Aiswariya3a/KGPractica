@@ -129,12 +129,16 @@ fn responses_are_bounded_and_typed() {
     assert!(parse_response(&sa, json!("text")).is_err());
     let huge = json!({"kind": "free_text", "text": "x".repeat(MAX_RESPONSE_BYTES)});
     assert!(parse_response(&sa, huge).is_err());
-    let tdd = activity("tdd", json!({"id": "t"}));
-    let phases = json!({"kind": "tdd_phases", "red": true, "green": true, "refactor": null});
+    let unknown = activity("future-type", json!({"id": "t"}));
+    let free = json!({"kind": "free_text", "text": "x"});
     assert_eq!(
-        parse_response(&tdd, phases).unwrap_err().code,
+        parse_response(&unknown, free).unwrap_err().code,
         ErrorCode::Unsupported
     );
+    let rx = activity("regex", json!({"id": "r"}));
+    let checks = |pattern: &str| json!({"kind": "regex_checks", "pattern": pattern, "must_match": [], "must_not_match": [], "groups": []});
+    assert!(parse_response(&rx, checks(r"\d+")).is_ok());
+    assert!(parse_response(&rx, checks(&"a".repeat(1001))).is_err());
     let code = activity("code-editor", json!({"id": "c"}));
     let run = |stdout: &str| {
         json!({"kind": "test_run", "results": [{"id": "t1", "stdout": stdout, "stderr": "",
@@ -401,4 +405,38 @@ fn datasets_are_read_only_by_name() {
     assert_eq!(code("m2-data", "nope"), ErrorCode::NotFound);
     assert_eq!(code("m2-data", "../shop"), ErrorCode::InvalidArgument);
     assert_eq!(code("m1-basics", "shop"), ErrorCode::NotFound);
+}
+
+#[test]
+fn tdd_harness_is_separate_from_the_view() {
+    let model = fixture();
+    let m1 = lessons::module(&model, "m1-basics").unwrap();
+    let tdd = m1.activities.iter().find(|a| a.id == "tdd-1").unwrap();
+    let view = learner_view(tdd, 1);
+    assert!(view.get("reference_solution").is_none());
+    assert!(view.get("hidden_tests").is_none());
+    assert!(view["mutants"][0].get("code").is_none());
+    assert_eq!(view["mutants"][0]["description"], "Subtracts instead");
+    assert_eq!(view["starter_tests"], tdd.data["starter_tests"]);
+
+    let harness = tdd_harness(&model, "m1-basics", "tdd-1").unwrap();
+    assert!(harness.reference_solution.contains("return a + b"));
+    assert_eq!(harness.mutants.len(), 1);
+    assert_eq!(harness.mutants[0].id, "sub");
+    let err = tdd_harness(&model, "m1-basics", "mc-1").unwrap_err();
+    assert_eq!(err.code, ErrorCode::InvalidArgument);
+
+    let mut store = Store::open_in_memory(NOW).unwrap();
+    let phases = json!({"kind": "tdd_phases", "red": true, "green": true, "refactor": false});
+    let r = submit(
+        &mut store,
+        &model,
+        submission("m1-basics", "tdd-1", phases, 0),
+    )
+    .unwrap();
+    assert_eq!(r.outcome.score.map(|s| (s.score, s.max)), Some((2, 3)));
+    let rx = json!({"kind": "regex_checks", "pattern": "\\d{4}", "must_match": [true, true],
+                    "must_not_match": [true], "groups": [true]});
+    let r = submit(&mut store, &model, submission("m1-basics", "rx-1", rx, 0)).unwrap();
+    assert!(r.outcome.passed);
 }

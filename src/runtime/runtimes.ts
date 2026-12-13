@@ -1,5 +1,6 @@
 import pythonWorkerUrl from "./python/worker.ts?worker&url";
 import sqlWorkerUrl from "./sql/worker.ts?worker&url";
+import regexWorkerUrl from "./regex/worker.ts?worker&url";
 import { RuntimeClient } from "./client";
 import type { WorkerLike } from "./client";
 import type { RuntimeKind } from "./protocol";
@@ -7,6 +8,7 @@ import type { RuntimeKind } from "./protocol";
 const WORKERS: Record<RuntimeKind, { url: string; dir: string; label: string }> = {
   python: { url: pythonWorkerUrl, dir: "pyodide", label: "Python in WebAssembly (Pyodide)" },
   sql: { url: sqlWorkerUrl, dir: "sqljs", label: "SQLite in WebAssembly (sql.js)" },
+  regex: { url: regexWorkerUrl, dir: "regex", label: "JavaScript regular expressions" },
 };
 
 export function runtimeLabel(kind: RuntimeKind): string {

@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react";
 import type { RuntimeClient } from "../../runtime/client";
 import type { RuntimeKind } from "../../runtime/protocol";
+import type { Harness } from "../../runtime/tdd";
 
 /** What the coder needs from the app; the practice screen provides it, tests provide fakes. */
 export interface CoderServices {
@@ -8,6 +9,8 @@ export interface CoderServices {
   runtimeLabel(kind: RuntimeKind): string;
   loadDataset(name: string): Promise<string>;
   saveDraft(activityId: string, code: string): Promise<void>;
+  /** TDD only: the reference solution, mutants and hidden tests (fetched when checking). */
+  loadTddHarness(activityId: string): Promise<Harness>;
 }
 
 export const CoderServicesContext = createContext<CoderServices | null>(null);

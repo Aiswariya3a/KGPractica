@@ -15,6 +15,7 @@ import type { Lesson } from "./bindings/Lesson";
 import type { ModuleActivities } from "./bindings/ModuleActivities";
 import type { AttemptResult } from "./bindings/AttemptResult";
 import type { Response } from "./bindings/Response";
+import type { TddHarness } from "./bindings/TddHarness";
 
 export const COMMAND_NAMES = [
   "get_app_info",
@@ -34,6 +35,7 @@ export const COMMAND_NAMES = [
   "record_self_review",
   "save_draft",
   "get_dataset",
+  "get_tdd_harness",
 ] as const;
 export type CommandName = (typeof COMMAND_NAMES)[number];
 
@@ -195,4 +197,13 @@ export async function saveDraft(
 /** A module's SQL dataset script, run only inside the SQL runtime worker. */
 export function getDataset(contentId: string, moduleId: string, name: string): Promise<string> {
   return call<string>("get_dataset", { contentId, moduleId, name });
+}
+
+/** What a TDD check runs against; kept out of the activity view (not secret, see ADR-0018). */
+export function getTddHarness(
+  contentId: string,
+  moduleId: string,
+  activityId: string,
+): Promise<TddHarness> {
+  return call<TddHarness>("get_tdd_harness", { contentId, moduleId, activityId });
 }

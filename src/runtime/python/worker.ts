@@ -3,11 +3,13 @@ import type { PyodideAPI } from "pyodide";
 import { OUTPUT_LIMIT_CHARS } from "../protocol";
 import type { ToWorker } from "../protocol";
 import { lockDownNetwork } from "../sandbox";
+import { readStdin } from "../stdin";
 import { errorMessage, outputSink, workerScope } from "../workerScope";
 import { createPythonEngine } from "./engine";
 import type { PythonEngine } from "./engine";
 
 let engine: PythonEngine | null = null;
+let stdinBuffer: SharedArrayBuffer | null = null;
 
 async function init(baseUrl: string): Promise<PythonEngine> {
   // The pinned, hash-checked copy in public/runtimes/pyodide (scripts/copy-runtimes.mjs).
@@ -29,6 +31,7 @@ workerScope.onmessage = (event) => {
   const message: ToWorker = event.data;
   switch (message.type) {
     case "init":
+      stdinBuffer = message.stdinBuffer ?? null;
       init(message.baseUrl).then(
         (e) => {
           engine = e;
@@ -50,7 +53,16 @@ workerScope.onmessage = (event) => {
         return;
       }
       try {
-        const result = engine.run(message.request, outputSink(message.id, OUTPUT_LIMIT_CHARS));
+        const { id, request } = message;
+        const buffer = stdinBuffer;
+        const readLine =
+          request.interactive && buffer
+            ? () => {
+                workerScope.postMessage({ type: "stdin-request", id });
+                return readStdin(buffer);
+              }
+            : undefined;
+        const result = engine.run(request, outputSink(id, OUTPUT_LIMIT_CHARS), readLine);
         workerScope.postMessage({ type: "run-result", id: message.id, result });
       } catch (e: unknown) {
         workerScope.postMessage({ type: "error", id: message.id, message: errorMessage(e) });

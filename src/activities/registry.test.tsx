@@ -15,8 +15,10 @@ describe("activity registry", () => {
       "activity:ordering@1",
       "activity:practical-task@1",
       "activity:predict-output@1",
+      "activity:regex@1",
       "activity:short-answer@1",
       "activity:sql-query@1",
+      "activity:tdd@1",
     ]);
   });
 
@@ -29,7 +31,7 @@ describe("activity registry", () => {
   it("resolves by type and major version only", () => {
     expect(activityRegistry.resolve("multiple-choice", 1)).toBeDefined();
     expect(activityRegistry.resolve("multiple-choice", 2)).toBeUndefined();
-    expect(activityRegistry.resolve("tdd", 1)).toBeUndefined();
+    expect(activityRegistry.resolve("future-type", 1)).toBeUndefined();
     expect(featureId("tdd", 1)).toBe("activity:tdd@1");
   });
 

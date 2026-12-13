@@ -199,6 +199,12 @@ Keep lesson sections short (one idea per section) and follow each with a quick c
 
   An error stops the run, writes `Error: <message>` to standard error, and sets exit code 1. `ATTACH` works only with `':memory:'` databases.
 - **`sql-query`.** The last result set the learner's statements produce is compared with `expected`, which is not shown to the learner before checking. At most 10,000 rows are accepted.
+- **`regex`.** A string matches only if the pattern matches all of it (like Python's `re.fullmatch`), for both flavors. `groups[].expected` lists each capture group of that full match, with `null` for a group that didn't take part. JavaScript patterns can't use the `verbose` flag. Checks stop after 3 seconds.
+- **`tdd`.** Python `unittest` only.
+  - Learner tests and `hidden_tests` reach the implementation as the module `solution` (`from solution import add`), and its names are also defined directly.
+  - Write `hidden_tests` the same way.
+  - Each mutant must make at least one test in a good learner suite fail, so make every mutant a realistic, detectable bug.
+  - `reference_solution`, mutant code and `hidden_tests` are kept out of the activity's on-screen data but are delivered to the learner's machine. They are not secret.
 
 Activity schema examples are in `schemas/activity.schema.json`. The schema is intentionally strict (`additionalProperties: false`) to prevent typos and undocumented behavior.
 

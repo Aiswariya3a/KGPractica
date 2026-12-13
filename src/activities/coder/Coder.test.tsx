@@ -17,6 +17,7 @@ import type {
   RunResult,
   ToWorker,
 } from "../../runtime/protocol";
+import { readStdin } from "../../runtime/stdin";
 import { mockCommands } from "../../test/ipc";
 import { ActivityHost } from "../ActivityHost";
 import type { CodeEditorHandle, CodeEditorProps } from "./CodeEditor";
@@ -181,6 +182,7 @@ function setup(
       drafts.push([id, code]);
       return Promise.resolve();
     },
+    loadTddHarness: () => Promise.reject(new Error("no TDD harness in this test")),
     ...services,
   };
   const utils = render(
@@ -379,6 +381,63 @@ describe("Coder workspace", () => {
     await waitFor(() =>
       expect(screen.getByRole("status")).toHaveTextContent("ran longer than the time limit"),
     );
+  });
+
+  it("lets the learner type input while the program runs", async () => {
+    let buffer: SharedArrayBuffer | undefined;
+    const interactive = new RuntimeClient(
+      () => {
+        const w: WorkerLike = {
+          onmessage: null,
+          onerror: null,
+          terminate: () => undefined,
+          postMessage: (m: ToWorker) =>
+            queueMicrotask(() => {
+              const emit = (data: FromWorker) =>
+                w.onmessage?.({ data } as MessageEvent<FromWorker>);
+              if (m.type === "init") {
+                buffer = m.stdinBuffer;
+                emit({ type: "ready", meta: { engine: "pyodide", version: "1" } });
+              }
+              if (m.type !== "run") return;
+              emit({ type: "output", id: m.id, stream: "stdout", text: "Name? " });
+              emit({ type: "stdin-request", id: m.id });
+              const poll = () => {
+                if (!buffer || Atomics.load(new Int32Array(buffer, 0, 1), 0) === 0) {
+                  setTimeout(poll, 5);
+                  return;
+                }
+                emit({
+                  type: "output",
+                  id: m.id,
+                  stream: "stdout",
+                  text: `Hi ${(readStdin(buffer) ?? "").trim()}\n`,
+                });
+                emit({
+                  type: "run-result",
+                  id: m.id,
+                  result: { exit_code: 0, check_passed: null },
+                });
+              };
+              poll();
+            }),
+        };
+        return w;
+      },
+      "/x/",
+      undefined,
+      true,
+    );
+    setup(PY_ACTIVITY, { runtime: () => interactive });
+    expect(screen.queryByText("Input for Run")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    const input = await screen.findByRole("textbox", { name: "Your program is waiting for input" });
+    expect(input).toHaveFocus();
+    expect(screen.getByRole("status")).toHaveTextContent("Waiting for your input");
+    await userEvent.type(input, "Ada{Enter}");
+    const output = await screen.findByLabelText("Program output");
+    await waitFor(() => expect(output).toHaveTextContent("Name? Ada Hi Ada"));
+    expect(screen.queryByRole("textbox", { name: "Your program is waiting for input" })).toBeNull();
   });
 
   it("shows a visible notice for C until its runtime pack exists", () => {

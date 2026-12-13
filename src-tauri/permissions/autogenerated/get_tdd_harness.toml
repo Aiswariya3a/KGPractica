@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-tdd-harness"
+description = "Enables the get_tdd_harness command without any pre-configured scope."
+commands.allow = ["get_tdd_harness"]
+
+[[permission]]
+identifier = "deny-get-tdd-harness"
+description = "Denies the get_tdd_harness command without any pre-configured scope."
+commands.deny = ["get_tdd_harness"]

@@ -5,7 +5,7 @@ use serde_json::Value;
 use tauri::State;
 
 use crate::error::AppResult;
-use crate::services::activities::{self, AttemptResult, ModuleActivities, Submission};
+use crate::services::activities::{self, AttemptResult, ModuleActivities, Submission, TddHarness};
 use crate::state::AppState;
 
 async fn blocking<T: Send + 'static>(
@@ -124,6 +124,24 @@ pub async fn get_dataset(
             .models
             .get(state.store_mutex()?, &state.paths, &content_id)?;
         crate::services::lessons::dataset(&model, &module_id, &name)
+    })
+    .await
+}
+
+/// The reference solution, mutants and hidden tests a TDD check runs against (ADR-0018).
+#[tauri::command]
+pub async fn get_tdd_harness(
+    state: State<'_, AppState>,
+    content_id: String,
+    module_id: String,
+    activity_id: String,
+) -> AppResult<TddHarness> {
+    let state = state.inner().clone();
+    blocking(move || {
+        let model = state
+            .models
+            .get(state.store_mutex()?, &state.paths, &content_id)?;
+        activities::tdd_harness(&model, &module_id, &activity_id)
     })
     .await
 }

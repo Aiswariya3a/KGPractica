@@ -1,4 +1,5 @@
 import { OUTPUT_LIMIT_CHARS, RUN_TIME_LIMIT_MS } from "./protocol";
+import { createStdinBuffer, interactiveInputAvailable, resetStdin, writeStdin } from "./stdin";
 import type {
   FromWorker,
   QueryRequest,
@@ -29,6 +30,9 @@ interface Job {
   stderr: string;
   /** Output went over the limit and the worker was stopped. */
   limited?: boolean;
+  /** The program is blocked on standard input; the time limit is paused. */
+  onInputRequest?: () => void;
+  pause?: () => void;
   settle: (message: FromWorker) => void;
 }
 
@@ -44,6 +48,8 @@ export class RuntimeClient {
   private queue: Promise<unknown> = Promise.resolve();
   private nextId = 1;
   private meta: RuntimeMeta | null = null;
+  private stdinBuffer: SharedArrayBuffer | null = null;
+  private resumeTimer: (() => void) | null = null;
   status: RuntimeStatus = "idle";
 
   constructor(
@@ -54,6 +60,8 @@ export class RuntimeClient {
       loadMs: LOAD_TIME_LIMIT_MS,
       outputChars: OUTPUT_LIMIT_CHARS,
     },
+    /** Interactive input needs SharedArrayBuffer and cross-origin isolation. */
+    private readonly interactiveCapable = interactiveInputAvailable(),
   ) {}
 
   runtimeMeta(): RuntimeMeta | null {
@@ -97,7 +105,12 @@ export class RuntimeClient {
     });
     // A failed start can be retried later.
     this.ready.catch(() => undefined);
-    worker.postMessage({ type: "init", baseUrl: this.baseUrl });
+    this.stdinBuffer = this.interactiveCapable ? createStdinBuffer() : null;
+    worker.postMessage({
+      type: "init",
+      baseUrl: this.baseUrl,
+      ...(this.stdinBuffer ? { stdinBuffer: this.stdinBuffer } : {}),
+    });
     return this.ready;
   }
 
@@ -108,26 +121,72 @@ export class RuntimeClient {
     if (job) job.settle({ type: "error", id: job.id, message: "The runtime was reset." });
   }
 
+  /** Whether programs can read input while they run (needs cross-origin isolation). */
+  get interactive(): boolean {
+    return this.interactiveCapable;
+  }
+
+  /** Answers a program waiting on standard input: a line, or `null` for end-of-file. */
+  provideInput(line: string | null): void {
+    if (!this.stdinBuffer || !this.resumeTimer) return;
+    const resume = this.resumeTimer;
+    this.resumeTimer = null;
+    writeStdin(this.stdinBuffer, line);
+    resume();
+  }
+
   run(
     request: RunRequest,
     options: {
       timeoutMs?: number;
       onOutput?: (stream: "stdout" | "stderr", text: string) => void;
+      /** Called when an interactive program waits for a line (see `provideInput`). */
+      onInputRequest?: () => void;
     } = {},
   ): Promise<RunResult> {
     return this.enqueue(async () => {
       await this.start();
       const limit = Math.min(options.timeoutMs ?? this.limits.runMs, this.limits.runMs);
+      const interactive = request.interactive === true && this.stdinBuffer !== null;
+      if (this.stdinBuffer) resetStdin(this.stdinBuffer);
       return new Promise<RunResult>((resolve, reject) => {
         const id = this.nextId++;
+        // Time spent waiting for the learner to type does not count against the limit.
+        let remaining = limit;
+        let startedAt = Date.now();
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const expire = () => {
+          this.stop("idle");
+          this.job = null;
+          this.resumeTimer = null;
+          resolve({
+            stdout: job.stdout,
+            stderr: job.stderr,
+            exit_code: null,
+            check_passed: null,
+            timed_out: true,
+            output_limited: false,
+          });
+        };
+        const arm = () => {
+          startedAt = Date.now();
+          timer = setTimeout(expire, remaining);
+        };
         const job: Job = {
           id,
           stdout: "",
           stderr: "",
           ...(options.onOutput ? { onOutput: options.onOutput } : {}),
+          ...(options.onInputRequest ? { onInputRequest: options.onInputRequest } : {}),
+          pause: () => {
+            clearTimeout(timer);
+            remaining = Math.max(0, remaining - (Date.now() - startedAt));
+            this.resumeTimer = arm;
+          },
           settle: (message) => {
             clearTimeout(timer);
             this.job = null;
+            this.resumeTimer = null;
             if (message.type === "run-result") {
               resolve({
                 ...message.result,
@@ -142,20 +201,8 @@ export class RuntimeClient {
           },
         };
         this.job = job;
-        // `settle` runs only after this line, so it can use `timer`.
-        const timer = setTimeout(() => {
-          this.stop("idle");
-          this.job = null;
-          resolve({
-            stdout: job.stdout,
-            stderr: job.stderr,
-            exit_code: null,
-            check_passed: null,
-            timed_out: true,
-            output_limited: false,
-          });
-        }, limit);
-        this.worker?.postMessage({ type: "run", id, request });
+        arm();
+        this.worker?.postMessage({ type: "run", id, request: { ...request, interactive } });
       });
     });
   }
@@ -201,6 +248,11 @@ export class RuntimeClient {
   private route(message: FromWorker): void {
     const job = this.job;
     if (!job || !("id" in message) || message.id !== job.id) return;
+    if (message.type === "stdin-request") {
+      job.pause?.();
+      job.onInputRequest?.();
+      return;
+    }
     if (message.type !== "output") {
       job.settle(message);
       return;
@@ -226,6 +278,8 @@ export class RuntimeClient {
   private stop(status: RuntimeStatus): void {
     this.worker?.terminate();
     this.worker = null;
+    this.stdinBuffer = null;
+    this.resumeTimer = null;
     this.ready = null;
     this.status = status;
   }

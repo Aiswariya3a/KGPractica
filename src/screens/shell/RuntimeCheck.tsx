@@ -10,12 +10,15 @@ type Check =
   | { state: "ok"; detail: string }
   | { state: "failed"; detail: string };
 
-const PROGRAMS: Record<RuntimeKind, { source: string; expect: string }> = {
+/** Runtimes that run whole programs (the regex checker is exercised by regex activities). */
+type ProgramKind = "python" | "sql";
+
+const PROGRAMS: Record<ProgramKind, { source: string; expect: string }> = {
   python: { source: "import sys\nprint(sum(range(5)), sys.version.split()[0])", expect: "10 " },
   sql: { source: "SELECT 2 + 3, sqlite_version();", expect: "5|" },
 };
 
-async function checkRuntime(client: RuntimeClient, kind: RuntimeKind): Promise<Check> {
+async function checkRuntime(client: RuntimeClient, kind: ProgramKind): Promise<Check> {
   const started = performance.now();
   try {
     const { source, expect } = PROGRAMS[kind];
@@ -44,13 +47,13 @@ export function RuntimeCheck({
   runtime: (kind: RuntimeKind) => RuntimeClient;
   label: (kind: RuntimeKind) => string;
 }) {
-  const kinds: RuntimeKind[] = ["python", "sql"];
-  const [checks, setChecks] = useState<Record<RuntimeKind, Check>>({
+  const kinds: ProgramKind[] = ["python", "sql"];
+  const [checks, setChecks] = useState<Record<ProgramKind, Check>>({
     python: { state: "idle" },
     sql: { state: "idle" },
   });
 
-  async function check(kind: RuntimeKind) {
+  async function check(kind: ProgramKind) {
     setChecks((c) => ({ ...c, [kind]: { state: "running" } }));
     const result = await checkRuntime(runtime(kind), kind);
     setChecks((c) => ({ ...c, [kind]: result }));

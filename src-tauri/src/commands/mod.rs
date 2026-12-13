@@ -26,6 +26,7 @@ pub const REGISTERED_COMMANDS: &[&str] = &[
     "record_self_review",
     "save_draft",
     "get_dataset",
+    "get_tdd_harness",
 ];
 
 #[cfg(test)]

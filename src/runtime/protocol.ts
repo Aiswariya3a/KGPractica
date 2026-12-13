@@ -1,6 +1,7 @@
 /** Messages between the app and a runtime worker (ADR-0015). Workers have no IPC access. */
 
-export type RuntimeKind = "python" | "sql";
+/** `regex` is the JavaScript-flavor regex checker; Python patterns use `python`. */
+export type RuntimeKind = "python" | "sql" | "regex";
 
 export interface RunRequest {
   source: string;
@@ -12,6 +13,11 @@ export interface RunRequest {
   check?: string;
   /** SQL only: the dataset script loaded into a fresh in-memory database first. */
   dataset?: string;
+  /**
+   * Python only: read standard input from the learner while the program runs, instead of
+   * `stdin`. Needs cross-origin isolation (see stdin.ts).
+   */
+  interactive?: boolean;
 }
 
 export interface RunResult {
@@ -49,7 +55,7 @@ export interface RuntimeMeta {
 }
 
 export type ToWorker =
-  | { type: "init"; baseUrl: string }
+  | { type: "init"; baseUrl: string; stdinBuffer?: SharedArrayBuffer }
   | { type: "run"; id: number; request: RunRequest }
   | { type: "query"; id: number; request: QueryRequest };
 
@@ -57,6 +63,8 @@ export type FromWorker =
   | { type: "ready"; meta: RuntimeMeta }
   | { type: "init-error"; message: string }
   | { type: "output"; id: number; stream: "stdout" | "stderr"; text: string }
+  /** The program is blocked reading standard input (interactive runs). */
+  | { type: "stdin-request"; id: number }
   | {
       type: "run-result";
       id: number;
