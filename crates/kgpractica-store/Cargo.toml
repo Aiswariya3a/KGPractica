@@ -1,0 +1,21 @@
+[package]
+name = "kgpractica-store"
+description = "KGPractica local SQLite store: migrations, append-only progress records, progress service"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+kgpractica-domain = { path = "../kgpractica-domain" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+ts-rs.workspace = true
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+sha2 = "0.11.3"
+uuid = { version = "1.29.3", features = ["v4"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"
+serde_json.workspace = true

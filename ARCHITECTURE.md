@@ -98,19 +98,28 @@ SQLite is the authoritative local record of learner activity. Suggested logical 
 
 | Entity | Purpose |
 |---|---|
+| `installation`, `settings` | Random installation ID (ADR-0009) and app settings |
 | `course_installations` | Installed course identity, version, path, source |
-| `modules` | Cached module metadata and completion state |
-| `activities` | Activity identity and version |
-| `attempts` | Learner responses, score, timestamps, feedback state |
-| `module_progress` | Completion and mastery summary |
-| `achievements` | Awarded badges and XP events |
+| `activities` | Activity identity and version; `retired` after a content update |
+| `attempts`, `self_reviews` | Learner responses, score, timestamps; rubric self-reviews (ADR-0005) |
+| `attempt_events` | Hash-chained attempt log per course (ADR-0009) |
+| `xp_events`, `achievements` | Awarded XP and badges (ADR-0007) |
+| `assessment_sessions` | Assessment starts, effective time limit, result (ADR-0008) |
+| `attempt_voids`, `assessment_voids`, `xp_freezes` | ADR-0014 consequences, recorded without changing the original rows |
 | `sync_operations` | Pending and completed Git operations |
 | `integrity_flags` | Confirmed-tampering flags and their affected window (ADR-0014) |
 | `sealed_records` | Encrypted trainer integrity records (ADR-0012) |
 | `submission_records` | Every confirmed KGPractica submission: snapshot ID, commit SHA, `submissions/` tree ID, log head hash, remote, branch, time (ADR-0009) |
 | `schema_migrations` | Database migration tracking |
 
-Use append-oriented attempt/event records where practical. Store derived totals only when they can be recomputed and reconciled. SQLite data must survive application updates.
+Record tables are append-only, enforced by SQLite triggers: no row is ever deleted, and attempts, events, XP, submissions, sealed records, and flags are never updated. Completion, mastery, and totals are derived from these records rather than stored. SQLite data must survive application updates; migrations are embedded, checksummed, and forward-only, and the app refuses a database from a newer version.
+
+Code layout: `crates/kgpractica-domain` holds the pure rules (scoring, XP, mastery, achievements, hash chain); `crates/kgpractica-store` holds the database and the progress service that applies them in transactions.
+
+Progress policies:
+- XP history is per activity ID across content versions, so a version bump does not award the same activity's XP again.
+- Attempts made inside an assessment award no activity XP; the assessment counts towards completion and mastery.
+- Attempts voided and XP frozen under ADR-0014 are left out of XP history and totals but kept.
 
 ## 4. Repository model
 

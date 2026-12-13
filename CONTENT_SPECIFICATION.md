@@ -233,6 +233,28 @@ The app validates that every referenced activity exists and appears only once un
 - Hints, retries, and partial credit must be reflected consistently. XP, mastery, and hint rules are defined in ADR-0007: full base XP on the first pass, a one-time improvement bonus on reaching a full score, no XP for repeats, and a visible hint penalty on XP only (scores are not affected).
 - `short-answer` and `practical-task` activities are completed by learner self-review against the rubric; trainer review happens outside the app (ADR-0005).
 - A course may define completion policy in module metadata; app-wide safety and compatibility rules always take precedence.
+- An attempt passes at 70 % or more of its maximum score (ADR-0013).
+- Assessment total: each question contributes `points × score / max_score` of its activity. A question with `required: true` must be answered before the learner can submit, except when the time limit expires. Unanswered questions score 0.
+
+### Scoring per activity type
+
+| Type | Maximum | Rule |
+|---|---|---|
+| `multiple-choice` | 1 | The selected option is `correct_option`. |
+| `multi-select` | 1, or number of correct options | `partial_credit: false` (default): exactly the correct set. `true`: one point per correct option selected, minus one per incorrect option selected, minimum 0. |
+| `fill-blanks` | number of blanks | One point per blank. Answers are trimmed and internal whitespace collapsed; case is ignored unless the blank sets `case_sensitive`. |
+| `matching` | number of pairs, or 1 | `partial_credit: true` (default): one point per correct pair. `false`: all pairs correct. |
+| `ordering` | 1, or number of items | `partial_credit: false` (default): exact order. `true`: one point per item in its correct position. |
+| `predict-output` | 1 | The learner's prediction matches `expected_output` using `compare`. |
+| `code-editor`, `debugging` | number of tests | One point per test: no timeout, expected stdout/stderr match with the test's `compare`, exit code equal, and `check` passes. |
+| `sql-query` | 1 | Column names equal exactly; rows equal (numbers within 1e-9); row order ignored unless `order_matters`. |
+| `regex` | number of cases | One point per must-match, must-not-match, and groups case. |
+| `tdd` | 3 (2 without refactor) | One point each for red, green, and refactor. |
+| `short-answer`, `practical-task` | rubric points | Scored by the learner's rubric self-review (criterion `points`, default 1). |
+
+Compare modes (all normalize line endings first): `exact`; `trimmed` (trailing spaces on each line and leading/trailing blank lines ignored); `ignore_whitespace` (all whitespace removed); `tokens` (same whitespace-separated tokens); `unordered_lines` (same non-blank lines in any order); `regex` (the expected text is a pattern that must match the whole output; use syntax common to Rust and JavaScript regex engines: no lookaround or backreferences); `float` (like `tokens`, numbers may differ by `tolerance`).
+
+Code cannot be re-run outside the WebAssembly sandbox, so the app re-applies the output comparisons itself but takes `check` results, regex case results, and TDD phase results as reported by the runtime. Like everything stored on a learner's machine, this is not tamper-proof.
 
 ## 10. Assets and path safety
 
