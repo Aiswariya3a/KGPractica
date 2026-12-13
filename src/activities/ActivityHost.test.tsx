@@ -1,0 +1,424 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { axe } from "vitest-axe";
+import type { ActivityProgress } from "../ipc/bindings/ActivityProgress";
+import type { ActivityView } from "../ipc/bindings/ActivityView";
+import type { AttemptResult } from "../ipc/bindings/AttemptResult";
+import { LessonContext } from "../markdown/context";
+import { mockCommands } from "../test/ipc";
+import { activityRegistry } from ".";
+import { ActivityHost } from "./ActivityHost";
+
+function progress(id: string, extra: Partial<ActivityProgress> = {}): ActivityProgress {
+  return {
+    activity_id: id,
+    attempts: 0,
+    passed: false,
+    mastered: false,
+    best_score: null,
+    awaiting_review: null,
+    ...extra,
+  };
+}
+
+function view(
+  type: string,
+  data: Record<string, unknown>,
+  extra: Partial<ActivityProgress> = {},
+): ActivityView {
+  const id = String(data.id);
+  return {
+    id,
+    type,
+    version: 1,
+    data: { type, version: 1, ...data },
+    progress: progress(id, extra),
+  };
+}
+
+function result(
+  passed: boolean,
+  feedback: { item: string; correct: boolean }[],
+  extra: Partial<AttemptResult> = {},
+): AttemptResult {
+  return {
+    outcome: {
+      attempt_id: 1,
+      status: "scored",
+      score: { score: feedback.filter((f) => f.correct).length, max: Math.max(1, feedback.length) },
+      passed,
+      feedback,
+      xp_awarded: passed ? [{ reason: "first_pass", amount: 29 }] : [],
+      activity_mastered: false,
+    },
+    explanations: [],
+    progress: progress("a", { attempts: 1, passed }),
+    ...extra,
+  };
+}
+
+function host(activity: ActivityView, onNext?: () => void) {
+  const client = new QueryClient();
+  const onProgress = vi.fn();
+  const utils = render(
+    <QueryClientProvider client={client}>
+      <LessonContext.Provider
+        value={{ contentId: "py", moduleId: "m1", lessonFiles: {}, onOpenModule: vi.fn() }}
+      >
+        <main>
+          <ActivityHost
+            contentId="py"
+            moduleId="m1"
+            activity={activity}
+            registry={activityRegistry}
+            onProgress={onProgress}
+            onNext={onNext}
+          />
+        </main>
+      </LessonContext.Provider>
+    </QueryClientProvider>,
+  );
+  return { ...utils, onProgress };
+}
+
+const MC = view("multiple-choice", {
+  id: "mc-1",
+  title: "Valid names",
+  prompt: "Which is a valid name?",
+  hints: ["Names cannot start with a digit.", "Try `total`."],
+  options: [
+    { id: "a", text: "`total`" },
+    { id: "b", text: "`1total`" },
+  ],
+});
+
+describe("ActivityHost", () => {
+  it("multiple choice: wrong then right, keyboard only, with hints counted", async () => {
+    const calls: Record<string, unknown>[] = [];
+    let attempt = 0;
+    mockCommands({
+      submit_attempt: (args) => {
+        calls.push(args);
+        attempt += 1;
+        return attempt === 1
+          ? result(false, [{ item: "b", correct: false }])
+          : result(true, [{ item: "a", correct: true }], {
+              explanations: ["Names start with a letter."],
+            });
+      },
+    });
+    const { container, onProgress } = host(MC);
+    expect(screen.getByRole("heading", { name: "Valid names" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Check answer" })).toBeDisabled();
+    expect(screen.getByText(/lowers the XP for your first pass by 10%/)).toBeInTheDocument();
+    expect((await axe(container)).violations).toEqual([]);
+
+    await userEvent.click(screen.getByRole("button", { name: "Show hint 1 of 2" }));
+    expect(screen.getByText("Names cannot start with a digit.")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("radio", { name: "1total" }));
+    await userEvent.click(screen.getByRole("button", { name: "Check answer" }));
+    const status = await screen.findByRole("status");
+    expect(status).toHaveTextContent("Not yet");
+    expect(screen.getByText("Not correct")).toBeInTheDocument();
+    expect(screen.queryByText("Names start with a letter.")).toBeNull();
+    expect(calls[0]).toMatchObject({
+      contentId: "py",
+      moduleId: "m1",
+      activityId: "mc-1",
+      response: { kind: "choice", selected: "b" },
+      hintsUsed: 1,
+    });
+    expect(typeof calls[0]?.startedAt).toBe("string");
+    expect(onProgress).toHaveBeenCalledTimes(1);
+    expect((await axe(container)).violations).toEqual([]);
+
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(screen.getByRole("radio", { name: "1total" })).not.toBeChecked();
+    await userEvent.click(screen.getByRole("radio", { name: "total" }));
+    await userEvent.click(screen.getByRole("button", { name: "Check answer" }));
+    expect(await screen.findByText("Correct", { selector: "h3" })).toBeInTheDocument();
+    expect(screen.getByText("+29 XP")).toBeInTheDocument();
+    expect(screen.getByText("Names start with a letter.")).toBeInTheDocument();
+    expect(screen.getByText("Saved on this computer")).toBeInTheDocument();
+  });
+
+  it("can be completed with the keyboard alone", async () => {
+    const calls: Record<string, unknown>[] = [];
+    mockCommands({
+      submit_attempt: (args) => (calls.push(args), result(true, [{ item: "a", correct: true }])),
+    });
+    host(MC);
+    await userEvent.tab();
+    expect(screen.getByRole("radio", { name: "total" })).toHaveFocus();
+    await userEvent.keyboard(" ");
+    expect(screen.getByRole("radio", { name: "total" })).toBeChecked();
+    // A radio group is one tab stop.
+    await userEvent.tab();
+    expect(screen.getByRole("button", { name: "Show hint 1 of 2" })).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole("button", { name: "Check answer" })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(await screen.findByRole("heading", { name: /Correct/ })).toHaveFocus();
+    expect(calls[0]?.hintsUsed).toBe(0);
+  });
+
+  it("keeps the answer and explains when saving fails", async () => {
+    mockCommands({
+      submit_attempt: () => {
+        throw { code: "storage_unavailable", message: "The progress database could not be opened" };
+      },
+    });
+    host(MC);
+    await userEvent.click(screen.getByRole("radio", { name: "total" }));
+    await userEvent.click(screen.getByRole("button", { name: "Check answer" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("could not be opened");
+    expect(screen.getByRole("radio", { name: "total" })).toBeChecked();
+    expect(screen.getByRole("button", { name: "Check answer" })).toBeEnabled();
+  });
+
+  it("multi-select sends the chosen options in authored order", async () => {
+    const calls: Record<string, unknown>[] = [];
+    mockCommands({ submit_attempt: (args) => (calls.push(args), result(true, [])) });
+    host(
+      view("multi-select", {
+        id: "ms",
+        prompt: "Select the numbers.",
+        options: [
+          { id: "a", text: "1" },
+          { id: "b", text: "x" },
+          { id: "c", text: "2" },
+        ],
+      }),
+    );
+    await userEvent.click(screen.getByRole("checkbox", { name: "2" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "1" }));
+    await userEvent.click(screen.getByRole("button", { name: "Check answer" }));
+    await waitFor(() =>
+      expect(calls[0]?.response).toEqual({ kind: "multi_choice", selected: ["a", "c"] }),
+    );
+  });
+
+  it("fill-blanks needs every blank and marks each one", async () => {
+    const calls: Record<string, unknown>[] = [];
+    mockCommands({
+      submit_attempt: (args) => (
+        calls.push(args),
+        result(false, [
+          { item: "op", correct: false },
+          { item: "n", correct: true },
+        ])
+      ),
+    });
+    host(
+      view("fill-blanks", {
+        id: "fb",
+        prompt: "Complete it.",
+        template: "x {{op}} {{n}}",
+        blanks: [{ id: "op" }, { id: "n" }],
+      }),
+    );
+    await userEvent.type(screen.getByRole("textbox", { name: "Blank 1 of 2" }), "==");
+    expect(screen.getByRole("button", { name: "Check answer" })).toBeDisabled();
+    await userEvent.type(screen.getByRole("textbox", { name: "Blank 2 of 2" }), "1");
+    await userEvent.click(screen.getByRole("button", { name: "Check answer" }));
+    await screen.findByRole("status");
+    expect(calls[0]?.response).toEqual({ kind: "blanks", answers: { op: "==", n: "1" } });
+    expect(screen.getByText("Not correct")).toBeInTheDocument();
+    expect(screen.getByText("Correct")).toBeInTheDocument();
+  });
+
+  it("matching uses a labelled select per item", async () => {
+    const calls: Record<string, unknown>[] = [];
+    mockCommands({ submit_attempt: (args) => (calls.push(args), result(true, [])) });
+    const { container } = host(
+      view("matching", {
+        id: "m",
+        prompt: "Match the pairs.",
+        left: [
+          { id: "l1", text: "int" },
+          { id: "l2", text: "str" },
+        ],
+        right: [
+          { id: "r2", text: "'a'" },
+          { id: "r1", text: "1" },
+        ],
+      }),
+    );
+    expect((await axe(container)).violations).toEqual([]);
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "int" }), "B");
+    expect(screen.getByRole("button", { name: "Check answer" })).toBeDisabled();
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "str" }), "A");
+    await userEvent.click(screen.getByRole("button", { name: "Check answer" }));
+    await waitFor(() =>
+      expect(calls[0]?.response).toEqual({
+        kind: "pairs",
+        pairs: [
+          { left: "l1", right: "r1" },
+          { left: "l2", right: "r2" },
+        ],
+      }),
+    );
+  });
+
+  it("ordering moves items with buttons and announces each move", async () => {
+    const calls: Record<string, unknown>[] = [];
+    mockCommands({ submit_attempt: (args) => (calls.push(args), result(true, [])) });
+    host(
+      view("ordering", {
+        id: "o",
+        prompt: "Order the steps.",
+        items: [
+          { id: "i2", text: "Compute" },
+          { id: "i1", text: "Read" },
+          { id: "i3", text: "Print" },
+        ],
+      }),
+    );
+    expect(screen.getByRole("button", { name: "Move up: Compute" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Move up: Read" }));
+    expect(screen.getByText("Read moved to position 1 of 3.")).toBeInTheDocument();
+    // Focus follows the moved item so keyboard users can keep moving it.
+    expect(screen.getByRole("button", { name: "Move down: Read" })).toHaveFocus();
+    await userEvent.click(screen.getByRole("button", { name: "Check answer" }));
+    await waitFor(() =>
+      expect(calls[0]?.response).toEqual({ kind: "order", order: ["i1", "i2", "i3"] }),
+    );
+  });
+
+  it("predict-output shows the code without running it", async () => {
+    const calls: Record<string, unknown>[] = [];
+    mockCommands({
+      submit_attempt: (args) => (
+        calls.push(args),
+        result(true, [{ item: "output", correct: true }])
+      ),
+    });
+    host(
+      view("predict-output", {
+        id: "p",
+        prompt: "Predict.",
+        language: "python",
+        code: "print(2 + 3)",
+        stdin: "7",
+      }),
+    );
+    expect(screen.getByText("print(2 + 3)")).toBeInTheDocument();
+    expect(screen.getByText("7")).toBeInTheDocument();
+    await userEvent.type(screen.getByRole("textbox", { name: "What does this print?" }), "5");
+    await userEvent.click(screen.getByRole("button", { name: "Check answer" }));
+    await waitFor(() =>
+      expect(calls[0]?.response).toEqual({ kind: "predicted_output", output: "5" }),
+    );
+  });
+
+  it("short answer is saved, then self-reviewed against the rubric", async () => {
+    const calls: [string, Record<string, unknown>][] = [];
+    mockCommands({
+      submit_attempt: (args) => {
+        calls.push(["submit", args]);
+        return {
+          ...result(false, []),
+          outcome: {
+            ...result(false, []).outcome,
+            attempt_id: 7,
+            status: "needs_review",
+            score: null,
+          },
+        };
+      },
+      record_self_review: (args) => {
+        calls.push(["review", args]);
+        return {
+          ...result(true, []),
+          outcome: {
+            ...result(true, []).outcome,
+            attempt_id: 7,
+            status: "needs_review",
+            score: { score: 1, max: 2 },
+          },
+        };
+      },
+    });
+    const { container } = host(
+      view("short-answer", {
+        id: "sa",
+        prompt: "Explain a variable.",
+        response_guidance: "Use one sentence.",
+        max_length: 200,
+        rubric: [
+          { id: "r1", criterion: "Mentions a name" },
+          { id: "r2", criterion: "Mentions a value" },
+        ],
+      }),
+    );
+    expect(screen.getByText("Use one sentence.")).toBeInTheDocument();
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Your answer" }),
+      "A name for a value.",
+    );
+    expect(screen.getByText("19 of 200 characters")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Check answer" }));
+    const heading = await screen.findByRole("heading", { name: "Review your answer" });
+    expect(heading).toHaveFocus();
+    expect((await axe(container)).violations).toEqual([]);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Mentions a name" }));
+    await userEvent.click(screen.getByRole("button", { name: "Finish self-review" }));
+    expect(await screen.findByText("Self-reviewed — awaiting trainer review")).toBeInTheDocument();
+    expect(screen.getByText("You marked 1 of 2 rubric points as met.")).toBeInTheDocument();
+    expect(calls[1]).toEqual([
+      "review",
+      { contentId: "py", moduleId: "m1", activityId: "sa", attemptId: 7, met: ["r1"] },
+    ]);
+  });
+
+  it("resumes a pending self-review", () => {
+    mockCommands({});
+    host(
+      view(
+        "practical-task",
+        {
+          id: "pt",
+          prompt: "Build it.",
+          instructions: "Write a calculator.",
+          deliverable: { kind: "code", language: "python" },
+          rubric: [{ id: "r1", criterion: "Adds numbers", points: 5 }],
+        },
+        { attempts: 1, awaiting_review: 3 },
+      ),
+    );
+    expect(screen.getByRole("heading", { name: "Review your answer" })).toBeInTheDocument();
+    expect(screen.getByText("(5 points)")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("shows a visible compatibility error for unknown or malformed activities", () => {
+    mockCommands({});
+    host(view("code-editor", { id: "c", prompt: "Write code." }));
+    const note = screen.getByRole("note", { name: "Activity not available" });
+    expect(note).toHaveTextContent("activity:code-editor@1");
+    expect(screen.queryByRole("button", { name: "Check answer" })).toBeNull();
+  });
+
+  it("flags data that does not fit its renderer", () => {
+    mockCommands({});
+    host(view("multiple-choice", { id: "bad", prompt: "Broken", options: "nope" }));
+    expect(screen.getByRole("note", { name: "Activity not available" })).toHaveTextContent(
+      "doesn't match",
+    );
+  });
+
+  it("offers the next activity after a result", async () => {
+    mockCommands({ submit_attempt: () => result(true, [{ item: "a", correct: true }]) });
+    const next = vi.fn();
+    host(MC, next);
+    await userEvent.click(screen.getByRole("radio", { name: "total" }));
+    await userEvent.click(screen.getByRole("button", { name: "Check answer" }));
+    const status = await screen.findByRole("status");
+    expect(within(status).getByText("+29 XP")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Next activity" }));
+    expect(next).toHaveBeenCalled();
+  });
+});

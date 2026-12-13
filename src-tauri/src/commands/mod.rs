@@ -2,6 +2,7 @@
 //! Every command here must also be listed in `build.rs` and granted in
 //! `capabilities/default.json`; `tests::command_lists_match` enforces the first.
 
+pub mod activities;
 pub mod app;
 pub mod lessons;
 pub mod setup;
@@ -20,6 +21,9 @@ pub const REGISTERED_COMMANDS: &[&str] = &[
     "get_text_asset",
     "open_external_url",
     "open_video_embed",
+    "get_module_activities",
+    "submit_attempt",
+    "record_self_review",
 ];
 
 #[cfg(test)]

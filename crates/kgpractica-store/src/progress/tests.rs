@@ -425,3 +425,38 @@ fn matching_response_round_trips_in_log() {
     assert_eq!(log[0].activity_version, Some(2));
     assert_eq!(log[0].payload["response"]["pairs"][0]["right"], "r");
 }
+
+#[test]
+fn activity_progress_summarizes_practice() {
+    let mut s = store();
+    let a = mc();
+    let sa = json!({"id": "sa", "type": "short-answer", "version": 1,
+                    "rubric": [{"id": "r1", "criterion": "x"}]});
+    let empty = s.activity_progress(C, &["mc-1"], &P).unwrap();
+    assert_eq!(empty[0].attempts, 0);
+    assert!(!empty[0].passed && empty[0].best_score.is_none());
+
+    s.submit_attempt(&ctx(&a), &input(choose("a"), 0, "d1"), &P)
+        .unwrap();
+    s.submit_attempt(&ctx(&a), &input(choose("b"), 2, "d1"), &P)
+        .unwrap();
+    let text = Response::FreeText { text: "t".into() };
+    let pending = s
+        .submit_attempt(&ctx(&sa), &input(text, 0, "d1"), &P)
+        .unwrap();
+
+    let progress = s.activity_progress(C, &["mc-1", "sa", "none"], &P).unwrap();
+    assert_eq!(progress[0].attempts, 2);
+    assert!(progress[0].passed && !progress[0].mastered);
+    assert_eq!(progress[0].best_score, Some(Score::new(1, 1)));
+    assert_eq!(progress[0].awaiting_review, None);
+    assert_eq!(progress[1].awaiting_review, Some(pending.attempt_id));
+    assert!(!progress[1].passed);
+    assert_eq!(progress[2].attempts, 0);
+
+    s.record_self_review(&ctx(&sa), pending.attempt_id, &["r1".into()], T, &P)
+        .unwrap();
+    let after = s.activity_progress(C, &["sa"], &P).unwrap();
+    assert_eq!(after[0].awaiting_review, None);
+    assert!(after[0].passed);
+}

@@ -42,6 +42,9 @@ pub fn run() {
             commands::lessons::get_text_asset,
             commands::lessons::open_external_url,
             commands::lessons::open_video_embed,
+            commands::activities::get_module_activities,
+            commands::activities::submit_attempt,
+            commands::activities::record_self_review,
         ])
         .run(tauri::generate_context!())
         .expect("error while running KGPractica");

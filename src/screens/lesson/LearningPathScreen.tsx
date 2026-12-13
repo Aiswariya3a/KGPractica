@@ -58,6 +58,11 @@ export function LearningPathScreen({ contentId }: { contentId: string }) {
               <Link className="btn btn-primary" to={`/lesson/${m.id}`}>
                 Open lesson<span className="visually-hidden">: {m.title}</span>
               </Link>
+              {m.activity_count > 0 && (
+                <Link className="btn btn-secondary" to={`/practice/${m.id}`}>
+                  Practice<span className="visually-hidden">: {m.title}</span>
+                </Link>
+              )}
             </div>
           </li>
         ))}

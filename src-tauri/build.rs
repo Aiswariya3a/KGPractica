@@ -13,6 +13,9 @@ const APP_COMMANDS: &[&str] = &[
     "get_text_asset",
     "open_external_url",
     "open_video_embed",
+    "get_module_activities",
+    "submit_attempt",
+    "record_self_review",
 ];
 
 fn main() {

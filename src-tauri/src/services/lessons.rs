@@ -68,7 +68,7 @@ fn invalid(message: impl Into<String>) -> AppError {
     AppError::new(ErrorCode::InvalidArgument, message)
 }
 
-fn check_id(id: &str, what: &str) -> AppResult<()> {
+pub(crate) fn check_id(id: &str, what: &str) -> AppResult<()> {
     let ok = !id.is_empty()
         && id.len() <= 64
         && id
@@ -163,7 +163,7 @@ pub fn outline(model: &CourseModel) -> CourseOutline {
     }
 }
 
-fn module<'a>(
+pub(crate) fn module<'a>(
     model: &'a CourseModel,
     module_id: &str,
 ) -> AppResult<&'a kgpractica_content::model::Module> {

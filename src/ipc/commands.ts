@@ -12,6 +12,9 @@ import type { GitCheck } from "./bindings/GitCheck";
 import type { InstallResult } from "./bindings/InstallResult";
 import type { InstallStage } from "./bindings/InstallStage";
 import type { Lesson } from "./bindings/Lesson";
+import type { ModuleActivities } from "./bindings/ModuleActivities";
+import type { AttemptResult } from "./bindings/AttemptResult";
+import type { Response } from "./bindings/Response";
 
 export const COMMAND_NAMES = [
   "get_app_info",
@@ -26,6 +29,9 @@ export const COMMAND_NAMES = [
   "get_text_asset",
   "open_external_url",
   "open_video_embed",
+  "get_module_activities",
+  "submit_attempt",
+  "record_self_review",
 ] as const;
 export type CommandName = (typeof COMMAND_NAMES)[number];
 
@@ -44,6 +50,7 @@ const ERROR_CODES: Record<ErrorCode, true> = {
   not_found: true,
   storage_unavailable: true,
   content_invalid: true,
+  unsupported: true,
 };
 
 function isErrorCode(value: string): value is ErrorCode {
@@ -130,4 +137,43 @@ export async function openVideoEmbed(
   title: string,
 ): Promise<void> {
   await call<unknown>("open_video_embed", { provider, videoId, title });
+}
+
+/** Activities of a module, without answer keys, with the learner's progress on each. */
+export function getModuleActivities(
+  contentId: string,
+  moduleId: string,
+): Promise<ModuleActivities> {
+  return call<ModuleActivities>("get_module_activities", { contentId, moduleId });
+}
+
+export interface AttemptSubmission {
+  contentId: string;
+  moduleId: string;
+  activityId: string;
+  response: Response;
+  hintsUsed: number;
+  /** RFC 3339 time the learner started this attempt. */
+  startedAt: string;
+}
+
+/** Rust scores, records and awards XP; the renderer only sends the raw response. */
+export function submitAttempt(submission: AttemptSubmission): Promise<AttemptResult> {
+  return call<AttemptResult>("submit_attempt", { ...submission });
+}
+
+export function recordSelfReview(
+  contentId: string,
+  moduleId: string,
+  activityId: string,
+  attemptId: number,
+  met: string[],
+): Promise<AttemptResult> {
+  return call<AttemptResult>("record_self_review", {
+    contentId,
+    moduleId,
+    activityId,
+    attemptId,
+    met,
+  });
 }

@@ -88,6 +88,21 @@ pub struct NewAssessment<'a> {
     pub shuffle_seed: i64,
 }
 
+/// A learner's practice progress on one activity (non-voided practice attempts only).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct ActivityProgress {
+    pub activity_id: String,
+    pub attempts: u32,
+    pub passed: bool,
+    pub mastered: bool,
+    /// Best score so far, self-reviews included.
+    pub best_score: Option<Score>,
+    /// The latest attempt still waiting for its rubric self-review, if any.
+    #[ts(type = "number | null")]
+    pub awaiting_review: Option<i64>,
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ModuleTotals {
     pub completed: u32,
@@ -478,6 +493,43 @@ impl Store {
     /// Verifies the local attempt log. A failure means rows were edited outside the app.
     pub fn verify_attempt_log(&self, content_id: &str) -> StoreResult<Result<(), ChainError>> {
         Ok(hashchain::verify(&self.attempt_log(content_id)?))
+    }
+
+    /// Practice progress for each listed activity of a course, in the same order.
+    pub fn activity_progress(
+        &self,
+        content_id: &str,
+        activity_ids: &[&str],
+        params: &Params,
+    ) -> StoreResult<Vec<ActivityProgress>> {
+        let mut awaiting = self.conn.prepare(
+            "SELECT a.id FROM attempts a
+             WHERE a.content_id = ?1 AND a.activity_id = ?2 AND a.assessment_session_id IS NULL
+               AND a.status = 'needs_review'
+               AND a.id NOT IN (SELECT attempt_id FROM self_reviews)
+               AND a.id NOT IN (SELECT attempt_id FROM attempt_voids)
+             ORDER BY a.id DESC LIMIT 1",
+        )?;
+        activity_ids
+            .iter()
+            .map(|id| {
+                let history = practice_history(&self.conn, content_id, id, None)?;
+                let best_score = history.iter().filter_map(|a| a.score).max_by(|a, b| {
+                    (u64::from(a.score) * u64::from(b.max))
+                        .cmp(&(u64::from(b.score) * u64::from(a.max)))
+                });
+                Ok(ActivityProgress {
+                    activity_id: (*id).to_owned(),
+                    attempts: history.len() as u32,
+                    passed: history.iter().any(|a| a.passed),
+                    mastered: mastery::activity_mastered(&history, params),
+                    best_score,
+                    awaiting_review: awaiting
+                        .query_row(params![content_id, id], |r| r.get(0))
+                        .optional()?,
+                })
+            })
+            .collect()
     }
 
     /// Activity-level counts for achievements, from non-voided practice attempts.

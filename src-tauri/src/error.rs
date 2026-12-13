@@ -25,6 +25,8 @@ pub enum ErrorCode {
     NotFound,
     StorageUnavailable,
     ContentInvalid,
+    /// The content needs a feature this version of the app does not provide yet.
+    Unsupported,
 }
 
 /// Every code, for the frontend parity test.
@@ -41,6 +43,7 @@ pub const ALL_ERROR_CODES: &[ErrorCode] = &[
     ErrorCode::NotFound,
     ErrorCode::StorageUnavailable,
     ErrorCode::ContentInvalid,
+    ErrorCode::Unsupported,
 ];
 
 /// The error shape the webview receives.
@@ -121,10 +124,11 @@ mod tests {
                 | ErrorCode::AlreadyInstalled
                 | ErrorCode::NotFound
                 | ErrorCode::StorageUnavailable
-                | ErrorCode::ContentInvalid => {}
+                | ErrorCode::ContentInvalid
+                | ErrorCode::Unsupported => {}
             }
         }
-        assert_eq!(ALL_ERROR_CODES.len(), 12);
+        assert_eq!(ALL_ERROR_CODES.len(), 13);
     }
 
     #[test]

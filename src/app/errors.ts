@@ -15,6 +15,8 @@ export function describeError(error: AppError): string {
       return "Git isn't installed. Install Git, then check again.";
     case "git_too_old":
       return "Your Git is too old. Update Git, then check again.";
+    case "unsupported":
+      return `${error.message}. Update KGPractica to use this part of the course.`;
     case "already_installed":
     case "invalid_argument":
     case "not_found":

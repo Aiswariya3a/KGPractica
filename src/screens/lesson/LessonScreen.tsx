@@ -131,6 +131,14 @@ export function LessonScreen({ contentId }: { contentId: string }) {
             <LessonMarkdown markdown={lesson.data.markdown} />
           </LessonContext.Provider>
         )}
+        {(modules[index]?.activity_count ?? 0) > 0 && (
+          <section className="card practice-cta" aria-label="Practice">
+            <p>Ready to practise what this lesson covered?</p>
+            <Link className="btn btn-primary" to={`/practice/${moduleId}`}>
+              Start practice
+            </Link>
+          </section>
+        )}
         <nav className="lesson-pager" aria-label="Lessons">
           {previous ? (
             <Link className="btn btn-secondary" to={`/lesson/${previous.id}`}>

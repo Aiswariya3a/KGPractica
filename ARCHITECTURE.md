@@ -227,6 +227,35 @@ Do not trust a renderer's claimed score. Recompute objective scoring in the appl
 
 `short-answer` and `practical-task` attempts have status `needs_review`. The learner self-reviews against the rubric, which counts as completion for progression; trainer review happens outside the app by reading the learner's fork (ADR-0005).
 
+### 6.1 Implementation (v1)
+
+- **Registry (`src/activities/`):** `defineRenderer({type, version, parse, Component, selfReview?})` pairs a data guard with a presentational component, and `ActivityRegistry` registers them explicitly in `activities/index.ts`. Registering a type and major version twice throws. An unknown type or version, or data that fails the renderer's guard, shows a visible compatibility notice naming `activity:<type>@<version>`.
+- **Renderer props:** `{data, idPrefix, disabled, feedback, onChange(response | null)}`. A renderer reports the learner's raw `Response` (or `null` while incomplete) and never calls IPC.
+- **`ActivityHost`** owns the attempt:
+  - shows the prompt and the hints, with the XP cost stated before a hint is opened;
+  - offers "Check answer", then shows the result summary in a live region with focus moved to it;
+  - shows explanations, "Try again" and "Next activity";
+  - for review activities, runs the rubric self-review step.
+- **Commands:**
+  - `get_module_activities` returns each activity's learner view and its progress.
+  - `submit_attempt` takes the raw response, the hint count and the start time, and returns the outcome, the explanations now visible, and the updated progress.
+  - `record_self_review` records the learner's rubric self-review.
+  - Rust bounds every argument: response kind and size, text length, hint count, and a start time no later than now plus one minute of skew. It then scores, records the attempt in the hash-chained log, and awards XP (ADR-0007).
+- **Learner view:**
+  - These are left out: correct options, accepted blank answers, matching pairs, the correct order, expected output, and all explanations.
+  - Matching answers and ordering items are shuffled, and ordering items are never shown already in the correct order.
+  - After an attempt, the learner sees the explanations of the options they chose. Other explanations appear once the activity is passed.
+  - This keeps answers off the screen only: the course files are on the learner's machine.
+- **Renderers in v1:**
+  - `multiple-choice`, `multi-select`: native radio buttons and checkboxes.
+  - `fill-blanks`: the template is shown as plain text with an input per `{{blank}}`.
+  - `matching`: a native select of lettered answers for each item.
+  - `ordering`: Move up / Move down buttons, each move announced, focus following the moved item; no drag needed.
+  - `short-answer`, `practical-task`: a text area with a character count, then the rubric self-review.
+  - `predict-output`: the code is shown, never run.
+  - Coding, SQL, regex and TDD activities arrive with the runtimes in Phase 6 and show the compatibility notice until then.
+- **Practice screen:** one activity at a time, starting at the first activity not yet passed, with a step list showing each status as icon and text. The activity list is fetched once per visit; each result updates progress locally, so items are never reshuffled mid-answer.
+
 ## 7. Markdown and visual content
 
 - Use a CommonMark-compatible parser.

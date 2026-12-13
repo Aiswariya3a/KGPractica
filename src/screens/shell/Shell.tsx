@@ -4,6 +4,7 @@ import type { InstalledCourse } from "../../ipc/bindings/InstalledCourse";
 import { StateView } from "../../ui/components/StateView";
 import { LearningPathScreen } from "../lesson/LearningPathScreen";
 import { LessonScreen } from "../lesson/LessonScreen";
+import { PracticeScreen } from "../practice/PracticeScreen";
 import { HomeScreen } from "./HomeScreen";
 import { SettingsScreen } from "./SettingsScreen";
 
@@ -51,6 +52,10 @@ export function Shell({
         <Routes>
           <Route path="/home" element={<HomeScreen course={course} />} />
           <Route path="/path" element={<LearningPathScreen contentId={course.content_id} />} />
+          <Route
+            path="/practice/:moduleId"
+            element={<PracticeScreen key={course.content_id} contentId={course.content_id} />}
+          />
           <Route
             path="/lesson/:moduleId"
             element={<LessonScreen key={course.content_id} contentId={course.content_id} />}

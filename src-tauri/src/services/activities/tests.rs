@@ -1,0 +1,308 @@
+use std::path::Path;
+
+use serde_json::json;
+
+use super::*;
+use kgpractica_content::loader::{app_version, load_course};
+
+const NOW: &str = "2026-12-13T10:00:00Z";
+
+fn fixture() -> CourseModel {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../test-fixtures/courses/valid-full");
+    load_course(&root, &app_version())
+        .model
+        .expect("fixture is valid")
+}
+
+fn activity(kind: &str, data: Value) -> Activity {
+    Activity {
+        id: data["id"].as_str().unwrap_or("x").to_owned(),
+        kind: kind.to_owned(),
+        version: 1,
+        data,
+    }
+}
+
+fn submission(module: &str, id: &str, response: Value, hints: u32) -> Submission {
+    Submission {
+        module_id: module.into(),
+        activity_id: id.into(),
+        response,
+        hints_used: hints,
+        started_at: NOW.into(),
+    }
+}
+
+#[test]
+fn views_never_contain_answer_keys_or_explanations() {
+    let model = fixture();
+    for module in &model.modules {
+        for a in &module.activities {
+            for seed in [1, 7, 42, 99_999] {
+                let view = learner_view(a, seed);
+                let text = view.to_string();
+                for key in [
+                    "correct_option",
+                    "correct_options",
+                    "accepted",
+                    "\"pairs\"",
+                    "correct_order",
+                    "expected_output",
+                    "explanation",
+                    "solution",
+                    "hidden",
+                ] {
+                    assert!(
+                        !text.contains(key),
+                        "{} ({}) leaks {key}: {text}",
+                        a.id,
+                        a.kind
+                    );
+                }
+                assert_eq!(view["id"], a.data["id"]);
+                assert_eq!(view["type"], a.data["type"]);
+            }
+        }
+    }
+}
+
+#[test]
+fn ordering_is_never_shown_in_the_correct_order() {
+    let a = activity(
+        "ordering",
+        json!({"id": "o", "type": "ordering", "version": 1, "prompt": "p",
+               "items": [{"id": "a", "text": "A"}, {"id": "b", "text": "B"}],
+               "correct_order": ["a", "b"]}),
+    );
+    for seed in 1..200 {
+        let view = learner_view(&a, seed);
+        let order: Vec<&str> = view["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|i| i["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(order, ["b", "a"], "seed {seed}");
+    }
+}
+
+#[test]
+fn shuffle_keeps_every_item() {
+    let mut items: Vec<u32> = (0..20).collect();
+    shuffle(&mut items, 12345);
+    let mut sorted = items.clone();
+    sorted.sort_unstable();
+    assert_eq!(sorted, (0..20).collect::<Vec<_>>());
+    assert_ne!(items, sorted);
+}
+
+#[test]
+fn explanation_policy() {
+    let mc = json!({"options": [{"id": "a", "explanation": "Why A"}, {"id": "b", "explanation": "Why B"}],
+                    "explanation": "Overall"});
+    let chose_a = Response::Choice {
+        selected: "a".into(),
+    };
+    assert_eq!(explanations(&mc, &chose_a, false), vec!["Why A"]);
+    assert_eq!(explanations(&mc, &chose_a, true), vec!["Why A", "Overall"]);
+    let fb = json!({"blanks": [{"id": "x", "explanation": "Blank X"}]});
+    let answers = Response::Blanks {
+        answers: [("x".to_owned(), "1".to_owned())].into(),
+    };
+    assert!(
+        explanations(&fb, &answers, false).is_empty(),
+        "blank explanations reveal answers"
+    );
+    assert_eq!(explanations(&fb, &answers, true), vec!["Blank X"]);
+}
+
+#[test]
+fn responses_are_bounded_and_typed() {
+    let sa = activity("short-answer", json!({"id": "s", "max_length": 10}));
+    assert!(parse_response(&sa, json!({"kind": "free_text", "text": "short"})).is_ok());
+    let long =
+        parse_response(&sa, json!({"kind": "free_text", "text": "x".repeat(11)})).unwrap_err();
+    assert_eq!(long.code, ErrorCode::InvalidArgument);
+    assert!(parse_response(&sa, json!({"kind": "free_text", "text": "  "})).is_err());
+    assert!(parse_response(&sa, json!({"kind": "nope"})).is_err());
+    assert!(parse_response(&sa, json!("text")).is_err());
+    let huge = json!({"kind": "free_text", "text": "x".repeat(MAX_RESPONSE_BYTES)});
+    assert!(parse_response(&sa, huge).is_err());
+    let code = activity("code-editor", json!({"id": "c"}));
+    assert_eq!(
+        parse_response(&code, json!({"kind": "test_run", "results": []}))
+            .unwrap_err()
+            .code,
+        ErrorCode::Unsupported
+    );
+}
+
+#[test]
+fn start_times_are_checked() {
+    assert_eq!(
+        check_started_at("2026-12-13T09:59:00.123Z", NOW).unwrap(),
+        "2026-12-13T09:59:00Z"
+    );
+    assert_eq!(
+        check_started_at("2026-12-13T15:29:00+05:30", NOW).unwrap(),
+        "2026-12-13T09:59:00Z"
+    );
+    assert!(
+        check_started_at("2026-12-13T10:00:30Z", NOW).is_ok(),
+        "small skew allowed"
+    );
+    assert!(check_started_at("2026-12-13T10:05:00Z", NOW).is_err());
+    assert!(check_started_at("yesterday", NOW).is_err());
+}
+
+#[test]
+fn practice_flow_on_the_fixture_course() {
+    let model = fixture();
+    let mut store = Store::open_in_memory(NOW).unwrap();
+    let listed = module_activities(&store, &model, "m1-basics").unwrap();
+    assert_eq!(listed.activities.len(), 13);
+    assert!(listed.activities.iter().all(|a| a.progress.attempts == 0));
+
+    let wrong = submit(
+        &mut store,
+        &model,
+        submission(
+            "m1-basics",
+            "mc-1",
+            json!({"kind": "choice", "selected": "b"}),
+            0,
+        ),
+    )
+    .unwrap();
+    assert!(!wrong.outcome.passed);
+    assert!(wrong.explanations.is_empty());
+    let right = submit(
+        &mut store,
+        &model,
+        submission(
+            "m1-basics",
+            "mc-1",
+            json!({"kind": "choice", "selected": "a"}),
+            1,
+        ),
+    )
+    .unwrap();
+    assert!(right.outcome.passed);
+    assert_eq!(right.explanations, vec!["Correct."]);
+    assert!(!right.outcome.xp_awarded.is_empty());
+    assert_eq!(right.progress.attempts, 2);
+
+    let order = submit(
+        &mut store,
+        &model,
+        submission(
+            "m1-basics",
+            "ord-1",
+            json!({"kind": "order", "order": ["i1", "i2", "i3"]}),
+            0,
+        ),
+    )
+    .unwrap();
+    assert!(order.outcome.passed);
+    let predicted = submit(
+        &mut store,
+        &model,
+        submission(
+            "m1-basics",
+            "po-1",
+            json!({"kind": "predicted_output", "output": "nope"}),
+            0,
+        ),
+    )
+    .unwrap();
+    assert!(!predicted.outcome.passed);
+
+    let pending = submit(
+        &mut store,
+        &model,
+        submission(
+            "m1-basics",
+            "sa-1",
+            json!({"kind": "free_text", "text": "A name for a value."}),
+            0,
+        ),
+    )
+    .unwrap();
+    assert_eq!(
+        pending.progress.awaiting_review,
+        Some(pending.outcome.attempt_id)
+    );
+    let reviewed = self_review(
+        &mut store,
+        &model,
+        "m1-basics",
+        "sa-1",
+        pending.outcome.attempt_id,
+        &["r1".into()],
+    )
+    .unwrap();
+    assert!(reviewed.outcome.passed);
+    assert_eq!(reviewed.progress.awaiting_review, None);
+
+    // Wrong ids and too many hints are refused without recording anything.
+    let before = store.attempt_log(&model.manifest.content_id).unwrap().len();
+    assert_eq!(
+        submit(
+            &mut store,
+            &model,
+            submission(
+                "m1-basics",
+                "nope",
+                json!({"kind": "choice", "selected": "a"}),
+                0
+            )
+        )
+        .unwrap_err()
+        .code,
+        ErrorCode::NotFound
+    );
+    assert_eq!(
+        submit(
+            &mut store,
+            &model,
+            submission(
+                "m1-basics",
+                "mc-1",
+                json!({"kind": "choice", "selected": "a"}),
+                2
+            )
+        )
+        .unwrap_err()
+        .code,
+        ErrorCode::InvalidArgument
+    );
+    assert_eq!(
+        submit(
+            &mut store,
+            &model,
+            submission(
+                "m1-basics",
+                "mc-1",
+                json!({"kind": "order", "order": []}),
+                0
+            )
+        )
+        .unwrap_err()
+        .code,
+        ErrorCode::InvalidArgument
+    );
+    assert_eq!(
+        self_review(&mut store, &model, "m1-basics", "sa-1", -1, &[])
+            .unwrap_err()
+            .code,
+        ErrorCode::InvalidArgument
+    );
+    assert_eq!(
+        store.attempt_log(&model.manifest.content_id).unwrap().len(),
+        before
+    );
+
+    let listed = module_activities(&store, &model, "m1-basics").unwrap();
+    let mc = listed.activities.iter().find(|a| a.id == "mc-1").unwrap();
+    assert!(mc.progress.passed);
+}

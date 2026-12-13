@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-module-activities"
+description = "Enables the get_module_activities command without any pre-configured scope."
+commands.allow = ["get_module_activities"]
+
+[[permission]]
+identifier = "deny-get-module-activities"
+description = "Denies the get_module_activities command without any pre-configured scope."
+commands.deny = ["get_module_activities"]

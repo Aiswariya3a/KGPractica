@@ -2,6 +2,24 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "KGPractica main window. Only app-defined commands; no fs, shell, http, or opener plugins (AGENTS.md security rules).",
-  "windows": ["main"],
-  "permissions": ["allow-get-app-info", "allow-check-git", "allow-preview-course-source", "allow-install-course", "allow-list-courses", "allow-select-course", "allow-get-course-outline", "allow-get-lesson", "allow-get-visualization-data", "allow-get-text-asset", "allow-open-external-url", "allow-open-video-embed"]
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "allow-get-app-info",
+    "allow-check-git",
+    "allow-preview-course-source",
+    "allow-install-course",
+    "allow-list-courses",
+    "allow-select-course",
+    "allow-get-course-outline",
+    "allow-get-lesson",
+    "allow-get-visualization-data",
+    "allow-get-text-asset",
+    "allow-open-external-url",
+    "allow-open-video-embed",
+    "allow-get-module-activities",
+    "allow-submit-attempt",
+    "allow-record-self-review"
+  ]
 }

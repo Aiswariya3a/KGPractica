@@ -3,4 +3,4 @@
 /**
  * Stable, machine-readable error category. The UI chooses its error state from this.
  */
-export type ErrorCode = "invalid_argument" | "internal" | "git_missing" | "git_too_old" | "repository_not_found" | "ref_not_found" | "network" | "timeout" | "already_installed" | "not_found" | "storage_unavailable" | "content_invalid";
+export type ErrorCode = "invalid_argument" | "internal" | "git_missing" | "git_too_old" | "repository_not_found" | "ref_not_found" | "network" | "timeout" | "already_installed" | "not_found" | "storage_unavailable" | "content_invalid" | "unsupported";
