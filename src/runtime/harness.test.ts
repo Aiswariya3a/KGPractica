@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { explainPythonError, explainSqlError } from "./errors";
+import { explainCError, explainPythonError, explainSqlError } from "./errors";
 import { MAX_STREAM_BYTES, parseTests, testPasses, toSubmission, truncateUtf8 } from "./harness";
 import type { RunResult } from "./protocol";
 
@@ -101,6 +101,15 @@ describe("error explanations", () => {
       "The program stopped with CustomError.",
     );
     expect(explainPythonError("just text")).toBeNull();
+  });
+
+  it("explains C compiler errors and crashes", () => {
+    expect(explainCError("main.c:2:10: error: use of undeclared identifier 'x'\n")).toEqual({
+      summary: "The compiler found a problem: use of undeclared identifier 'x'",
+      line: 2,
+    });
+    expect(explainCError("main.c:1:1: warning: unused\n")).toBeNull();
+    expect(explainCError("\nThe program crashed: unreachable\n")?.summary).toMatch(/crashed/);
   });
 
   it("explains SQLite errors", () => {

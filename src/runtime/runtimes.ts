@@ -1,6 +1,10 @@
 import pythonWorkerUrl from "./python/worker.ts?worker&url";
 import sqlWorkerUrl from "./sql/worker.ts?worker&url";
 import regexWorkerUrl from "./regex/worker.ts?worker&url";
+import cWorkerUrl from "./c/worker.ts?worker&url";
+import { assetUrl } from "../content/assetUrl";
+import { C_PACK_NAME } from "./c/version";
+import { RUN_TIME_LIMIT_MS, OUTPUT_LIMIT_CHARS } from "./protocol";
 import { RuntimeClient } from "./client";
 import type { WorkerLike } from "./client";
 import type { RuntimeKind } from "./protocol";
@@ -9,6 +13,7 @@ const WORKERS: Record<RuntimeKind, { url: string; dir: string; label: string }> 
   python: { url: pythonWorkerUrl, dir: "pyodide", label: "Python in WebAssembly (Pyodide)" },
   sql: { url: sqlWorkerUrl, dir: "sqljs", label: "SQLite in WebAssembly (sql.js)" },
   regex: { url: regexWorkerUrl, dir: "regex", label: "JavaScript regular expressions" },
+  c: { url: cWorkerUrl, dir: "clang", label: "C compiled to WebAssembly (Clang)" },
 };
 
 export function runtimeLabel(kind: RuntimeKind): string {
@@ -38,9 +43,21 @@ export function runtime(kind: RuntimeKind): RuntimeClient {
   let client = clients.get(kind);
   if (!client) {
     const { url, dir } = WORKERS[kind];
+    const isC = kind === "c";
     client = new RuntimeClient(
       () => blobWorker(url, `kgpractica-${kind}`),
       new URL(`runtimes/${dir}/`, document.baseURI).href,
+      // C compiles first: 60 s to compile, then the usual run limit (ADR-0015). Loading the
+      // compiler's ~100 MB of data takes longer than starting Python.
+      {
+        runMs: RUN_TIME_LIMIT_MS,
+        loadMs: isC ? 180_000 : 60_000,
+        outputChars: OUTPUT_LIMIT_CHARS,
+        ...(isC ? { compileMs: 60_000 } : {}),
+      },
+      undefined,
+      // The installed runtime pack, served by the asset protocol.
+      isC ? assetUrl("_runtime", `${C_PACK_NAME}/`) : undefined,
     );
     clients.set(kind, client);
   }

@@ -39,6 +39,27 @@ npm run tauri dev      # run the desktop app with hot reload
 | Validate a course folder | `cargo run -p kgpractica-content --bin kgpractica-validate -- <folder>` |
 | Production build | `npm run tauri build` |
 
+### Bundled runtimes
+
+`npm run dev` and `npm run build` copy Pyodide, sql.js and the C compiler's JavaScript into `public/runtimes/`. Each file is checked against the SHA-256 pinned in `runtimes.lock.json`. After a deliberate runtime upgrade, review the change and re-pin with `npm run runtimes -- --update`.
+
+### Release build settings
+
+These are set as environment variables when building a release. None of them is a secret, and none belongs in the repository's default config.
+
+| Variable | Purpose |
+|---|---|
+| `KGPRACTICA_RUNTIME_PACK_INDEX_URL` | The signed index of on-demand runtime packs, e.g. `https://github.com/<owner>/<repo>/releases/download/runtime-packs/runtime-packs.json`. |
+| `KGPRACTICA_RUNTIME_PACK_PUBLIC_KEY` | Base64 Ed25519 public key that signs that index. |
+
+Without both, the app works but shows "C runtime downloads are not set up in this build".
+
+To create the key pair, run `node scripts/runtime-pack.mjs keygen` once. Then:
+- store the private key only as the `KGPRACTICA_RUNTIME_PACK_SIGNING_KEY` secret of the protected `release` environment;
+- store the public key as that environment's `KGPRACTICA_RUNTIME_PACK_PUBLIC_KEY` variable.
+
+The manual **Runtime packs** workflow (`.github/workflows/runtime-packs.yml`) builds, signs and publishes the packs.
+
 ## Repository layout
 
 | Path | Contents |

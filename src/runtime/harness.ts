@@ -134,6 +134,7 @@ export async function runTests(
         source,
         stdin: test.stdin,
         ...(test.files ? { files: test.files } : {}),
+        ...(test.args ? { args: test.args } : {}),
         ...(test.check !== undefined ? { check: test.check } : {}),
         ...(options.dataset !== undefined ? { dataset: options.dataset } : {}),
       },

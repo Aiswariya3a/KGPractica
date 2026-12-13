@@ -16,5 +16,12 @@
     "files": {
       "dist/sql-wasm-browser.wasm": "6918fd54c1192011b85af0365a819411285bb5579b9ae6a7308778a1750a2765"
     }
+  },
+  "clang": {
+    "package": "@yowasp/clang",
+    "version": "22.0.0-git20695-13",
+    "files": {
+      "gen/bundle.js": "d0af4569bff0c5b50fa51916ebec3d8ec1f7e8721adadbcbb43207434e4305eb"
+    }
   }
 }

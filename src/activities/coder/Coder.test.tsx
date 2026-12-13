@@ -19,6 +19,7 @@ import type {
 } from "../../runtime/protocol";
 import { readStdin } from "../../runtime/stdin";
 import { mockCommands } from "../../test/ipc";
+import { NO_PACKS } from "../../test/packs";
 import { ActivityHost } from "../ActivityHost";
 import type { CodeEditorHandle, CodeEditorProps } from "./CodeEditor";
 import { CoderServicesContext } from "./services";
@@ -183,6 +184,7 @@ function setup(
       return Promise.resolve();
     },
     loadTddHarness: () => Promise.reject(new Error("no TDD harness in this test")),
+    packs: NO_PACKS,
     ...services,
   };
   const utils = render(
@@ -440,13 +442,14 @@ describe("Coder workspace", () => {
     expect(screen.queryByRole("textbox", { name: "Your program is waiting for input" })).toBeNull();
   });
 
-  it("shows a visible notice for C until its runtime pack exists", () => {
+  it("explains when this build cannot download the C runtime", async () => {
     const { client } = fakeClient(sumEngine);
     const data = { ...(PY_ACTIVITY.data as Record<string, unknown>), language: "c" };
     setup({ ...PY_ACTIVITY, data }, { runtime: () => client });
-    expect(screen.getByRole("note", { name: "Runtime not available" })).toHaveTextContent(
-      "runtime:c@1",
+    expect(await screen.findByRole("note", { name: "Runtime not available" })).toHaveTextContent(
+      "can't be downloaded in this build",
     );
+    expect(screen.queryByRole("button", { name: "Run" })).toBeNull();
   });
 });
 

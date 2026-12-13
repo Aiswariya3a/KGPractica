@@ -355,7 +355,12 @@ Document package and native-extension limitations. A later native execution mode
   - **Refactor:** after a Green pass, the implementation was changed and still passes.
   - Submit re-runs Red and Green on the current code.
   - The reference solution, mutant code and hidden tests are left out of the activity view and fetched with `get_tdd_harness` only when a check runs. They still reach the learner's machine and are not secret.
-- **Not yet:** the signed C runtime pack (next part of Phase 6). C activities show a visible "runtime required" notice until then.
+- **C** (`src/runtime/c/`, `src-tauri/src/services/runtime_packs.rs`, ADR-0015 amendment):
+  - Clang in WebAssembly compiles C17 with `-O1 -Wall`. The program runs under `@bjorn3/browser_wasi_shim` with in-memory files only, arguments, and standard input that is either given or interactive.
+  - Compiler errors are explained with their line. A crash ends the run with exit code 134. Compiled programs are cached per source, so a test run compiles once.
+  - The compiler's data comes from the signed runtime pack. A C activity first shows "Get the C runtime"; the app reads the signed index for the size, asks before downloading, shows progress, and then opens the workspace.
+  - The asset protocol serves installed pack files at `/_runtime/<pack>/<file>`. Only listed files are served, with CORS for the app origin and CORP.
+  - Settings → Code runtimes shows the pack's status and, once it's installed, a "Check C" button.
 
 ## 9. GitHub integration and synchronization
 

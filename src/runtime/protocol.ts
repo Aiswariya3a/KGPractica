@@ -1,7 +1,7 @@
 /** Messages between the app and a runtime worker (ADR-0015). Workers have no IPC access. */
 
 /** `regex` is the JavaScript-flavor regex checker; Python patterns use `python`. */
-export type RuntimeKind = "python" | "sql" | "regex";
+export type RuntimeKind = "python" | "sql" | "regex" | "c";
 
 export interface RunRequest {
   source: string;
@@ -13,8 +13,10 @@ export interface RunRequest {
   check?: string;
   /** SQL only: the dataset script loaded into a fresh in-memory database first. */
   dataset?: string;
+  /** Command-line arguments (C). */
+  args?: string[];
   /**
-   * Python only: read standard input from the learner while the program runs, instead of
+   * Python and C: read standard input from the learner while the program runs, instead of
    * `stdin`. Needs cross-origin isolation (see stdin.ts).
    */
   interactive?: boolean;
@@ -55,7 +57,13 @@ export interface RuntimeMeta {
 }
 
 export type ToWorker =
-  | { type: "init"; baseUrl: string; stdinBuffer?: SharedArrayBuffer }
+  | {
+      type: "init";
+      baseUrl: string;
+      stdinBuffer?: SharedArrayBuffer;
+      /** C only: where the installed runtime pack's data files are served. */
+      packUrl?: string;
+    }
   | { type: "run"; id: number; request: RunRequest }
   | { type: "query"; id: number; request: QueryRequest };
 
@@ -63,6 +71,8 @@ export type FromWorker =
   | { type: "ready"; meta: RuntimeMeta }
   | { type: "init-error"; message: string }
   | { type: "output"; id: number; stream: "stdout" | "stderr"; text: string }
+  /** Compiling finished and the program started: the run time limit starts now (C). */
+  | { type: "phase"; id: number; phase: "running" }
   /** The program is blocked reading standard input (interactive runs). */
   | { type: "stdin-request"; id: number }
   | {

@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "packs": [
+    {
+      "name": "c",
+      "version": "1.0.0",
+      "minimum_app_version": "0.1.0",
+      "url": "https://github.com/kgpractica/app/releases/download/runtime-packs/c-1.0.0.tar.zst",
+      "size": 134,
+      "sha256": "1cfeef6463fa8ae38d6c591cff73e5d63d37566792fe292c4857b0f46ba788a0",
+      "files": [
+        {
+          "path": "llvm.core.wasm",
+          "size": 23,
+          "sha256": "e9b626916e3c8d1c3f724f53cf1cc434d01e926abee340cd9aac13c953f408c7"
+        },
+        {
+          "path": "llvm-resources.tar",
+          "size": 3000,
+          "sha256": "e1630f843370f402870799e14abbf2b06af2d23b0153658e1211dffabc61ad8f"
+        }
+      ]
+    }
+  ]
+}

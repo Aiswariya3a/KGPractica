@@ -1,0 +1,66 @@
+name: Runtime packs
+
+# Builds, signs and publishes the on-demand runtime packs (ADR-0015). Manual only, and only in
+# the protected `release` environment, which holds the signing key. Never runs for pull requests.
+#
+# Required in the `release` environment:
+#   secret   KGPRACTICA_RUNTIME_PACK_SIGNING_KEY  (from `node scripts/runtime-pack.mjs keygen`)
+#   variable KGPRACTICA_RUNTIME_PACK_PUBLIC_KEY   (the matching public key; also a build setting)
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-22.04
+    environment: release
+    env:
+      TAG: runtime-packs
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      # The compiler bundle the app ships must match the pack's data exactly.
+      - name: Verify pinned runtimes
+        run: npm run runtimes
+
+      - name: Build the C pack
+        run: >
+          node scripts/runtime-pack.mjs build c
+          --url-base "https://github.com/${{ github.repository }}/releases/download/${TAG}"
+          --out packs
+
+      - name: Sign the index
+        env:
+          KGPRACTICA_RUNTIME_PACK_SIGNING_KEY: ${{ secrets.KGPRACTICA_RUNTIME_PACK_SIGNING_KEY }}
+        run: node scripts/runtime-pack.mjs index --out packs packs/*.entry.json
+
+      - name: Check the signature against the published public key
+        env:
+          PUBLIC_KEY: ${{ vars.KGPRACTICA_RUNTIME_PACK_PUBLIC_KEY }}
+        run: |
+          node --input-type=module -e '
+          import { createPublicKey, verify } from "node:crypto";
+          import { readFileSync } from "node:fs";
+          const raw = Buffer.from(process.env.PUBLIC_KEY, "base64");
+          const spki = Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), raw]);
+          const key = createPublicKey({ key: spki, format: "der", type: "spki" });
+          const ok = verify(null, readFileSync("packs/runtime-packs.json"), key,
+            Buffer.from(readFileSync("packs/runtime-packs.json.sig", "utf8").trim(), "base64"));
+          if (!ok) { console.error("signature does not match the public key"); process.exit(1); }
+          console.log("signature verified");'
+
+      - name: Publish to the runtime-packs release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Runtime packs" --notes "Signed on-demand runtime packs for KGPractica (ADR-0015)."
+          gh release upload "$TAG" packs/*.tar.zst packs/runtime-packs.json packs/runtime-packs.json.sig --clobber

@@ -20,6 +20,8 @@ pub struct AppPaths {
     pub staging_dir: PathBuf,
     pub git_isolation_dir: PathBuf,
     pub database: PathBuf,
+    /// `<data>/runtimes/<name>/<version>`: verified runtime packs (ADR-0015).
+    pub runtimes_dir: PathBuf,
 }
 
 impl AppPaths {
@@ -30,6 +32,7 @@ impl AppPaths {
             staging_dir: data_dir.join("staging"),
             git_isolation_dir: data_dir.join("git-env"),
             database: data_dir.join("progress.db"),
+            runtimes_dir: data_dir.join("runtimes"),
         }
     }
 }
@@ -56,6 +59,7 @@ impl Services {
             )
         };
         fs::create_dir_all(&paths.courses_dir).map_err(io)?;
+        fs::create_dir_all(&paths.runtimes_dir).map_err(io)?;
         if paths.staging_dir.exists() {
             let _ = crate::fsutil::remove_tree(&paths.staging_dir);
         }

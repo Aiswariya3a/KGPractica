@@ -1,7 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ItemFeedback } from "../../ipc/bindings/ItemFeedback";
 import type { Response } from "../../ipc/bindings/Response";
-import { explainPythonError, explainSqlError } from "../../runtime/errors";
+import { explainCError, explainPythonError, explainSqlError } from "../../runtime/errors";
+import { C_PACK_NAME, C_PACK_VERSION } from "../../runtime/c/version";
+import { RuntimePackGate } from "./RuntimePackGate";
 import type { ErrorExplanation } from "../../runtime/errors";
 import { runTests } from "../../runtime/harness";
 import type { TestCase, TestOutcome } from "../../runtime/harness";
@@ -26,10 +28,22 @@ export interface CoderData {
 type Busy = null | "starting" | "running" | { testing: number; of: number; submit: boolean };
 type Panel = "output" | "tests";
 
-const RUNTIME: Partial<Record<CodeLanguage, RuntimeKind>> = { python: "python", sql: "sql" };
+const RUNTIME: Partial<Record<CodeLanguage, RuntimeKind>> = {
+  python: "python",
+  sql: "sql",
+  c: "c",
+};
+const LANGUAGE_LABEL: Record<CodeLanguage, string> = { python: "Python", sql: "SQL", c: "C" };
 
 function explain(language: CodeLanguage, stderr: string): ErrorExplanation | null {
-  return language === "python" ? explainPythonError(stderr) : explainSqlError(stderr);
+  if (language === "python") return explainPythonError(stderr);
+  if (language === "c") return explainCError(stderr);
+  return explainSqlError(stderr);
+}
+
+/** Interactive input is available for languages that read standard input. */
+function readsInput(language: CodeLanguage): boolean {
+  return language === "python" || language === "c";
 }
 
 function errorText(e: unknown): string {
@@ -47,7 +61,21 @@ function runSummary(r: RunResult): string {
  * Coder workspace (ADR-0015): editor, Run with optional input, Run tests, and Submit, with an
  * Output and a Tests panel. Code runs only in the sandboxed WebAssembly worker.
  */
-export function CoderWorkspace({
+type CoderProps = Parameters<typeof CoderBody>[0];
+
+/** C needs its runtime pack first; the workspace starts only once it is installed. */
+export function CoderWorkspace(props: CoderProps) {
+  if (props.data.language === "c") {
+    return (
+      <RuntimePackGate name={C_PACK_NAME} version={C_PACK_VERSION} label="C">
+        <CoderBody {...props} />
+      </RuntimePackGate>
+    );
+  }
+  return <CoderBody {...props} />;
+}
+
+function CoderBody({
   data,
   idPrefix,
   disabled,
@@ -153,7 +181,7 @@ export function CoderWorkspace({
       setBusy("running");
       setStatus("Running…");
       const ds = await dataset();
-      const interactive = client.interactive && data.language === "python";
+      const interactive = client.interactive && readsInput(data.language);
       const result = await client.run(
         { source: code.current, stdin, interactive, ...(ds !== undefined ? { dataset: ds } : {}) },
         {
@@ -241,7 +269,7 @@ export function CoderWorkspace({
         ref={editor}
         initialCode={initialCode}
         language={data.language}
-        label={`${data.language === "sql" ? "SQL" : "Python"} code`}
+        label={`${LANGUAGE_LABEL[data.language]} code`}
         describedBy={hintId}
         readOnly={disabled}
         onChange={(c) => {
@@ -263,7 +291,7 @@ export function CoderWorkspace({
           {saving.status === "failed" && "Not saved. It will retry when you edit again."}
         </span>
       </div>
-      {!(client.interactive && data.language === "python") && (
+      {!(client.interactive && readsInput(data.language)) && (
         <details className="stdin-box">
           <summary>Input for Run</summary>
           <label htmlFor={stdinId}>Text your program reads from input()</label>

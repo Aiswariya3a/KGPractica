@@ -23,6 +23,9 @@
     "allow-record-self-review",
     "allow-save-draft",
     "allow-get-dataset",
-    "allow-get-tdd-harness"
+    "allow-get-tdd-harness",
+    "allow-get-runtime-packs",
+    "allow-check-runtime-pack",
+    "allow-install-runtime-pack"
   ]
 }

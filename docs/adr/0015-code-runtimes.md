@@ -79,6 +79,18 @@ A test case declares:
 The application service recomputes the score from per-test results (ARCHITECTURE §6). The UI
 shows a summary first; the first failing test opens with an expected-vs-actual diff.
 
+## Amendment (2026-12-14): what a pack contains
+
+Implementing the C pack refined the decision. These changes keep the original guarantees:
+
+- **Packs contain data only.** The C pack holds `@yowasp/clang`'s WebAssembly modules and its sysroot archive. The compiler's JavaScript (`bundle.js`, 254 KB) ships inside the app, pinned by SHA-256 in `runtimes.lock.json` like Pyodide. The worker redirects the bundle's five resource fetches to the installed pack and refuses all others. Nothing downloaded is ever run as script, and the Content-Security-Policy stays `script-src 'self'`.
+- **Exact versions.** Each app version needs the pack version that matches its bundled code. The app asks the index for exactly that version.
+- **The index lists every file.** Each pack's index entry lists every file with its size and SHA-256. Unpacking accepts only those files, as plain regular files, and checks each one. Symlinks, extra files, traversal and duplicates are rejected and the whole download is discarded.
+- **The index keeps old versions.** The release script keeps earlier pack versions when it publishes a new one, so older app releases keep working.
+- **Build settings, not source.** The index URL and the public key are build-time settings. A build without them works but cannot download packs.
+- **TLS provider.** Downloads use reqwest with rustls on the `ring` provider, which needs no CMake or NASM on Windows. rustls marks `ring` deprecated only because it lacks post-quantum key exchange. Pack integrity rests on the Ed25519 signature and the SHA-256 hashes, not on TLS.
+- **Time limits for C.** Compiling gets 60 s. The run limit starts only when the worker reports that the program is running. Loading the compiler data at start-up may take up to 3 minutes.
+
 ## Consequences
 
 - New dependencies: sql.js and `@yowasp/clang` plus a WASI shim. Pyodide is unchanged.

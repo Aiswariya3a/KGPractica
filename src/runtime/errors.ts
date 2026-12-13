@@ -39,6 +39,20 @@ export function explainPythonError(stderr: string): ErrorExplanation | null {
   return lastLine ? { summary, line: Number(lastLine) } : { summary };
 }
 
+/** Clang diagnostics: the first error, with its line in `main.c`; or a crash. */
+export function explainCError(stderr: string): ErrorExplanation | null {
+  const error = /^main\.c:(\d+):\d+: error: (.*)$/m.exec(stderr);
+  if (error) {
+    return { summary: `The compiler found a problem: ${error[2] ?? ""}`, line: Number(error[1]) };
+  }
+  if (/The program crashed/.test(stderr)) {
+    return {
+      summary: "The program crashed, for example by reading outside an array or calling abort().",
+    };
+  }
+  return null;
+}
+
 export function explainSqlError(stderr: string): ErrorExplanation | null {
   const message = /^Error: (.*)$/m.exec(stderr)?.[1];
   if (!message) return null;

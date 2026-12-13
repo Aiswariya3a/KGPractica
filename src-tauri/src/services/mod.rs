@@ -4,3 +4,4 @@ pub mod activities;
 pub mod assets;
 pub mod courses;
 pub mod lessons;
+pub mod runtime_packs;

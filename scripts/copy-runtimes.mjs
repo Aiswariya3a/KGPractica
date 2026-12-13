@@ -22,6 +22,8 @@ const RUNTIMES = {
     ],
   },
   sqljs: { package: "sql.js", files: ["dist/sql-wasm-browser.wasm"] },
+  // Only the compiler's JavaScript; its data comes from the signed C runtime pack.
+  clang: { package: "@yowasp/clang", files: ["gen/bundle.js"] },
 };
 
 function sha256(path) {

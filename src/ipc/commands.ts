@@ -16,6 +16,10 @@ import type { ModuleActivities } from "./bindings/ModuleActivities";
 import type { AttemptResult } from "./bindings/AttemptResult";
 import type { Response } from "./bindings/Response";
 import type { TddHarness } from "./bindings/TddHarness";
+import type { AvailablePack } from "./bindings/AvailablePack";
+import type { InstalledPack } from "./bindings/InstalledPack";
+import type { PackProgress } from "./bindings/PackProgress";
+import type { RuntimePacks } from "./bindings/RuntimePacks";
 
 export const COMMAND_NAMES = [
   "get_app_info",
@@ -36,6 +40,9 @@ export const COMMAND_NAMES = [
   "save_draft",
   "get_dataset",
   "get_tdd_harness",
+  "get_runtime_packs",
+  "check_runtime_pack",
+  "install_runtime_pack",
 ] as const;
 export type CommandName = (typeof COMMAND_NAMES)[number];
 
@@ -55,6 +62,7 @@ const ERROR_CODES: Record<ErrorCode, true> = {
   storage_unavailable: true,
   content_invalid: true,
   unsupported: true,
+  verification_failed: true,
 };
 
 function isErrorCode(value: string): value is ErrorCode {
@@ -206,4 +214,25 @@ export function getTddHarness(
   activityId: string,
 ): Promise<TddHarness> {
   return call<TddHarness>("get_tdd_harness", { contentId, moduleId, activityId });
+}
+
+/** Installed runtime packs, offline. */
+export function getRuntimePacks(): Promise<RuntimePacks> {
+  return call<RuntimePacks>("get_runtime_packs");
+}
+
+/** Reads the signed pack index from GitHub (network) to show the download size first. */
+export function checkRuntimePack(name: string, version: string): Promise<AvailablePack> {
+  return call<AvailablePack>("check_runtime_pack", { name, version });
+}
+
+/** Downloads, verifies and installs a runtime pack after the learner agreed. */
+export function installRuntimePack(
+  name: string,
+  version: string,
+  onProgress: (progress: PackProgress) => void,
+): Promise<InstalledPack> {
+  const channel = new Channel<PackProgress>();
+  channel.onmessage = onProgress;
+  return call<InstalledPack>("install_runtime_pack", { name, version, onProgress: channel });
 }

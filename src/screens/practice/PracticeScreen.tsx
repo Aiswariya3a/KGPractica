@@ -8,7 +8,15 @@ import type { ActivityProgress } from "../../ipc/bindings/ActivityProgress";
 import type { ActivityView } from "../../ipc/bindings/ActivityView";
 import type { AppError } from "../../ipc/bindings/AppError";
 import type { ModuleActivities } from "../../ipc/bindings/ModuleActivities";
-import { getDataset, getModuleActivities, getTddHarness, saveDraft } from "../../ipc/commands";
+import {
+  checkRuntimePack,
+  getDataset,
+  getModuleActivities,
+  getRuntimePacks,
+  getTddHarness,
+  installRuntimePack,
+  saveDraft,
+} from "../../ipc/commands";
 import { CoderServicesContext } from "../../activities/coder/services";
 import type { CoderServices } from "../../activities/coder/services";
 import { runtime, runtimeLabel } from "../../runtime/runtimes";
@@ -91,6 +99,7 @@ export function PracticeScreen({ contentId }: { contentId: string }) {
       loadDataset: (name) => getDataset(contentId, moduleId, name),
       saveDraft: (activityId, code) => saveDraft(contentId, moduleId, activityId, code),
       loadTddHarness: (activityId) => getTddHarness(contentId, moduleId, activityId),
+      packs: { list: getRuntimePacks, check: checkRuntimePack, install: installRuntimePack },
     }),
     [contentId, moduleId],
   );

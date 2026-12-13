@@ -4,7 +4,7 @@
 use tauri::http::{Request, Response, header};
 use tauri::{Manager, Runtime, UriSchemeContext, UriSchemeResponder};
 
-use crate::services::{assets, lessons};
+use crate::services::{assets, lessons, runtime_packs};
 use crate::state::AppState;
 
 pub const SCHEME: &str = "kgpractica-asset";
@@ -47,11 +47,21 @@ fn respond<R: Runtime>(app: &tauri::AppHandle<R>, request: &Request<Vec<u8>>) ->
     {
         return plain(405, "method not allowed");
     }
-    let Some((content_id, rel)) = assets::split_path(request.uri().path()) else {
-        return plain(404, "not found");
-    };
     let Some(state) = app.try_state::<AppState>() else {
         return plain(503, "starting");
+    };
+    let origin = request
+        .headers()
+        .get(header::ORIGIN)
+        .and_then(|v| v.to_str().ok())
+        .filter(|o| APP_ORIGINS.contains(o));
+    // `/_runtime/<pack>/<file>`: files of an installed runtime pack. Course ids cannot start
+    // with `_`, so this never collides with course content.
+    if let Some(rest) = request.uri().path().strip_prefix("/_runtime/") {
+        return runtime_file(&state, rest, origin);
+    }
+    let Some((content_id, rel)) = assets::split_path(request.uri().path()) else {
+        return plain(404, "not found");
     };
     let root = match state
         .store()
@@ -82,4 +92,26 @@ fn respond<R: Runtime>(app: &tauri::AppHandle<R>, request: &Request<Vec<u8>>) ->
         builder = builder.header(name, value);
     }
     builder.body(served.body).unwrap_or_default()
+}
+
+fn runtime_file(state: &AppState, rest: &str, origin: Option<&str>) -> Response<Vec<u8>> {
+    let Some((name, file)) = rest.split_once('/') else {
+        return plain(404, "not found");
+    };
+    if file.contains(['/', '\\', '%']) {
+        return plain(404, "not found");
+    }
+    let Some((body, mime)) = runtime_packs::pack_file(&state.paths.runtimes_dir, name, file) else {
+        return plain(404, "not found");
+    };
+    let mut builder = Response::builder()
+        .status(200)
+        .header(header::CONTENT_TYPE, mime)
+        .header("X-Content-Type-Options", "nosniff")
+        .header("Cross-Origin-Resource-Policy", "cross-origin")
+        .header(header::VARY, "Origin");
+    if let Some(origin) = origin {
+        builder = builder.header(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin);
+    }
+    builder.body(body).unwrap_or_default()
 }

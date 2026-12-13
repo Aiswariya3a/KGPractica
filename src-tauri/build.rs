@@ -19,6 +19,9 @@ const APP_COMMANDS: &[&str] = &[
     "save_draft",
     "get_dataset",
     "get_tdd_harness",
+    "get_runtime_packs",
+    "check_runtime_pack",
+    "install_runtime_pack",
 ];
 
 fn main() {

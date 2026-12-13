@@ -31,6 +31,16 @@ time = { version = "0.3.55", features = ["formatting", "parsing", "local-offset"
 uuid = { version = "1.29.3", features = ["v4"] }
 resvg = { version = "0.51.0", default-features = false, features = ["text", "system-fonts", "raster-images"] }
 tauri-plugin-opener = "2"
+# Runtime packs (ADR-0015): signed index, verified download, safe .tar.zst extraction.
+# Pure-Rust crypto and decompression, so Windows builds need no extra toolchains.
+ed25519-dalek = "3.0.0"
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider", "http2", "system-proxy", "blocking"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+tar = "0.4.46"
+ruzstd = "0.9.1"
+sha2 = "0.11.3"
+base64 = "0.23.1"
+semver = "1.0.28"
 tauri = { version = "2.13.1", features = [] }
 serde.workspace = true
 serde_json.workspace = true

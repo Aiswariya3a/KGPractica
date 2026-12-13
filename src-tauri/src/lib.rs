@@ -48,6 +48,9 @@ pub fn run() {
             commands::activities::save_draft,
             commands::activities::get_dataset,
             commands::activities::get_tdd_harness,
+            commands::runtimes::get_runtime_packs,
+            commands::runtimes::check_runtime_pack,
+            commands::runtimes::install_runtime_pack,
         ])
         .run(tauri::generate_context!())
         .expect("error while running KGPractica");

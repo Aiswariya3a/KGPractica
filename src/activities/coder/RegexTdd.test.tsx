@@ -14,6 +14,7 @@ import { CASE_FILE, evaluateJs } from "../../runtime/regex/cases";
 import type { RegexCase } from "../../runtime/regex/cases";
 import { TDD_FILE } from "../../runtime/tdd";
 import { mockCommands } from "../../test/ipc";
+import { NO_PACKS } from "../../test/packs";
 import { ActivityHost } from "../ActivityHost";
 import type { CodeEditorHandle, CodeEditorProps } from "./CodeEditor";
 import { CoderServicesContext } from "./services";
@@ -107,6 +108,7 @@ function setup(activity: ActivityView) {
             runtimeLabel: () => "Test runtime",
             loadDataset: () => Promise.reject(new Error("none")),
             saveDraft: () => Promise.resolve(),
+            packs: NO_PACKS,
             loadTddHarness: () =>
               Promise.resolve({
                 reference_solution: "def add(a, b):\n    return a + b\n",

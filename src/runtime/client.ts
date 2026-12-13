@@ -20,6 +20,14 @@ export interface WorkerLike {
 
 export type RuntimeStatus = "idle" | "loading" | "ready" | "failed";
 
+export interface RuntimeLimits {
+  runMs: number;
+  loadMs: number;
+  outputChars: number;
+  /** Compiled languages: time allowed to compile before the run limit starts (C: 60 s). */
+  compileMs?: number;
+}
+
 /** Loading Pyodide can take a while on a slow disk; this bounds a stuck start. */
 export const LOAD_TIME_LIMIT_MS = 60_000;
 
@@ -32,6 +40,8 @@ interface Job {
   limited?: boolean;
   /** The program is blocked on standard input; the time limit is paused. */
   onInputRequest?: () => void;
+  /** Compiling finished: switch from the compile limit to the run limit. */
+  onRunning?: () => void;
   pause?: () => void;
   settle: (message: FromWorker) => void;
 }
@@ -55,13 +65,15 @@ export class RuntimeClient {
   constructor(
     private readonly spawn: () => WorkerLike,
     private readonly baseUrl: string,
-    private readonly limits = {
+    private readonly limits: RuntimeLimits = {
       runMs: RUN_TIME_LIMIT_MS,
       loadMs: LOAD_TIME_LIMIT_MS,
       outputChars: OUTPUT_LIMIT_CHARS,
     },
     /** Interactive input needs SharedArrayBuffer and cross-origin isolation. */
     private readonly interactiveCapable = interactiveInputAvailable(),
+    /** Extra start-up data for the worker (the C runtime pack's address). */
+    private readonly packUrl?: string,
   ) {}
 
   runtimeMeta(): RuntimeMeta | null {
@@ -110,6 +122,7 @@ export class RuntimeClient {
       type: "init",
       baseUrl: this.baseUrl,
       ...(this.stdinBuffer ? { stdinBuffer: this.stdinBuffer } : {}),
+      ...(this.packUrl ? { packUrl: this.packUrl } : {}),
     });
     return this.ready;
   }
@@ -151,8 +164,9 @@ export class RuntimeClient {
       if (this.stdinBuffer) resetStdin(this.stdinBuffer);
       return new Promise<RunResult>((resolve, reject) => {
         const id = this.nextId++;
-        // Time spent waiting for the learner to type does not count against the limit.
-        let remaining = limit;
+        // Time spent waiting for the learner to type does not count against the limit. A
+        // compiled language first gets its compile limit, then the run limit once it runs.
+        let remaining = this.limits.compileMs ?? limit;
         let startedAt = Date.now();
         let timer: ReturnType<typeof setTimeout> | undefined;
         const expire = () => {
@@ -178,6 +192,11 @@ export class RuntimeClient {
           stderr: "",
           ...(options.onOutput ? { onOutput: options.onOutput } : {}),
           ...(options.onInputRequest ? { onInputRequest: options.onInputRequest } : {}),
+          onRunning: () => {
+            clearTimeout(timer);
+            remaining = limit;
+            arm();
+          },
           pause: () => {
             clearTimeout(timer);
             remaining = Math.max(0, remaining - (Date.now() - startedAt));
@@ -248,6 +267,10 @@ export class RuntimeClient {
   private route(message: FromWorker): void {
     const job = this.job;
     if (!job || !("id" in message) || message.id !== job.id) return;
+    if (message.type === "phase") {
+      job.onRunning?.();
+      return;
+    }
     if (message.type === "stdin-request") {
       job.pause?.();
       job.onInputRequest?.();

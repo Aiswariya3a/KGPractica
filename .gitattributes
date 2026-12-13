@@ -4,3 +4,6 @@
 *.gif binary
 *.webp binary
 *.age binary
+
+# Signed bytes: never convert line endings.
+test-fixtures/runtime-packs/** -text
