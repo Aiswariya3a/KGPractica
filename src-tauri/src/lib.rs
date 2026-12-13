@@ -5,6 +5,7 @@ pub mod clock;
 pub mod commands;
 pub mod error;
 pub mod fsutil;
+pub mod protocol;
 pub mod services;
 pub mod state;
 
@@ -19,6 +20,8 @@ pub fn run() {
     compile_error!("the `test-remotes` feature must not be enabled in release builds");
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .register_asynchronous_uri_scheme_protocol(protocol::SCHEME, protocol::handle)
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             let home = app.path().home_dir().ok();
@@ -33,6 +36,12 @@ pub fn run() {
             commands::setup::install_course,
             commands::setup::list_courses,
             commands::setup::select_course,
+            commands::lessons::get_course_outline,
+            commands::lessons::get_lesson,
+            commands::lessons::get_visualization_data,
+            commands::lessons::get_text_asset,
+            commands::lessons::open_external_url,
+            commands::lessons::open_video_embed,
         ])
         .run(tauri::generate_context!())
         .expect("error while running KGPractica");

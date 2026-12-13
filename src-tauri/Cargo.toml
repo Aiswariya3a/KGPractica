@@ -29,6 +29,8 @@ kgpractica-git = { path = "../crates/kgpractica-git" }
 kgpractica-store = { path = "../crates/kgpractica-store" }
 time = { version = "0.3.55", features = ["formatting", "local-offset"] }
 uuid = { version = "1.29.3", features = ["v4"] }
+resvg = { version = "0.51.0", default-features = false, features = ["text", "system-fonts", "raster-images"] }
+tauri-plugin-opener = "2"
 tauri = { version = "2.13.1", features = [] }
 serde.workspace = true
 serde_json.workspace = true

@@ -7,6 +7,12 @@ const APP_COMMANDS: &[&str] = &[
     "install_course",
     "list_courses",
     "select_course",
+    "get_course_outline",
+    "get_lesson",
+    "get_visualization_data",
+    "get_text_asset",
+    "open_external_url",
+    "open_video_embed",
 ];
 
 fn main() {

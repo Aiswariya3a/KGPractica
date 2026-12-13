@@ -19,6 +19,7 @@ export function describeError(error: AppError): string {
     case "invalid_argument":
     case "not_found":
     case "storage_unavailable":
+    case "content_invalid":
     case "internal":
       return error.message;
   }

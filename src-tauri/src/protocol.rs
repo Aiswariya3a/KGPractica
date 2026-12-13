@@ -1,0 +1,85 @@
+//! Glue between Tauri's custom-scheme API and [`crate::services::assets`]. Only the main window
+//! is served: the separate online-video window (ADR-0017) gets nothing.
+
+use tauri::http::{Request, Response, header};
+use tauri::{Manager, Runtime, UriSchemeContext, UriSchemeResponder};
+
+use crate::services::{assets, lessons};
+use crate::state::AppState;
+
+pub const SCHEME: &str = "kgpractica-asset";
+
+/// Origins of the app page: Windows, macOS/Linux, and the development server.
+const APP_ORIGINS: &[&str] = &[
+    "http://tauri.localhost",
+    "https://tauri.localhost",
+    "tauri://localhost",
+    "http://localhost:1420",
+];
+
+pub fn handle<R: Runtime>(
+    ctx: UriSchemeContext<'_, R>,
+    request: Request<Vec<u8>>,
+    responder: UriSchemeResponder,
+) {
+    let app = ctx.app_handle().clone();
+    let from_main = ctx.webview_label() == "main";
+    std::thread::spawn(move || {
+        let reply = if from_main {
+            respond(&app, &request)
+        } else {
+            plain(403, "forbidden")
+        };
+        responder.respond(reply);
+    });
+}
+
+fn plain(status: u16, message: &str) -> Response<Vec<u8>> {
+    Response::builder()
+        .status(status)
+        .header(header::CONTENT_TYPE, "text/plain; charset=utf-8")
+        .body(message.as_bytes().to_vec())
+        .unwrap_or_default()
+}
+
+fn respond<R: Runtime>(app: &tauri::AppHandle<R>, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
+    if request.method() != tauri::http::Method::GET && request.method() != tauri::http::Method::HEAD
+    {
+        return plain(405, "method not allowed");
+    }
+    let Some((content_id, rel)) = assets::split_path(request.uri().path()) else {
+        return plain(404, "not found");
+    };
+    let Some(state) = app.try_state::<AppState>() else {
+        return plain(503, "starting");
+    };
+    let root = match state
+        .store()
+        .and_then(|store| lessons::content_root(&store, &state.paths, content_id))
+    {
+        Ok(root) => root,
+        Err(_) => return plain(404, "not found"),
+    };
+    let range = request
+        .headers()
+        .get(header::RANGE)
+        .and_then(|v| v.to_str().ok());
+    let served = assets::serve(&root, rel, range);
+    let mut builder = Response::builder()
+        .status(served.status)
+        .header(header::VARY, "Origin");
+    // CORS for the app page only: captions tracks and animation fetches are cross-origin
+    // requests from the app origin to this scheme.
+    if let Some(origin) = request
+        .headers()
+        .get(header::ORIGIN)
+        .and_then(|v| v.to_str().ok())
+        && APP_ORIGINS.contains(&origin)
+    {
+        builder = builder.header(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin);
+    }
+    for (name, value) in served.headers {
+        builder = builder.header(name, value);
+    }
+    builder.body(served.body).unwrap_or_default()
+}

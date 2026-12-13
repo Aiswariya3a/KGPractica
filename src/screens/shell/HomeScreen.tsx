@@ -1,4 +1,5 @@
 import type { InstalledCourse } from "../../ipc/bindings/InstalledCourse";
+import { Link } from "react-router";
 import { StatusBadge } from "../../ui/components/StatusBadge";
 
 export function HomeScreen({ course }: { course: InstalledCourse }) {
@@ -28,8 +29,11 @@ export function HomeScreen({ course }: { course: InstalledCourse }) {
       <section className="card" aria-labelledby="next-title">
         <h2 id="next-title">Continue learning</h2>
         <p className="muted">
-          Lessons and practice will appear here in an upcoming version of the app.
+          Lessons are ready. Practice activities and progress tracking arrive in upcoming versions.
         </p>
+        <Link className="btn btn-primary" to="/path">
+          Go to the learning path
+        </Link>
       </section>
     </>
   );

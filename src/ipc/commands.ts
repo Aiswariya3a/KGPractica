@@ -5,11 +5,13 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import type { AppError } from "./bindings/AppError";
 import type { AppInfo } from "./bindings/AppInfo";
 import type { CourseList } from "./bindings/CourseList";
+import type { CourseOutline } from "./bindings/CourseOutline";
 import type { CoursePreview } from "./bindings/CoursePreview";
 import type { ErrorCode } from "./bindings/ErrorCode";
 import type { GitCheck } from "./bindings/GitCheck";
 import type { InstallResult } from "./bindings/InstallResult";
 import type { InstallStage } from "./bindings/InstallStage";
+import type { Lesson } from "./bindings/Lesson";
 
 export const COMMAND_NAMES = [
   "get_app_info",
@@ -18,6 +20,12 @@ export const COMMAND_NAMES = [
   "install_course",
   "list_courses",
   "select_course",
+  "get_course_outline",
+  "get_lesson",
+  "get_visualization_data",
+  "get_text_asset",
+  "open_external_url",
+  "open_video_embed",
 ] as const;
 export type CommandName = (typeof COMMAND_NAMES)[number];
 
@@ -35,6 +43,7 @@ const ERROR_CODES: Record<ErrorCode, true> = {
   already_installed: true,
   not_found: true,
   storage_unavailable: true,
+  content_invalid: true,
 };
 
 function isErrorCode(value: string): value is ErrorCode {
@@ -88,4 +97,37 @@ export function listCourses(): Promise<CourseList> {
 
 export function selectCourse(contentId: string): Promise<CourseList> {
   return call<CourseList>("select_course", { contentId });
+}
+
+export function getCourseOutline(contentId: string): Promise<CourseOutline> {
+  return call<CourseOutline>("get_course_outline", { contentId });
+}
+
+export function getLesson(contentId: string, moduleId: string): Promise<Lesson> {
+  return call<Lesson>("get_lesson", { contentId, moduleId });
+}
+
+/** Authored visualization data; validated by Rust, still `unknown` until a renderer narrows it. */
+export function getVisualizationData(
+  contentId: string,
+  moduleId: string,
+  vizId: string,
+): Promise<unknown> {
+  return call<unknown>("get_visualization_data", { contentId, moduleId, vizId });
+}
+
+export function getTextAsset(contentId: string, path: string): Promise<string> {
+  return call<string>("get_text_asset", { contentId, path });
+}
+
+export async function openExternalUrl(url: string): Promise<void> {
+  await call<unknown>("open_external_url", { url });
+}
+
+export async function openVideoEmbed(
+  provider: string,
+  videoId: string,
+  title: string,
+): Promise<void> {
+  await call<unknown>("open_video_embed", { provider, videoId, title });
 }

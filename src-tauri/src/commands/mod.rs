@@ -3,6 +3,7 @@
 //! `capabilities/default.json`; `tests::command_lists_match` enforces the first.
 
 pub mod app;
+pub mod lessons;
 pub mod setup;
 
 /// Command names registered with `generate_handler!`, in registration order.
@@ -13,6 +14,12 @@ pub const REGISTERED_COMMANDS: &[&str] = &[
     "install_course",
     "list_courses",
     "select_course",
+    "get_course_outline",
+    "get_lesson",
+    "get_visualization_data",
+    "get_text_asset",
+    "open_external_url",
+    "open_video_embed",
 ];
 
 #[cfg(test)]

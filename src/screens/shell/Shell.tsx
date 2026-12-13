@@ -2,6 +2,8 @@ import { NavLink, Navigate, Route, Routes } from "react-router";
 import type { CourseList } from "../../ipc/bindings/CourseList";
 import type { InstalledCourse } from "../../ipc/bindings/InstalledCourse";
 import { StateView } from "../../ui/components/StateView";
+import { LearningPathScreen } from "../lesson/LearningPathScreen";
+import { LessonScreen } from "../lesson/LessonScreen";
 import { HomeScreen } from "./HomeScreen";
 import { SettingsScreen } from "./SettingsScreen";
 
@@ -48,7 +50,11 @@ export function Shell({
       <main className="shell-main">
         <Routes>
           <Route path="/home" element={<HomeScreen course={course} />} />
-          <Route path="/path" element={<NotYet title="Learning path" />} />
+          <Route path="/path" element={<LearningPathScreen contentId={course.content_id} />} />
+          <Route
+            path="/lesson/:moduleId"
+            element={<LessonScreen key={course.content_id} contentId={course.content_id} />}
+          />
           <Route path="/achievements" element={<NotYet title="Achievements" />} />
           <Route path="/submissions" element={<NotYet title="Submissions" />} />
           <Route

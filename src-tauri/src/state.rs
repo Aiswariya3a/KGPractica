@@ -37,6 +37,7 @@ impl AppPaths {
 pub struct Services {
     pub paths: AppPaths,
     pub git: Git,
+    pub models: crate::services::lessons::ModelCache,
     store: Result<Mutex<Store>, String>,
 }
 
@@ -67,7 +68,12 @@ impl Services {
         let store = Store::open(&paths.database, &clock::now_rfc3339())
             .map(Mutex::new)
             .map_err(|e| e.to_string());
-        Ok(Self { paths, git, store })
+        Ok(Self {
+            paths,
+            git,
+            models: Default::default(),
+            store,
+        })
     }
 
     pub fn store_mutex(&self) -> AppResult<&Mutex<Store>> {

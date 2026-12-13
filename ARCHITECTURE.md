@@ -239,6 +239,28 @@ Do not trust a renderer's claimed score. Recompute objective scoring in the appl
 - `video-link` opens an `https` URL in the system browser only on explicit learner action; it never embeds or fetches the video, and requires a local transcript.
 - Never execute scripts or arbitrary embedded HTML from content.
 
+### 7.1 Implementation (v1)
+
+- **Pipeline (`src/markdown/`):** react-markdown with `skipHtml`, remark-gfm, remark-directive and `remarkKgDirectives`. Allowlisted container directives (ADR-0001, ADR-0017) map to components. Any other container directive renders a visible "can't be shown" block, and its body is dropped. Text and leaf directives turn back into their literal text. Level-2 and level-3 headings get stable ids, and the lesson's table of contents is built from the same parse.
+- **Links:**
+  - `https:` links ask for confirmation, then Rust re-checks the URL and opens the system browser (`open_external_url`).
+  - Links to another module's lesson file navigate in the app, and `#` anchors scroll.
+  - Everything else is shown as text and never followed.
+- **Assets:** served by the `kgpractica-asset:` URI scheme protocol. On Windows WebView2 this is `http://kgpractica-asset.localhost/<content_id>/<path>`. It is not an HTTP server.
+  - Only the main window is answered, and only GET and HEAD.
+  - Each request is resolved with `path_safe` inside the active course root. `%` and `\` are refused.
+  - Files are allowlisted by extension and checked by magic bytes and size limits.
+  - SVG is rasterized to PNG with resvg; external references and scripts are never loaded.
+  - Video supports single byte ranges.
+  - Every response carries `nosniff` and a `default-src 'none'; sandbox` CSP. CORS is allowed for the app origin only, which caption tracks and animation fetches need.
+- **Lessons and the course outline** come from the validated `CourseModel`, cached per course. The model is re-validated the first time it is loaded each session, and content that no longer validates fails with `content_invalid`.
+- **Mermaid:** loaded on demand with `securityLevel: "strict"` and no HTML labels. The SVG output is sanitized with DOMPurify, and the exact 10,000-character and 200-node limits are enforced (ADR-0013). Failures show a visible notice; the author's following paragraph remains the description.
+- **Media (ADR-0017):**
+  - `video`: native `<video>` with a required captions `<track>`, `preload="metadata"`, never autoplays.
+  - `video-embed`: nothing is requested until the learner confirms a dialog naming the provider. Rust then builds the privacy-mode embed URL and opens a separate `video` window that has no capabilities and may only navigate to the provider's hosts. Offline, the button is replaced by a notice and the transcript opens inline.
+  - `animation`: the dotLottie WebAssembly player is bundled locally with no CDN fallback. It shows the first frame and a play button; under reduced motion it offers a frame slider instead.
+- **Not yet interactive:** `python trace` / `sql trace` blocks show the code with a note (the stepper ships with ADR-0016 in a later phase), and `interactive` blocks show a visible "arrives in a later version" notice.
+
 ## 8. Code execution
 
 Multi-language runtimes, the shared test harness, interactive input, and on-demand runtime packs are defined in ADR-0015; visualizations in ADR-0016. Python details:

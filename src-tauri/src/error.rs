@@ -24,6 +24,7 @@ pub enum ErrorCode {
     AlreadyInstalled,
     NotFound,
     StorageUnavailable,
+    ContentInvalid,
 }
 
 /// Every code, for the frontend parity test.
@@ -39,6 +40,7 @@ pub const ALL_ERROR_CODES: &[ErrorCode] = &[
     ErrorCode::AlreadyInstalled,
     ErrorCode::NotFound,
     ErrorCode::StorageUnavailable,
+    ErrorCode::ContentInvalid,
 ];
 
 /// The error shape the webview receives.
@@ -118,10 +120,11 @@ mod tests {
                 | ErrorCode::Timeout
                 | ErrorCode::AlreadyInstalled
                 | ErrorCode::NotFound
-                | ErrorCode::StorageUnavailable => {}
+                | ErrorCode::StorageUnavailable
+                | ErrorCode::ContentInvalid => {}
             }
         }
-        assert_eq!(ALL_ERROR_CODES.len(), 11);
+        assert_eq!(ALL_ERROR_CODES.len(), 12);
     }
 
     #[test]

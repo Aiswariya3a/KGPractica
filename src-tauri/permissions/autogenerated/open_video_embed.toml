@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-open-video-embed"
+description = "Enables the open_video_embed command without any pre-configured scope."
+commands.allow = ["open_video_embed"]
+
+[[permission]]
+identifier = "deny-open-video-embed"
+description = "Denies the open_video_embed command without any pre-configured scope."
+commands.deny = ["open_video_embed"]

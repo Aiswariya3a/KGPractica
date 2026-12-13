@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-course-outline"
+description = "Enables the get_course_outline command without any pre-configured scope."
+commands.allow = ["get_course_outline"]
+
+[[permission]]
+identifier = "deny-get-course-outline"
+description = "Denies the get_course_outline command without any pre-configured scope."
+commands.deny = ["get_course_outline"]
