@@ -1,0 +1,27 @@
+# Dependencies and build output
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+public/pyodide/
+coverage/
+playwright-report/
+test-results/
+
+# Local data and secrets — never commit
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+*.key
+*.age-key
+key.txt
+.claude/settings.local.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/

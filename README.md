@@ -1,0 +1,49 @@
+# KGPractica
+
+Offline-first desktop app for trainer-led, self-paced learning and assessment: lessons,
+practice activities, code exercises, assessments, XP, and progress tracking.
+
+Git and GitHub are only the delivery mechanism. Course content is fetched from a Git repository
+and rendered as data, and learners submit their work to their own fork. Learners never need to
+use Git themselves.
+
+- Engineering rules: [AGENTS.md](AGENTS.md)
+- Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
+- Course content format: [CONTENT_SPECIFICATION.md](CONTENT_SPECIFICATION.md)
+- Product and interaction design: [DESIGN.md](DESIGN.md)
+- Decisions: [docs/adr/](docs/adr/README.md)
+
+## Prerequisites
+
+- Node.js 22+ and npm
+- Rust (stable) via [rustup](https://rustup.rs)
+- Platform build tools for Tauri 2:
+  - **Windows:** Visual Studio 2022 with "Desktop development with C++" (MSVC + Windows SDK), WebView2 (preinstalled on Windows 11)
+  - **macOS:** Xcode Command Line Tools
+  - **Linux:** `libwebkit2gtk-4.1-dev build-essential file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`
+- Git 2.34 or newer (also required by learners at runtime, ADR-0006)
+
+## Development
+
+```sh
+npm install
+npm run tauri dev      # run the desktop app with hot reload
+```
+
+| Task | Command |
+|---|---|
+| Frontend tests | `npm test` |
+| Lint / types / format | `npm run lint`, `npm run typecheck`, `npm run format:check` |
+| Rust tests (also regenerates IPC types in `src/ipc/bindings/`) | `cd src-tauri && cargo test` |
+| Rust lint | `cd src-tauri && cargo clippy --all-targets -- -D warnings` |
+| Production build | `npm run tauri build` |
+
+## Adding a native command
+
+1. Implement it in `src-tauri/src/commands/` with typed arguments and an `AppResult<T>` return.
+2. Register it in `generate_handler!` (`src-tauri/src/lib.rs`) and `REGISTERED_COMMANDS`.
+3. Add it to `APP_COMMANDS` in `src-tauri/build.rs` and grant `allow-<command>` in
+   `src-tauri/capabilities/default.json`. Commands without a permission cannot be invoked.
+4. Add a typed wrapper to `src/ipc/commands.ts` and its name to `COMMAND_NAMES`.
+
+Tests on both sides fail if these lists drift apart.

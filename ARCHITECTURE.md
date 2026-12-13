@@ -1,0 +1,358 @@
+# KGPractica Architecture
+
+**Status:** Initial engineering baseline  
+**Product:** KGPractica desktop learning and assessment platform  
+**Scope:** Reusable app architecture; course content is maintained separately.
+
+## 1. Goals and non-goals
+
+### Goals
+
+- Cross-platform desktop application for Windows, macOS, and Linux.
+- Offline-first learning after a course has been downloaded.
+- Course-neutral rendering driven by versioned repository content.
+- Gamified lessons, practice, coding activities, assessments, progress, and achievements.
+- Local persistence with SQLite.
+- Optional student-owned GitHub fork and explicit submission.
+- Independent application updates and course-content updates.
+- No hosted KGPractica backend, database, or mandatory local HTTP server.
+
+### Non-goals for the MVP
+
+- Central trainer dashboard or remote learner control.
+- Real-time classroom synchronization.
+- Proctoring or tamper-proof assessment.
+- Private cloud storage managed by KGPractica.
+- Arbitrary third-party executable plugins from course repositories.
+- Full native CPython compatibility in the embedded code runner.
+
+## 2. System context
+
+```text
+                    GitHub (public content repository)
+                                |
+                       fetch / clone / pull
+                                |
+                                v
++----------------------------------------------------------------+
+|                        Student desktop                         |
+|                                                                |
+|  +----------------------+       +---------------------------+  |
+|  | React / TypeScript   | <---> | Tauri IPC / Rust services |  |
+|  | UI + activity views  |       | content, Git, updater, DB |  |
+|  +----------------------+       +-------------+-------------+  |
+|                                               |                |
+|                   +---------------------------+------------+   |
+|                   |              |            |            |   |
+|                Content         SQLite       Git worktree  Pyodide|
+|                cache           progress     / snapshots   worker |
+|                   |              |            |            |   |
++-------------------|--------------|------------|------------|---+
+                    |              |            |
+                    +--------------+------------+
+                                   |
+                         manual student submission
+                                   |
+                                   v
+                         Student's public fork
+```
+
+GitHub is a transport and collaboration surface, not an application backend. The app must not depend on a KGPractica-operated server.
+
+## 3. Runtime layers
+
+### 3.1 Desktop shell
+
+Tauri 2 owns the native window, application lifecycle, updater integration, secure capability model, and IPC bridge. Do not start an HTTP server for UI-to-backend communication. The React frontend calls narrowly scoped Tauri commands.
+
+### 3.2 Frontend
+
+React + TypeScript provides:
+- course dashboard and learning path;
+- lesson and approved Markdown rendering;
+- activity renderer host;
+- progress, achievements, and assessment views;
+- settings, repository connection, sync, and update UI.
+
+Frontend modules must not directly manipulate arbitrary filesystem paths, invoke shell commands, or hold GitHub credentials.
+
+### 3.3 Native application services
+
+Rust services expose typed commands for:
+- content repository discovery and loading;
+- schema validation and compatibility checks;
+- safe asset resolution;
+- SQLite persistence and migrations;
+- Git status, fetch, pull, commit, and push;
+- GitHub authorization and repository operations;
+- signed application update checks and installation;
+- controlled Python runtime lifecycle where native integration is required.
+
+Each service should have a frontend-independent interface and unit tests.
+
+### 3.4 Persistence
+
+SQLite is the authoritative local record of learner activity. Suggested logical entities:
+
+| Entity | Purpose |
+|---|---|
+| `course_installations` | Installed course identity, version, path, source |
+| `modules` | Cached module metadata and completion state |
+| `activities` | Activity identity and version |
+| `attempts` | Learner responses, score, timestamps, feedback state |
+| `module_progress` | Completion and mastery summary |
+| `achievements` | Awarded badges and XP events |
+| `sync_operations` | Pending and completed Git operations |
+| `integrity_flags` | Confirmed-tampering flags and their affected window (ADR-0014) |
+| `sealed_records` | Encrypted trainer integrity records (ADR-0012) |
+| `submission_records` | Every confirmed KGPractica submission: snapshot ID, commit SHA, `submissions/` tree ID, log head hash, remote, branch, time (ADR-0009) |
+| `schema_migrations` | Database migration tracking |
+
+Use append-oriented attempt/event records where practical. Store derived totals only when they can be recomputed and reconciled. SQLite data must survive application updates.
+
+## 4. Repository model
+
+Maintain separate repositories:
+
+1. **`kgpractica-app`** — application source, schemas, tests, release workflows, and engineering docs.
+2. **Course repository** (for example, `kgpractica-python`) — manifest, lessons, activities, assessments, and assets.
+3. **Student fork** — learner-specific progress exports and optionally learner-authored work.
+
+The application repository does not contain course-specific lesson content.
+
+A course installation records:
+- canonical upstream repository URL;
+- selected branch or release/tag;
+- local checkout/cache path;
+- installed commit hash;
+- manifest and content versions;
+- last successful update time.
+
+Locally each course has two clones (ADR-0011): a pristine, read-only content clone used for learning, and a clone of the student's fork that only ever receives `submissions/` commits on `main`. The app never merges upstream into the fork; the snapshot records the course commit used. Trainers track forks through the upstream repository's fork list and `compare/main...<student>:main`. The app must display the repository, branch, and visibility before pushing. Student forks of public course repositories are public (ADR-0004).
+
+Learner data lives only under the reserved top-level `submissions/` folder (ADR-0003). The app never commits changes to course files, and content updates never touch `submissions/`.
+
+## 5. Content loading pipeline
+
+1. Discover `manifest.json` at the content root.
+2. Enforce size and path limits before reading referenced files.
+3. Validate the manifest against the app's manifest schema.
+4. Check `schema_version`, `minimum_app_version`, and `required_features`.
+5. Resolve `course_file` within the content root and validate `course.json`.
+6. Resolve module descriptors and validate module metadata.
+7. Validate activity and assessment documents against their schemas.
+8. Resolve lesson Markdown and assets through a path-safe resolver.
+9. Build an immutable in-memory course model for the UI.
+10. Display a structured content diagnostic if any required item fails.
+
+Do not partially load malformed required content. Optional assets may fail independently with a visible placeholder.
+
+## 6. Activity renderer architecture
+
+Use a registry keyed by activity type and major renderer version.
+
+```ts
+export interface ActivityRendererProps {
+  activity: Activity;
+  onComplete: (result: ActivityResult) => void;
+}
+
+export interface ActivityRendererRegistration {
+  type: string;
+  version: number;
+  component: React.ComponentType<ActivityRendererProps>;
+}
+
+class ActivityRegistry {
+  private renderers = new Map<string, ActivityRendererRegistration>();
+
+  register(renderer: ActivityRendererRegistration) {
+    const key = `${renderer.type}@${renderer.version}`;
+    if (this.renderers.has(key)) throw new Error(`Duplicate renderer: ${key}`);
+    this.renderers.set(key, renderer);
+  }
+
+  resolve(type: string, version: number) {
+    return this.renderers.get(`${type}@${version}`);
+  }
+}
+```
+
+The schema validates activity data; the registry resolves the implementation. These are separate responsibilities.
+
+Initial renderer set (feature identifiers per ADR-0002):
+- `activity:multiple-choice@1`
+- `activity:multi-select@1`
+- `activity:fill-blanks@1`
+- `activity:matching@1`
+- `activity:ordering@1`
+- `activity:short-answer@1`
+- `activity:code-editor@1`
+- `activity:predict-output@1`
+- `activity:debugging@1`
+- `activity:practical-task@1`
+- `activity:sql-query@1`, `activity:regex@1`, `activity:tdd@1` (ADR-0018)
+
+Code activities declare a `language` (`python`, `c`, `sql`) and the matching `runtime:<language>@1` feature (ADR-0015).
+
+An activity document's `type` and `version` map to the feature `activity:<type>@<version>`. Unknown type/version must render a compatibility error with the required feature identifier. Never silently skip it.
+
+### Renderer contract
+
+A renderer receives validated, immutable activity data and emits a normalized attempt result. It must not write directly to SQLite or Git. The application service validates and persists the result, calculates score/XP, and updates progression.
+
+A normalized result should include:
+- `activity_id`;
+- `activity_version`;
+- `status` (`completed`, `needs_review`, or `abandoned`);
+- `score` and `max_score` where applicable;
+- learner response payload;
+- test summary where applicable;
+- start and completion timestamps;
+- hints used;
+- renderer/runtime metadata.
+
+Do not trust a renderer's claimed score. Recompute objective scoring in the application service where feasible. XP, mastery, and hint penalties follow ADR-0007.
+
+`short-answer` and `practical-task` attempts have status `needs_review`. The learner self-reviews against the rubric, which counts as completion for progression; trainer review happens outside the app by reading the learner's fork (ADR-0005).
+
+## 7. Markdown and visual content
+
+- Use a CommonMark-compatible parser.
+- Disable raw HTML.
+- Sanitize links and allow only approved URL schemes.
+- Resolve local images and diagrams through the safe content asset resolver.
+- Support exactly the directive allowlist in ADR-0001: `callout`, `image`, `video-link`, and `interactive`, plus fenced `mermaid` code blocks.
+- An `interactive` directive may reference only an app-registered visualization type (`viz:<name>@<major>`); it cannot provide executable code.
+- Mermaid is parsed by a bundled renderer with scripting disabled and limits on diagram size and complexity; it requires the `viz:mermaid@1` feature.
+- `video-link` opens an `https` URL in the system browser only on explicit learner action; it never embeds or fetches the video, and requires a local transcript.
+- Never execute scripts or arbitrary embedded HTML from content.
+
+## 8. Code execution
+
+Multi-language runtimes, the shared test harness, interactive input, and on-demand runtime packs are defined in ADR-0015; visualizations in ADR-0016. Python details:
+
+For the MVP, bundle a pinned Pyodide distribution and execute learner code in a worker-like isolated execution context. The UI should show that this is a browser/WebAssembly Python environment, not a full native Python installation.
+
+Controls:
+- execution time limit: 30 s wall-clock per run; the worker is terminated and recreated on timeout (ADR-0013);
+- output size limit: 2 MiB (ADR-0013);
+- memory limit where supported;
+- no network access by default;
+- no access to the host filesystem;
+- resettable runtime state;
+- deterministic test harness where possible.
+
+Document package and native-extension limitations. A later native execution mode would require a separate security review and sandbox design; it must not be silently substituted.
+
+## 9. GitHub integration and synchronization
+
+### Git executable
+
+Git operations use the learner's installed `git` (ADR-0006). The Rust service spawns it directly (no shell) with a fixed subcommand allowlist, prompts and hooks disabled, timeouts, output limits, and `https://github.com/` remotes only. Tokens are passed through an app-owned short-lived credential mechanism, never in arguments, URLs, `.git/config`, or logs. A supported Git version (proposed minimum: 2.34) is required at setup.
+
+### Authentication
+
+Use an OAuth flow suitable for installed desktop apps (for example, GitHub Device Flow where supported). Do not ship a client secret. Request the narrowest practical permissions (`public_repo`, confirmed in ADR-0013, needed to fork and push to public repositories). Keep tokens in the OS credential store, not in repository files or SQLite exports.
+
+### First-time setup
+
+0. App detects Git and checks its version; setup does not continue until a supported Git is installed.
+1. User selects a course repository.
+2. App downloads/clones the public course.
+3. User optionally authorizes GitHub.
+4. App offers to create or select a student-owned fork.
+5. App configures `origin` and `upstream`.
+6. App records the local installation and initial commit.
+
+### Manual submission
+
+1. Fetch the fork and run the integrity check against the latest `submission_records` row (ADR-0009): compare the `submissions/` tree ID and confirm the recorded commit is still in the remote history.
+2. If the check finds changes not made by KGPractica, tell the learner, regenerate `submissions/` from SQLite on top of the remote head, and append an `external_modification_detected` or `history_rewritten` event. Never delete the repository, force-push, or rewrite history; foreign commits stay as evidence. Apply the ADR-0014 consequences (void affected assessments, freeze affected XP, integrity flag); nothing outside the affected window changes.
+3. Show a preview of files and metadata to be committed.
+4. Exclude secrets, caches, executable outputs, and unnecessary personal data.
+5. Commit a versioned snapshot under `submissions/` — `snapshot.json`, the append-only hash-chained `attempts.jsonl`, and learner work files (ADR-0003) — with `KGPractica-Snapshot` and `KGPractica-Log-Head` trailers.
+6. Push to the student's fork (never force). If the remote moved during submission, repeat from step 1; preserve local state on any conflict.
+7. After a confirmed push, record the commit in `submission_records` and report the exact commit and repository URL.
+
+### Submission integrity
+
+Submissions are **tamper-evident, not tamper-proof** (ADR-0009). Students own their fork and their local data. KGPractica:
+- submits evidence (responses, code, attempt log) rather than trusted scores; anyone checking re-scores from responses;
+- detects edits to `submissions/` made outside the app and restores the folder without destroying history;
+- treats changes outside `submissions/` (e.g. GitHub "Sync fork") as normal, and a snapshot from another installation as `installation_changed`, not tampering;
+- applies fixed consequences only to confirmed tampering (ADR-0014): affected assessments are voided and must be retaken, affected XP is frozen, and a permanent integrity flag is shown and published. No data is ever deleted;
+- seals detailed integrity observations for the trainer with the course's public key (ADR-0012), readable by a separate future trainer app.
+
+It cannot detect tampering that happens before the app first observes it, or a determined student who forges trailers and the hash chain. Trainer-side verification is a separate future application (ADR-0012).
+
+### Content updates
+
+Content update and learner progress are separate data domains. Update course files without overwriting learner-generated submission files; refuse any update that would touch `submissions/`. Prefer immutable course releases/tags for reproducibility. For branch-based updates, preserve the prior commit and show a diff/summary.
+
+The MVP should require an explicit update action, check for a clean/safe worktree, and refuse destructive overwrite. Keep a local backup before applying updates.
+
+### Offline behavior
+
+- Lessons and installed assets remain available offline.
+- Local progress writes do not require network.
+- GitHub operations queue or remain pending until connectivity returns.
+- A failed push must never discard learner work.
+
+## 10. Application update strategy
+
+Application updates and course updates are independent.
+
+- Publish signed installers and updater metadata as GitHub Releases.
+- Use Tauri updater signature verification.
+- Keep private signing keys outside source control and protected build infrastructure.
+- Preserve SQLite database, course checkouts, and student workspaces during installation.
+- Provide platform-specific packaging: Windows installer, macOS disk image/package, Linux AppImage/deb as supported.
+- Test upgrade from the previous supported release on all three operating systems.
+- Content may declare `minimum_app_version` and `required_features`; prompt for an app update if necessary.
+
+GitHub Releases are subject to GitHub policies and limits. Do not treat them as guaranteed unlimited hosting.
+
+## 11. Versioning and compatibility
+
+- App uses semantic versioning.
+- Content uses a separate `content_version`.
+- Schema version changes only when the contract changes incompatibly or requires an explicit migration.
+- Renderer versions are independently versioned.
+- A content pack declares every required feature, such as `activity:code-editor@1` or `viz:mermaid@1`; there is no implicit baseline (ADR-0002).
+- The app maintains a capability registry and reports all missing features before the learner starts.
+
+## 12. Observability and diagnostics
+
+Provide a local diagnostics screen with:
+- app version and platform;
+- course ID/version/commit;
+- schema validation summary;
+- renderer capabilities;
+- Git status and last sync;
+- last recorded submission commit and integrity-check result;
+- updater status;
+- recent non-sensitive errors.
+
+Logs must redact credentials, avoid dumping learner code by default, and be exportable only after user confirmation.
+
+## 13. Key architecture decisions
+
+| Decision | Initial choice | Rationale |
+|---|---|---|
+| Desktop framework | Tauri 2 | Native shell and IPC without mandatory local server |
+| UI | React + TypeScript | Component ecosystem and typed renderer host |
+| Native services | Rust | Filesystem, Git, updater, and database boundaries |
+| Progress store | SQLite | Reliable offline transactional persistence |
+| Content format | JSON + Markdown + assets | Reviewable, diffable, schema-validated |
+| Python runtime | Bundled Pyodide | Avoid requiring a separate Python install for MVP |
+| Content extensibility | Registered renderers | New app releases add capabilities safely |
+| Distribution | GitHub Releases | No separate hosting required for initial public distribution |
+| Git engine | System Git CLI, required at setup | Smaller app, no bundled Git to patch (ADR-0006) |
+| Learner data location | Reserved `submissions/` folder in the fork | No path conflicts with course updates (ADR-0003) |
+| Submission integrity | Tamper-evident: evidence + hash chain + recorded commits, restore without deletion | Detects edits without a backend or destructive punishment (ADR-0009) |
+| Local repository layout | Pristine content clone + fork clone with `submissions/`-only commits | Conflict-free updates; clean forks for trainer tracking (ADR-0011) |
+| Trainer integrity records | age-encrypted to course `trainer_recipients` | Confidential from students without a backend (ADR-0012) |
+| Tampering consequences | Void + retake + frozen XP + permanent flag; no deletion | Enforced consequence that keeps evidence (ADR-0014) |
+
+Revisit decisions through ADRs in `docs/adr/` rather than ad hoc implementation changes.

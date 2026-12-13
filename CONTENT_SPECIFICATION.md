@@ -1,0 +1,271 @@
+# KGPractica Content Specification
+
+**Status:** Initial v1 contract  
+**Audience:** Course authors, app engineers, and reviewers
+
+## 1. Purpose
+
+This document defines the repository format consumed by KGPractica. Content is portable, reviewable, and validated before display. It must not contain executable application code.
+
+## 2. Repository layout
+
+```text
+course-repository/
+├── manifest.json
+├── course.json
+├── README.md
+├── CHANGELOG.md
+├── schemas/                    # optional authoring copies
+├── assets/
+│   ├── images/
+│   ├── diagrams/
+│   ├── audio/
+│   └── video/                  # preferably links unless size is appropriate
+├── modules/
+│   ├── 01-programming-foundations/
+│   │   ├── module.json
+│   │   ├── lesson.md
+│   │   ├── activities.json
+│   │   ├── assessment.json
+│   │   └── assets/
+│   └── ...
+└── resources/
+```
+
+**Reserved path:** `submissions/` at the repository root belongs to learners (ADR-0003). A course repository must not contain it; content validation fails if it exists. The app creates it in the student's fork for progress snapshots.
+
+The app's canonical schemas live in `kgpractica-app/schemas`. Course repositories may vendor a copy for offline authoring validation, but the app's bundled schemas determine runtime acceptance.
+
+## 3. Manifest
+
+`manifest.json` is the entry point. It declares the content contract version, course identity, minimum app version, required renderer features, and course descriptor path.
+
+Example:
+
+```json
+{
+  "schema_version": "1.0",
+  "content_id": "python-fundamentals",
+  "content_version": "1.0.0",
+  "minimum_app_version": "0.1.0",
+  "required_features": [
+    "activity:multiple-choice@1",
+    "activity:code-editor@1",
+    "viz:memory-visualizer@1"
+  ],
+  "course_file": "course.json"
+}
+```
+
+Optional `trainer_recipients` lists one or more [age](https://age-encryption.org) public recipients (`age1…`). When present, the app encrypts detailed integrity records to these keys so that only the trainer can read them (ADR-0012). Keep the matching private key out of every repository.
+
+`required_features` entries use `namespace:feature-name@major-version`, where namespace is `activity` (activity renderers), `viz` (lesson visualizations, including `viz:mermaid@1`), `runtime` (code runtimes such as `runtime:python@1`, `runtime:sql@1`, `runtime:c@1`; ADR-0015), or `media` (`media:video@1`, `media:video-embed@1`, `media:animation@1`; ADR-0017). There is no implicit baseline: every activity type and visualization the course uses must be listed (ADR-0002). Validation fails if a used feature is undeclared or a declared feature is unavailable in this app version; all missing features are reported together. A declared but unused feature produces a warning.
+
+## 4. Course descriptor
+
+`course.json` contains course-level metadata and an ordered list of module references. Paths are relative to the repository root and must remain inside it after normalization.
+
+Example:
+
+```json
+{
+  "id": "python-fundamentals",
+  "title": "Python Fundamentals",
+  "description": "A practical introduction to Python programming through object-oriented programming.",
+  "subject": "Programming",
+  "language": "en",
+  "version": "1.0.0",
+  "modules": [
+    {
+      "id": "01-programming-foundations",
+      "path": "modules/01-programming-foundations",
+      "order": 1
+    }
+  ]
+}
+```
+
+## 5. Module descriptor
+
+Example:
+
+```json
+{
+  "id": "01-programming-foundations",
+  "title": "Programming Foundations",
+  "description": "Learn algorithms, pseudocode, and problem decomposition.",
+  "order": 1,
+  "estimated_minutes": 45,
+  "xp_reward": 100,
+  "difficulty": "beginner",
+  "learning_objectives": [
+    "Describe an algorithm",
+    "Translate a simple problem into pseudocode"
+  ],
+  "prerequisites": [],
+  "lesson_file": "lesson.md",
+  "activities_file": "activities.json",
+  "assessment_file": "assessment.json",
+  "completion": {
+    "minimum_assessment_score": 70,
+    "required_activities": ["activity-001"]
+  }
+}
+```
+
+Module file paths are relative to the module directory. A module may omit an assessment only if the schema and course policy explicitly permit it; the initial v1 contract requires the file.
+
+## 6. Lesson Markdown
+
+Use CommonMark Markdown. Raw HTML is prohibited. The app supports only these controlled constructs (ADR-0001):
+
+```md
+# Variables and values
+
+## Concept
+
+A variable name refers to an object.
+
+:::callout{type="important" title="Remember"}
+Python is dynamically typed.
+:::
+
+:::image{src="assets/variables.png" alt="Names referring to Python objects"}
+:::
+
+:::interactive{type="memory-visualizer" id="memory-demo-01"}
+:::
+
+:::video-link{url="https://example.org/variables" title="Variables explained" transcript="assets/variables-transcript.md"}
+:::
+```
+
+Mermaid diagrams use a fenced code block with the info string `mermaid`, followed by a paragraph describing the diagram in text.
+
+Directive rules:
+- `callout` type is one of `info`, `tip`, `important`, or `warning`.
+- `image` must reference an allowed local image asset and have a non-empty `alt`.
+- `video-link` `url` must use `https`; the app opens it in the system browser only when the learner clicks. `transcript` is required and must resolve to a local file.
+- `interactive` must reference a visualization type registered by the app and declared as `viz:<type>@<major>` in the manifest.
+- `mermaid` blocks require `viz:mermaid@1`, are limited to 10,000 characters and 200 nodes (ADR-0013), and must be followed by a text description.
+- `callout`, `image`, and `video-link` are core directives covered by `schema_version`; they are not declared as features.
+- No directive may contain JavaScript, HTML, shell commands, or executable code.
+- Unknown directives fail validation. If one reaches the renderer anyway, it is shown as a safe, visible unsupported block.
+
+Fenced code blocks are instructional examples only. They are not automatically executed.
+
+Additional constructs (ADR-0016, ADR-0017):
+
+| Construct | Feature | Notes |
+|---|---|---|
+| ```` ```python trace ```` fenced block | `viz:python-trace@1` + `runtime:python@1` | Shows a **Visualize** button; runs only when the learner clicks |
+| ```` ```sql trace dataset="<name>" ```` fenced block | `viz:sql-steps@1` + `runtime:sql@1` | Uses `datasets/<name>.sql` in the module |
+| `:::interactive{type="<viz>" id="<id>"}` | `viz:<viz>@<major>` | Data in `visualizations/<id>.json`, validated against the visualization's schema |
+| `:::video{src captions title poster}` | `media:video@1` | Local MP4/WebM; WebVTT captions required; proposed 50 MiB limit |
+| `:::video-embed{provider id title transcript}` | `media:video-embed@1` | `youtube` or `vimeo`; click-to-load in a separate window; transcript required |
+| `:::animation{src alt loop}` | `media:animation@1` | Lottie (`.lottie`/`.json`); never autoplays; `alt` required |
+
+Keep lesson sections short (one idea per section) and follow each with a quick check; see DESIGN.md §11.
+
+## 7. Activity document
+
+`activities.json` is an array of versioned activity objects. Every activity has `id`, `type`, and `version`; `type` and `version` map to the feature `activity:<type>@<version>`, which must be declared in the manifest. The supported v1 activity types are:
+
+| Type | Required data |
+|---|---|
+| `multiple-choice` | prompt, 2+ options, correct option ID |
+| `multi-select` | prompt, options, correct option IDs |
+| `fill-blanks` | prompt, text template, named blanks and accepted answers |
+| `matching` | prompt, left and right items, correct pairs |
+| `ordering` | prompt, items, correct order |
+| `short-answer` | prompt, response guidance, rubric |
+| `code-editor` | prompt, starter code, test cases |
+| `predict-output` | prompt, code, expected output |
+| `debugging` | prompt, starter code, test cases |
+| `practical-task` | prompt, instructions, deliverable and rubric |
+| `sql-query` | prompt, dataset, expected result set, `order_matters` |
+| `regex` | prompt, `flavor`, strings that must / must not match, optional expected groups |
+| `tdd` | prompt, specification, reference solution, mutants, hidden tests |
+
+`code-editor`, `debugging`, and `predict-output` also require `language` (`python`, `c`, or `sql`). Test cases follow the ADR-0015 harness (stdin, arguments, files, expected stdout/stderr/exit code, comparison mode, timeout).
+
+Activity schema examples are in `schemas/activity.schema.json`. The schema is intentionally strict (`additionalProperties: false`) to prevent typos and undocumented behavior.
+
+### Assessment answer-key warning
+
+If the course is public and downloaded to a student's machine, objective answer keys included in the content are inspectable. Schema validation does not make them secret. For low-stakes practice, answer keys may be bundled. For higher-stakes assessments, use trainer-reviewed rubrics, randomized variants, or external assessment arrangements (supervised tests, oral checks, live demos); do not claim offline secrecy or tamper resistance. Learner submissions are tamper-evident only (ADR-0009): edits to a fork's `submissions/` made outside the app are detected and logged, but local data can still be falsified before submission.
+
+## 8. Assessment document
+
+An assessment references activity IDs already declared in the module's activity file. This avoids duplicating activity definitions and makes renderer selection consistent.
+
+Example:
+
+```json
+{
+  "id": "module-01-checkpoint",
+  "title": "Foundations checkpoint",
+  "description": "Check your understanding of algorithms and decomposition.",
+  "passing_score": 70,
+  "attempt_limit": null,
+  "time_limit_minutes": null,
+  "shuffle_questions": true,
+  "questions": [
+    {
+      "activity_id": "activity-001",
+      "points": 10,
+      "required": true
+    }
+  ]
+}
+```
+
+The app validates that every referenced activity exists and appears only once unless the assessment policy explicitly allows repeated use.
+
+`time_limit_minutes` is optional: a positive integer, or `null`/absent for an untimed assessment (the default and recommendation). The learner's accommodation multiplier in Settings extends the limit or removes it. On expiry, answers given so far are submitted and unanswered items score 0 (ADR-0008).
+
+## 9. Scoring and completion
+
+- Scores are normalized to `score` and `max_score`.
+- The application service, not the renderer, applies completion and XP rules.
+- `minimum_assessment_score` is an integer percentage from 0 to 100.
+- Required activities must have a qualifying completed attempt.
+- Hints, retries, and partial credit must be reflected consistently. XP, mastery, and hint rules are defined in ADR-0007: full base XP on the first pass, a one-time improvement bonus on reaching a full score, no XP for repeats, and a visible hint penalty on XP only (scores are not affected).
+- `short-answer` and `practical-task` activities are completed by learner self-review against the rubric; trainer review happens outside the app (ADR-0005).
+- A course may define completion policy in module metadata; app-wide safety and compatibility rules always take precedence.
+
+## 10. Assets and path safety
+
+- All asset references are relative paths.
+- Reject absolute paths, traversal segments, encoded traversal, and symlink escapes.
+- Set configurable limits for file size, image dimensions, and total content size.
+- Permit a conservative set of raster image formats. SVG must be sanitized or rasterized before display; never load untrusted SVG with script-capable features.
+- External URLs are not fetched automatically. The learner must explicitly open them.
+- Video should generally be linked rather than bundled in Git unless the file is small and licensing permits redistribution.
+
+## 11. Localization
+
+The initial contract uses UTF-8 and BCP 47 language tags (for example, `en`, `en-GB`, `ta`). Text is Unicode. Do not concatenate translated sentence fragments in the UI. Future localization should add locale-specific files without changing stable content IDs.
+
+## 12. Content versioning and compatibility
+
+- `content_version` follows semantic versioning.
+- `schema_version` identifies the structural contract, not the course release.
+- `minimum_app_version` is a semantic version.
+- `required_features` lists every activity renderer, visualization, runtime, and media feature needed; there is no implicit baseline (ADR-0002, ADR-0015).
+- Breaking content contract changes require a new schema version and migration plan.
+- Keep module and activity IDs stable across typo fixes and content edits; create new IDs for semantically new activities.
+
+## 13. Authoring and CI checklist
+
+A course repository should validate:
+1. JSON syntax and schema for every document.
+2. Unique course, module, activity, and assessment IDs in the correct scope.
+3. All referenced files exist.
+4. All paths remain inside the repository.
+5. All assessment activity references resolve.
+6. All activity types/features are declared in the manifest.
+7. All asset references resolve and meet size/type constraints.
+8. Markdown directives are allowlisted.
+9. No secrets or private learner data are committed, and no `submissions/` folder exists.
+10. Licensing/attribution is present for third-party assets.

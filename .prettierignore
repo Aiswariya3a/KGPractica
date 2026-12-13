@@ -1,0 +1,7 @@
+dist/
+node_modules/
+src-tauri/
+src/ipc/bindings/
+public/pyodide/
+package-lock.json
+*.md

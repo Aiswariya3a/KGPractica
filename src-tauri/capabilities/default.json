@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "KGPractica main window. Only app-defined commands; no fs, shell, http, or opener plugins (AGENTS.md security rules).",
+  "windows": ["main"],
+  "permissions": ["allow-get-app-info"]
+}

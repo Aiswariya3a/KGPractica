@@ -1,0 +1,31 @@
+# Architecture Decision Records
+
+Technology and contract choices in KGPractica change only through an ADR (see `AGENTS.md`).
+Each record states the context, the decision, and its consequences. Accepted ADRs are
+not edited in substance; a later ADR supersedes them.
+
+| ADR | Title | Status |
+|---|---|---|
+| [0001](0001-markdown-directive-allowlist.md) | Markdown directive allowlist for v1 | Accepted (amended by 0016, 0017) |
+| [0002](0002-feature-identifiers.md) | Feature identifiers and declaration rule | Accepted (amended by 0015) |
+| [0003](0003-student-snapshot-location.md) | Student snapshots in a reserved `submissions/` folder | Accepted (revised by 0009) |
+| [0004](0004-public-student-forks.md) | Student forks are public | Accepted |
+| [0005](0005-manual-review-activities.md) | Review of short-answer and practical-task activities | Accepted |
+| [0006](0006-git-cli.md) | Git operations through the system Git CLI | Accepted |
+| [0007](0007-xp-mastery-hints.md) | XP, mastery, and hint rules | Accepted |
+| [0008](0008-timed-assessments.md) | Optional timed assessments with accommodations | Accepted |
+| [0009](0009-tamper-evident-submissions.md) | Tamper-evident submissions | Accepted (consequences revised by 0014) |
+| [0010](0010-trainer-verification-mode.md) | Trainer verification mode | Superseded by 0012 |
+| [0011](0011-local-repository-layout.md) | Local repository layout and fork tracking | Accepted |
+| [0012](0012-sealed-trainer-integrity-records.md) | Sealed trainer integrity records | Accepted |
+| [0013](0013-confirmed-v1-parameters.md) | Confirmed v1 parameters | Accepted |
+| [0014](0014-tampering-consequences.md) | Consequences of confirmed tampering | Accepted |
+| [0015](0015-code-runtimes.md) | Multi-language code runtimes, test harness, and runtime packs | Accepted |
+| [0016](0016-visualizations.md) | Step-by-step code, data-structure, SQL, and regex visualizations | Accepted |
+| [0017](0017-media-video-animation.md) | Local video, click-to-load online video, and animations | Accepted |
+| [0018](0018-coding-activity-types.md) | Coding activity types: multi-language code, SQL, regex, and TDD | Accepted |
+
+## Open questions
+
+- Java runtime: deferred (ADR-0015). A later ADR chooses between a licensed in-sandbox JDK (CheerpJ) and a sandboxed native JDK.
+- SQL dataset limits (proposed 1 MiB, 10,000 rows) and local video size limit (proposed 50 MiB per file): ADR-0016, ADR-0017.

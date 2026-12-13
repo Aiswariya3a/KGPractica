@@ -1,0 +1,3 @@
+[env]
+# ts-rs writes generated TypeScript types for IPC here (plan Phase 3, IPC pattern).
+TS_RS_EXPORT_DIR = { value = "../src/ipc/bindings", relative = true }

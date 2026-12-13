@@ -1,0 +1,30 @@
+//! Thin IPC layer: validate arguments, call a service, return a typed result.
+//! Every command here must also be listed in `build.rs` and granted in
+//! `capabilities/default.json`; `tests::command_lists_match` enforces the first.
+
+pub mod app;
+
+/// Command names registered with `generate_handler!`, in registration order.
+pub const REGISTERED_COMMANDS: &[&str] = &["get_app_info"];
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn command_lists_match_build_manifest() {
+        let build_rs = include_str!("../../build.rs");
+        for cmd in super::REGISTERED_COMMANDS {
+            assert!(
+                build_rs.contains(&format!("\"{cmd}\"")),
+                "command `{cmd}` is missing from APP_COMMANDS in build.rs"
+            );
+        }
+        let capabilities = include_str!("../../capabilities/default.json");
+        for cmd in super::REGISTERED_COMMANDS {
+            let permission = format!("allow-{}", cmd.replace('_', "-"));
+            assert!(
+                capabilities.contains(&permission),
+                "permission `{permission}` is missing from capabilities/default.json"
+            );
+        }
+    }
+}
