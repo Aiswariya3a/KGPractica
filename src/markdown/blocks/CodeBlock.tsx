@@ -1,4 +1,5 @@
 import { TraceLauncher } from "../../viz/python/TraceLauncher";
+import { datasetFromMeta, SqlTraceBlock } from "../../viz/sql/SqlTraceBlock";
 import { MermaidDiagram } from "./MermaidDiagram";
 
 /** Fenced code. Examples are never executed (CONTENT_SPECIFICATION §6). */
@@ -16,11 +17,7 @@ export function CodeBlock({ lang, meta, source }: { lang: string; meta: string; 
         <code className={lang ? `language-${lang}` : undefined}>{source}</code>
       </pre>
       {trace && lang === "python" && <TraceLauncher code={source} />}
-      {trace && lang === "sql" && (
-        <p className="muted code-note">
-          The SQL step-by-step view arrives in the next update of the app.
-        </p>
-      )}
+      {trace && lang === "sql" && <SqlTraceBlock source={source} dataset={datasetFromMeta(meta)} />}
     </figure>
   );
 }

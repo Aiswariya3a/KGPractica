@@ -5,6 +5,7 @@ import { explainCError, explainPythonError, explainSqlError } from "../../runtim
 import { C_PACK_NAME, C_PACK_VERSION } from "../../runtime/c/version";
 import { RuntimePackGate } from "./RuntimePackGate";
 import { TraceLauncher } from "../../viz/python/TraceLauncher";
+import { SqlStepsLauncher } from "../../viz/sql/SqlStepsLauncher";
 import type { ErrorExplanation } from "../../runtime/errors";
 import { runTests } from "../../runtime/harness";
 import type { TestCase, TestOutcome } from "../../runtime/harness";
@@ -354,21 +355,37 @@ function CoderBody({
         tabs={[
           { key: "output", label: "Output" },
           { key: "tests", label: `Tests (${String(data.tests.length)})` },
-          ...(data.language === "python"
+          ...(data.language === "python" || data.language === "sql"
             ? [{ key: "visualize" as Panel, label: "Visualize" }]
             : []),
         ]}
       >
         {panel === "visualize" ? (
           <div className="output">
-            <p className="muted">
-              Step through your code line by line: variables, objects and output at each step. Uses
-              the input from &quot;Input for Run&quot;, if any.
-            </p>
-            <TraceLauncher
-              label="Visualize my code"
-              getSource={() => ({ code: code.current, stdin })}
-            />
+            {data.language === "sql" ? (
+              <>
+                <p className="muted">
+                  See your statement taken apart: the rows each clause keeps, groups, and the final
+                  result, on a fresh copy of the dataset.
+                </p>
+                <SqlStepsLauncher
+                  label="Visualize my code"
+                  getSource={() => code.current}
+                  loadDataset={dataset}
+                />
+              </>
+            ) : (
+              <>
+                <p className="muted">
+                  Step through your code line by line: variables, objects and output at each step.
+                  Uses the input from &quot;Input for Run&quot;, if any.
+                </p>
+                <TraceLauncher
+                  label="Visualize my code"
+                  getSource={() => ({ code: code.current, stdin })}
+                />
+              </>
+            )}
           </div>
         ) : panel === "output" ? (
           <div className="output">

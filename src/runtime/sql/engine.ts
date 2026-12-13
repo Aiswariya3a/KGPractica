@@ -1,5 +1,7 @@
 import type { Database, SqlJsStatic, SqlValue } from "sql.js";
 import { QUERY_ROW_LIMIT } from "../protocol";
+import { sqlSteps } from "./steps";
+import type { SqlStepsTrace } from "./steps";
 import type { Cell, QueryRequest, QueryResult, RunRequest, RunResult } from "../protocol";
 
 type Sink = (stream: "stdout" | "stderr", text: string) => void;
@@ -61,6 +63,8 @@ function errorText(e: unknown): string {
 export interface SqlEngine {
   run(request: RunRequest, sink: Sink): EngineResult;
   query(request: QueryRequest): QueryResult;
+  /** viz:sql-steps@1: the statement taken apart, against a fresh copy of the dataset. */
+  steps(source: string, dataset: string | undefined): SqlStepsTrace;
   version: string;
 }
 
@@ -100,6 +104,9 @@ export function createSqlEngine(SQL: SqlJsStatic, version: string): SqlEngine {
       } finally {
         db.close();
       }
+    },
+    steps(source, dataset) {
+      return sqlSteps(() => open(dataset), source);
     },
     query(request) {
       let db: Database | null = null;

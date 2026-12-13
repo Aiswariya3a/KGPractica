@@ -7,6 +7,7 @@ import type {
   RunRequest,
   RunResult,
   RuntimeMeta,
+  TraceRequest,
   ToWorker,
 } from "./protocol";
 
@@ -226,8 +227,8 @@ export class RuntimeClient {
     });
   }
 
-  /** Python: a step-by-step trace, bounded by the run time limit. */
-  trace(request: { source: string; stdin: string }): Promise<unknown> {
+  /** A step-by-step trace (Python or SQL), bounded by the run time limit. */
+  trace(request: TraceRequest): Promise<unknown> {
     return this.enqueue(async () => {
       await this.start();
       return new Promise<unknown>((resolve, reject) => {

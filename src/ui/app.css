@@ -877,3 +877,149 @@ tr.changed,
     transition: none !important;
   }
 }
+
+/* SQL steps and data structures */
+.sql-steps-table .row-status {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sql-steps-table .row-removed td {
+  text-decoration: line-through;
+  color: var(--color-text-muted);
+}
+.sql-steps-table .row-added {
+  background: rgb(52 211 153 / 0.12);
+}
+.sql-steps-table .row-changed {
+  background: rgb(251 191 36 / 0.12);
+}
+.sql-steps-table .row-group-0 {
+  background: rgb(125 211 252 / 0.1);
+}
+.sql-steps-table .row-group-1 {
+  background: rgb(52 211 153 / 0.1);
+}
+.sql-steps-table .row-group-2 {
+  background: rgb(251 191 36 / 0.1);
+}
+.sql-steps-table .row-group-3 {
+  background: rgb(244 114 182 / 0.1);
+}
+.sql-steps-table .row-group-4 {
+  background: rgb(167 139 250 / 0.1);
+}
+.sql-steps-table .row-group-5 {
+  background: rgb(148 163 184 / 0.1);
+}
+.query-plan ul {
+  list-style: none;
+  padding-left: var(--space-4);
+  border-left: 1px solid var(--color-border);
+}
+.viz-disclosure {
+  margin: var(--space-4) 0;
+}
+.trace-toggle {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+.dsa-state {
+  display: grid;
+  gap: var(--space-4);
+}
+.dsa-structure figcaption {
+  font-weight: 600;
+  margin-bottom: var(--space-2);
+}
+.dsa-cells {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: 0;
+  margin: 0;
+}
+.dsa-cells.dsa-stack {
+  flex-direction: column;
+  align-items: flex-start;
+}
+.dsa-cells li,
+.dsa-list li:not(.dsa-head):not(.dsa-null) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 3rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-surface-raised);
+  font-family: var(--font-mono);
+}
+.dsa-cells.dsa-stack li {
+  flex-direction: row;
+  gap: var(--space-2);
+}
+.dsa-index,
+.dsa-pointer {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+.dsa-pointer {
+  color: var(--color-accent);
+}
+.dsa-list {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0;
+}
+.dsa-list li + li::before {
+  content: "→";
+  margin-right: var(--space-2);
+  color: var(--color-text-muted);
+}
+.dsa-head,
+.dsa-null {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+.dsa-cells li.changed,
+.dsa-list li.changed,
+.dsa-map tr.changed {
+  outline: 2px solid var(--color-warning);
+}
+.dsa-map {
+  border-collapse: collapse;
+}
+.dsa-map th,
+.dsa-map td {
+  border: 1px solid var(--color-border);
+  padding: var(--space-1) var(--space-3);
+}
+.dsa-svg circle {
+  fill: var(--color-surface-raised);
+  stroke: var(--color-border);
+  stroke-width: 1.5;
+}
+.dsa-svg g.changed circle {
+  stroke: var(--color-warning);
+  stroke-width: 3;
+}
+.dsa-svg line {
+  stroke: var(--color-text-muted);
+  stroke-width: 1.5;
+}
+.dsa-svg text {
+  fill: var(--color-text);
+  font-size: 12px;
+  font-family: var(--font-mono);
+}
+.dsa-svg .dsa-weight {
+  fill: var(--color-accent);
+}
+.dsa-svg marker path {
+  fill: var(--color-text-muted);
+}

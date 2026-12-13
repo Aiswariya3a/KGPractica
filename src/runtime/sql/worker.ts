@@ -43,11 +43,8 @@ workerScope.onmessage = (event) => {
         result: engine.query(message.request),
       });
     } else {
-      workerScope.postMessage({
-        type: "error",
-        id: message.id,
-        message: "SQL cannot be traced this way",
-      });
+      const trace = engine.steps(message.request.source, message.request.dataset);
+      workerScope.postMessage({ type: "trace-result", id: message.id, trace });
     }
   } catch (e: unknown) {
     workerScope.postMessage({ type: "error", id: message.id, message: errorMessage(e) });

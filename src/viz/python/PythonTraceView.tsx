@@ -1,4 +1,6 @@
-import { useLayoutEffect, useRef } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
+import { changes, deriveStructures } from "../dsa/derive";
+import { DsaState } from "../dsa/DsaView";
 import type { ExecutionTrace, HeapObject, Step, Value } from "../trace";
 import { Stepper } from "../Stepper";
 import { caption, changedNames, describeValue } from "./captions";
@@ -131,7 +133,15 @@ function Arrows({
   );
 }
 
-function State({ trace, index }: { trace: ExecutionTrace; index: number }) {
+function State({
+  trace,
+  index,
+  asStructures,
+}: {
+  trace: ExecutionTrace;
+  index: number;
+  asStructures: boolean;
+}) {
   const step = trace.steps[index] as Step;
   const before = trace.steps[index - 1];
   const container = useRef<HTMLDivElement>(null);
@@ -197,15 +207,21 @@ function State({ trace, index }: { trace: ExecutionTrace; index: number }) {
       </section>
       <section aria-label="Objects">
         <h4>Objects</h4>
-        {Object.keys(step.heap).filter((id) => {
-          const kind = step.heap[id]?.kind;
-          return kind !== "function" && kind !== "class";
-        }).length === 0 && <p className="muted">No objects yet.</p>}
-        {Object.entries(step.heap)
-          .filter(([, o]) => o.kind !== "function" && o.kind !== "class")
-          .map(([id, o]) => (
-            <ObjectCard key={id} id={id} o={o} changed={index > 0 && changedObjects.has(id)} />
-          ))}
+        {asStructures ? (
+          <DerivedStructures step={step} before={index > 0 ? before : undefined} />
+        ) : (
+          <>
+            {Object.keys(step.heap).filter((id) => {
+              const kind = step.heap[id]?.kind;
+              return kind !== "function" && kind !== "class";
+            }).length === 0 && <p className="muted">No objects yet.</p>}
+            {Object.entries(step.heap)
+              .filter(([, o]) => o.kind !== "function" && o.kind !== "class")
+              .map(([id, o]) => (
+                <ObjectCard key={id} id={id} o={o} changed={index > 0 && changedObjects.has(id)} />
+              ))}
+          </>
+        )}
       </section>
       <section aria-label="Output so far">
         <h4>Output</h4>
@@ -220,7 +236,24 @@ function State({ trace, index }: { trace: ExecutionTrace; index: number }) {
 }
 
 /** Python Tutor-style view (ADR-0016): code with the current line, frames, objects, output. */
+/** Lists, dicts and linked nodes drawn as data structures (viz:dsa@1 derived from the trace). */
+function DerivedStructures({ step, before }: { step: Step; before: Step | undefined }) {
+  const now = deriveStructures(step);
+  if (now.structures.length === 0) {
+    return <p className="muted">No lists, dicts or linked nodes in this step.</p>;
+  }
+  return (
+    <DsaState
+      structures={now.structures}
+      state={now.state}
+      highlight={before ? changes(now, deriveStructures(before)) : []}
+    />
+  );
+}
+
 export function PythonTraceView({ trace, code }: { trace: ExecutionTrace; code: string }) {
+  const [asStructures, setAsStructures] = useState(false);
+  const toggleId = useId();
   const lines = code.replace(/\n$/, "").split("\n");
   if (trace.steps.length === 0) {
     return (
@@ -235,6 +268,15 @@ export function PythonTraceView({ trace, code }: { trace: ExecutionTrace; code: 
   }
   return (
     <div className="trace-view">
+      <p className="trace-toggle">
+        <input
+          id={toggleId}
+          type="checkbox"
+          checked={asStructures}
+          onChange={(e) => setAsStructures(e.target.checked)}
+        />
+        <label htmlFor={toggleId}>Show lists, dicts and linked nodes as data structures</label>
+      </p>
       {trace.truncated.steps && (
         <p role="note" className="trace-note">
           Showing the first {trace.steps.length.toLocaleString("en")} steps. Try a smaller input to
@@ -280,7 +322,7 @@ export function PythonTraceView({ trace, code }: { trace: ExecutionTrace; code: 
                   );
                 })}
               </ol>
-              <State trace={trace} index={index} />
+              <State trace={trace} index={index} asStructures={asStructures} />
             </div>
           );
         }}

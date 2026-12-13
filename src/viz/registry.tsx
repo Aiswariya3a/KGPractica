@@ -5,6 +5,8 @@ import { getVisualizationData } from "../ipc/commands";
 import { Unsupported } from "../markdown/blocks/Unsupported";
 import { useLessonContext } from "../markdown/context";
 import { TraceLauncher } from "./python/TraceLauncher";
+import { SqlTraceBlock } from "./sql/SqlTraceBlock";
+import { DsaInteractive } from "./dsa/DsaInteractive";
 
 /** An `interactive` block: the module's `visualizations/<id>.json`, validated by Rust at load. */
 export interface InteractiveProps {
@@ -28,12 +30,33 @@ function PythonTraceInteractive({ data }: InteractiveProps) {
   );
 }
 
+function SqlStepsInteractive({ data }: InteractiveProps) {
+  const query = isObj(data) ? str(data, "query") : null;
+  const dataset = isObj(data) ? str(data, "dataset") : null;
+  if (!isObj(data) || query === null || dataset === null) {
+    return (
+      <Unsupported what="This visualization" detail="Its data is not in the expected format." />
+    );
+  }
+  return (
+    <figure className="interactive">
+      <figcaption>{str(data, "description")}</figcaption>
+      <pre className="console" tabIndex={-1}>
+        {query}
+      </pre>
+      <SqlTraceBlock source={query} dataset={dataset} />
+    </figure>
+  );
+}
+
 /**
  * Explicit visualization registry (ARCHITECTURE §7, ADR-0016). `viz:mermaid@1` is rendered by
  * the Markdown pipeline itself; the others arrive here through `interactive` blocks.
  */
 export const VIZ_REGISTRY: Readonly<Record<string, ComponentType<InteractiveProps>>> = {
   "python-trace": PythonTraceInteractive,
+  "sql-steps": SqlStepsInteractive,
+  dsa: DsaInteractive,
 };
 
 /** Features this frontend can render, for the parity test with Rust's supported list. */

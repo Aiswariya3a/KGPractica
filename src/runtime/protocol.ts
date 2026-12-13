@@ -51,6 +51,14 @@ export interface QueryResult {
   error?: string;
 }
 
+export interface TraceRequest {
+  source: string;
+  /** Python: standard input for the traced program. */
+  stdin?: string;
+  /** SQL: the dataset script the steps run against. */
+  dataset?: string;
+}
+
 export interface RuntimeMeta {
   engine: string;
   version: string;
@@ -66,8 +74,8 @@ export type ToWorker =
     }
   | { type: "run"; id: number; request: RunRequest }
   | { type: "query"; id: number; request: QueryRequest }
-  /** Python only: a step-by-step trace (viz:python-trace@1). */
-  | { type: "trace"; id: number; request: { source: string; stdin: string } };
+  /** A step-by-step trace: Python (viz:python-trace@1) or SQL (viz:sql-steps@1). */
+  | { type: "trace"; id: number; request: TraceRequest };
 
 export type FromWorker =
   | { type: "ready"; meta: RuntimeMeta }

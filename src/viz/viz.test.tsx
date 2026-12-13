@@ -8,6 +8,7 @@ import { LessonContext } from "../markdown/context";
 import { LessonMarkdown } from "../markdown/LessonMarkdown";
 import type { RuntimeClient } from "../runtime/client";
 import { mockCommands } from "../test/ipc";
+import { vizServices } from "../test/viz";
 import { PythonTraceView } from "./python/PythonTraceView";
 import { TraceLauncher } from "./python/TraceLauncher";
 import { VIZ_FEATURES } from "./registry";
@@ -177,7 +178,9 @@ describe("Visualize", () => {
     const calls: { source: string; stdin: string }[] = [];
     render(
       <VizServicesContext.Provider
-        value={{ python: () => fakePython((r) => (calls.push(r), Promise.resolve(TRACE))) }}
+        value={vizServices({
+          python: () => fakePython((r) => (calls.push(r), Promise.resolve(TRACE))),
+        })}
       >
         <TraceLauncher code={CODE} stdin="5" />
       </VizServicesContext.Provider>,
@@ -192,7 +195,9 @@ describe("Visualize", () => {
   it("reports failures plainly", async () => {
     render(
       <VizServicesContext.Provider
-        value={{ python: () => fakePython(() => Promise.reject(new Error("too long"))) }}
+        value={vizServices({
+          python: () => fakePython(() => Promise.reject(new Error("too long"))),
+        })}
       >
         <TraceLauncher code={CODE} />
       </VizServicesContext.Provider>,
@@ -215,7 +220,7 @@ describe("Visualize", () => {
           value={{ contentId: "py", moduleId: "m1", lessonFiles: {}, onOpenModule: vi.fn() }}
         >
           <VizServicesContext.Provider
-            value={{ python: () => fakePython(() => Promise.resolve(TRACE)) }}
+            value={vizServices({ python: () => fakePython(() => Promise.resolve(TRACE)) })}
           >
             <LessonMarkdown markdown={':::interactive{type="python-trace" id="assign"}\n:::'} />
           </VizServicesContext.Provider>

@@ -228,9 +228,11 @@ describe("content blocks", () => {
     expect(players[0]?.play).not.toHaveBeenCalled();
   });
 
-  it("marks interactive visualizations as not yet available", () => {
-    renderLesson(':::interactive{type="dsa" id="stack-demo"}\n:::');
-    expect(screen.getByRole("note", { name: "Unsupported content" })).toHaveTextContent("viz:dsa");
+  it("marks visualization types this version doesn't have as unavailable", () => {
+    renderLesson(':::interactive{type="future-chart" id="x"}\n:::');
+    expect(screen.getByRole("note", { name: "Unsupported content" })).toHaveTextContent(
+      "viz:future-chart",
+    );
   });
 
   it("has no detectable accessibility violations", async () => {

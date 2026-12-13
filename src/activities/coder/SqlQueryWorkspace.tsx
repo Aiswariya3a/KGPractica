@@ -9,6 +9,7 @@ import { CodeEditor } from "./CodeEditor";
 import type { CodeEditorHandle } from "./CodeEditor";
 import { useCoderServices } from "./services";
 import { useDraft } from "./useDraft";
+import { SqlStepsLauncher } from "../../viz/sql/SqlStepsLauncher";
 
 export interface SqlQueryData {
   id: string;
@@ -179,6 +180,17 @@ export function SqlQueryWorkspace({
         </div>
       )}
       {result && !result.error && <ResultTable result={result} />}
+      <details className="viz-disclosure">
+        <summary>See the query step by step</summary>
+        <SqlStepsLauncher
+          label="Visualize my query"
+          getSource={() => code.current}
+          loadDataset={() => {
+            datasetCache.current ??= services.loadDataset(data.dataset);
+            return datasetCache.current;
+          }}
+        />
+      </details>
       {confirmReset && (
         <Dialog
           title="Reset to the starter code?"

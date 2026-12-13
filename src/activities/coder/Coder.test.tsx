@@ -20,6 +20,7 @@ import type {
 import { readStdin } from "../../runtime/stdin";
 import { mockCommands } from "../../test/ipc";
 import { NO_PACKS } from "../../test/packs";
+import { vizServices } from "../../test/viz";
 import { VizServicesContext } from "../../viz/services";
 import type { VizServices } from "../../viz/services";
 import { ActivityHost } from "../ActivityHost";
@@ -142,7 +143,10 @@ function sumEngine(request: RunRequest) {
 function setup(
   activity: ActivityView,
   services: Partial<CoderServices> & Pick<CoderServices, "runtime">,
-  viz: VizServices = { python: () => services.runtime("python") },
+  viz: VizServices = vizServices({
+    python: () => services.runtime("python"),
+    sql: () => services.runtime("sql"),
+  }),
 ) {
   const drafts: [string, string][] = [];
   const submits: Record<string, unknown>[] = [];
@@ -463,7 +467,7 @@ describe("Coder workspace", () => {
         });
       },
     } as unknown as RuntimeClient;
-    setup(PY_ACTIVITY, { runtime: () => client }, { python: () => python });
+    setup(PY_ACTIVITY, { runtime: () => client }, vizServices({ python: () => python }));
     await typeCode("print(a +");
     await userEvent.click(screen.getByRole("tab", { name: "Visualize" }));
     await userEvent.click(screen.getByRole("button", { name: "Visualize my code" }));

@@ -78,7 +78,7 @@ workerScope.onmessage = (event) => {
         return;
       }
       try {
-        const trace = engine.trace(message.request.source, message.request.stdin);
+        const trace = engine.trace(message.request.source, message.request.stdin ?? "");
         workerScope.postMessage({ type: "trace-result", id: message.id, trace });
       } catch (e: unknown) {
         workerScope.postMessage({ type: "error", id: message.id, message: errorMessage(e) });

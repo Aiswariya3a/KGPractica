@@ -296,8 +296,25 @@ Do not trust a renderer's claimed score. Recompute objective scoring in the appl
     - The view shows the code with the next line (→) and the line that just ran (✓), both also in text. Beside it: frames (functions and classes in the global frame collapsed), objects, and output.
     - Changed variables and objects are outlined and marked in text. References are links to their object, with arrows drawn over them as decoration only.
     - Captions describe what the previous line did, for example "Line 3 ran: `total` becomes 15."
-  - **Registry.** `interactive` blocks resolve through `VIZ_REGISTRY`, loading `visualizations/<id>.json` through `get_visualization_data`. A test checks that every registered visualization is in Rust's supported list.
-- **Not yet:** `viz:dsa@1`, `viz:sql-steps@1` and `viz:regex@1` (next parts of Phase 6b). `sql trace` blocks and those `interactive` types show a visible notice until then.
+  - **`viz:sql-steps@1`** (`src/runtime/sql/clauses.ts`, `steps.ts`):
+    - A small tokenizer splits one statement into its top-level clauses. It skips strings, quoted names, comments and parentheses.
+    - For a `SELECT`, the SQL worker runs one derived query per stage on a fresh copy of the dataset:
+      - FROM/JOIN rows;
+      - WHERE, with each row kept or removed;
+      - GROUP BY, numbering groups with `DENSE_RANK`;
+      - HAVING, with each group kept or removed;
+      - the SELECT list, then ORDER BY, then LIMIT.
+    - For `INSERT`/`UPDATE`/`DELETE`, the table before and after, with rows matched by rowid and marked added, changed or removed.
+    - CTEs, set operations, window functions, and stages that can't be derived fall back to the result plus `EXPLAIN QUERY PLAN`, with a note saying why. Several statements are refused with "Visualize one statement at a time."
+    - The real query runs first, so errors read as the learner wrote them. Tables show at most 200 rows, with the full count, and every row's status is written in words.
+    - Entry points: ```` ```sql trace dataset="…" ```` blocks, `interactive` sql-steps, the coder's Visualize tab for SQL, and "See the query step by step" in `sql-query` activities.
+  - **`viz:dsa@1`** (`src/viz/dsa/`):
+    - Arrays, stacks and queues are cells with indexes and named pointers. Linked lists are followed from the head, with cycles and unlinked nodes stated. Hash maps are tables.
+    - Binary trees and graphs are SVG drawings, each with a text outline or adjacency list. Highlights mark changed elements in text as well.
+    - Authored steps come from `interactive` dsa blocks with the author's captions.
+    - A Python trace can show its lists, dicts, `next`-linked objects and `left`/`right` trees as structures, through the "Show … as data structures" checkbox.
+  - **Registry.** `interactive` blocks resolve through `VIZ_REGISTRY` (python-trace, sql-steps, dsa), loading `visualizations/<id>.json` through `get_visualization_data`. A test checks that every registered visualization is in Rust's supported list.
+- **Not yet:** `viz:regex@1` (the last part of Phase 6b). `interactive` regex blocks show a visible notice until then.
 
 ## 8. Code execution
 
