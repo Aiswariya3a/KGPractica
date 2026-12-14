@@ -4,6 +4,15 @@ import { useEffect, useId, useState } from "react";
 export const MERMAID_MAX_CHARS = 10_000;
 export const MERMAID_MAX_NODES = 200;
 
+/**
+ * Mermaid drops a raw `<` or `>` from label text (it treats them as markup), so a label like
+ * `"marks >= 90?"` rendered as `marks = 90?`. Inside double-quoted labels only, they are
+ * rewritten to Mermaid's own entity codes; arrows such as `-->` are outside quotes and untouched.
+ */
+export function escapeLabelBrackets(source: string): string {
+  return source.replace(/"[^"\n]*"/g, (label) => label.replace(/</g, "#lt;").replace(/>/g, "#gt;"));
+}
+
 type State =
   { status: "loading" } | { status: "ready"; svg: string } | { status: "error"; message: string };
 
@@ -29,7 +38,7 @@ export function MermaidDiagram({ source }: { source: string }) {
         flowchart: { htmlLabels: false },
         maxTextSize: MERMAID_MAX_CHARS,
       });
-      const { svg } = await mermaid.render(id, source);
+      const { svg } = await mermaid.render(id, escapeLabelBrackets(source));
       const clean = DOMPurify.sanitize(svg, { USE_PROFILES: { svg: true, svgFilters: true } });
       const nodes = new DOMParser()
         .parseFromString(clean, "image/svg+xml")

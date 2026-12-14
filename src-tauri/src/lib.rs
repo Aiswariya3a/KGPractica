@@ -102,3 +102,21 @@ pub fn run() {
         .run(tauri::generate_context!())
         .expect("error while running KGPractica");
 }
+
+#[cfg(test)]
+mod security_config_tests {
+    /// `freezePrototype` freezes `Object.prototype` in the webview. Mermaid (via d3) and other
+    /// renderers assign properties such as `valueOf` on their own objects, which then throws, so
+    /// every diagram failed in the real window while jsdom tests passed. Untrusted content never
+    /// runs as JavaScript (CSP, sanitized Markdown, sandboxed workers), so the freeze is not
+    /// needed; keep it off.
+    #[test]
+    fn prototype_is_not_frozen_because_renderers_need_it() {
+        let conf: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri.conf.json");
+        assert_eq!(
+            conf["app"]["security"]["freezePrototype"],
+            serde_json::json!(false)
+        );
+    }
+}
