@@ -4,7 +4,7 @@ import {
   BookIcon,
   BuildIcon,
   HomeIcon,
-  SaveIcon,
+  CheckIcon,
   SettingsIcon,
   TargetIcon,
   TrophyIcon,
@@ -73,33 +73,35 @@ export function Shell({
   return (
     <div className="app">
       <header className="topbar">
-        <NavLink to={routes.home} className="brand" aria-label="KGPractica home">
-          <span className="brand-mark" aria-hidden="true">
-            K
-          </span>
-          <span className="brand-name">KGPractica</span>
-        </NavLink>
-        <nav className="topnav" aria-label="Main">
-          <ul>
-            {sections.map(({ path, label, Icon }) => (
-              <li key={path}>
-                <NavLink to={path}>
-                  <Icon />
-                  {label}
-                </NavLink>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <div className="topbar-end">
-          <span className="saved-pill" title="Your progress is saved on this computer">
-            <SaveIcon />
-            Saved on this computer
-          </span>
-          <NavLink to={routes.settings} className="topbar-settings">
-            <SettingsIcon />
-            Settings
+        <div className="topbar-inner">
+          <NavLink to={routes.home} className="brand" aria-label="KGPractica home">
+            <span className="brand-mark" aria-hidden="true">
+              K
+            </span>
+            <span className="brand-name">KGPractica</span>
           </NavLink>
+          <nav className="topnav" aria-label="Main">
+            <ul>
+              {sections.map(({ path, label, Icon }) => (
+                <li key={path}>
+                  <NavLink to={path}>
+                    <Icon />
+                    {label}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <div className="topbar-end">
+            <span className="saved-status" title="Your progress is saved on this computer">
+              <CheckIcon />
+              Saved<span className="visually-hidden"> on this computer</span>
+            </span>
+            <NavLink to={routes.settings} className="topbar-settings">
+              <SettingsIcon />
+              Settings
+            </NavLink>
+          </div>
         </div>
       </header>
       <main className="app-main">

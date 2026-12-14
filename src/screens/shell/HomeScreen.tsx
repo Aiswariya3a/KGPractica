@@ -9,7 +9,15 @@ import { getAppUpdateStatus, githubStatus } from "../../ipc/commands";
 import { CourseCover } from "../../ui/components/CourseCover";
 import { ProgressBar } from "../../ui/components/ProgressBar";
 import { StatusBadge } from "../../ui/components/StatusBadge";
-import { ArrowRightIcon, LayersIcon, PlusIcon } from "../../ui/icons";
+import {
+  ArrowRightIcon,
+  BookIcon,
+  InfoIcon,
+  LayersIcon,
+  PlusIcon,
+  StarIcon,
+  TrophyIcon,
+} from "../../ui/icons";
 import { getStudentProfile } from "../../ipc/commands";
 import { useOutline } from "../lesson/useOutline";
 import { useCourseOutcome } from "../progress/SkillsScreen";
@@ -52,8 +60,6 @@ function ContinueCard({ course }: { course: InstalledCourse }) {
   const progress = useCourseProgress(course.content_id);
   const goal = useCourseOutcome(course.content_id);
   const step = progress.data ? nextStep(progress.data.next) : null;
-  const earned = (progress.data?.achievements ?? []).filter((a) => a.earned_at !== null);
-  const skills = goal.data?.skills.length ?? 0;
   return (
     <section className="continue-card" aria-labelledby="continue-title">
       <CourseCover id={course.content_id} title={course.title} className="continue-cover" />
@@ -68,24 +74,6 @@ function ContinueCard({ course }: { course: InstalledCourse }) {
               {step?.text ?? "You have completed every module of this course. Well done!"}
             </p>
             <ProgressBar percent={coursePercent(progress.data)} label="Course progress" />
-            <p className="continue-stats">
-              {skills > 0 && (
-                <>
-                  You can do {goal.data?.skills_can_do} of {skills} skills.{" "}
-                </>
-              )}
-              {progress.data.xp} XP (points for practice)
-              {progress.data.frozen_xp > 0 && (
-                <span className="muted">
-                  {" "}
-                  (<s>{progress.data.frozen_xp} XP</s> frozen, see the note about your work)
-                </span>
-              )}
-              {" · "}
-              <Link to={routes.achievements}>
-                {earned.length} {earned.length === 1 ? "badge" : "badges"}
-              </Link>
-            </p>
           </>
         )}
       </div>
@@ -187,6 +175,10 @@ export function HomeScreen({
   // The name the student gave at setup (ADR-0021), else their GitHub name.
   const name =
     profile.data?.profile?.name.trim().split(/\s+/)[0] ?? github.data?.account?.login ?? null;
+  const earned = (progress.data?.achievements ?? [])
+    .filter((a) => a.earned_at !== null)
+    .sort((a, b) => (a.earned_at ?? "").localeCompare(b.earned_at ?? ""));
+  const latest = earned.at(-1);
   const list = courses?.courses ?? [course];
 
   return (
@@ -200,63 +192,100 @@ export function HomeScreen({
 
       <ContinueCard course={course} />
 
-      {list.length > 1 ? (
-        <section aria-labelledby="courses-title">
-          <h2 id="courses-title" className="section-title">
-            My courses
+      {progress.data && (
+        <section aria-labelledby="progress-title">
+          <h2 id="progress-title" className="section-title">
+            Your progress
           </h2>
-          <ul className="course-grid">
-            {list.map((c) => (
-              <CourseCard
-                key={c.content_id}
-                course={c}
-                active={c.content_id === course.content_id}
-                onOpen={() => {
-                  if (c.content_id !== course.content_id) onSelectCourse?.(c.content_id);
-                  void navigate(routes.course);
-                }}
-              />
-            ))}
-            {onAddCourse && (
-              <li className="course-card course-card-add">
-                <button type="button" className="add-course" onClick={onAddCourse}>
-                  <span className="add-icon">
-                    <PlusIcon />
+          <ul className="stat-grid">
+            <li className="stat">
+              <span className="stat-icon tone-info">
+                <StarIcon />
+              </span>
+              <span className="stat-value">{progress.data.xp}</span>
+              <span className="stat-label">
+                XP, points for practice
+                {progress.data.frozen_xp > 0 && (
+                  <span className="muted">
+                    {" "}
+                    (<s>{progress.data.frozen_xp} XP</s> frozen, see the note about your work)
                   </span>
-                  Add a course
-                  <span className="muted">Paste a course address from your trainer</span>
-                </button>
-              </li>
-            )}
+                )}
+              </span>
+            </li>
+            <li className="stat">
+              <span className="stat-icon tone-success">
+                <BookIcon />
+              </span>
+              <span className="stat-value">
+                {progress.data.completed_modules} of {progress.data.modules.length}
+              </span>
+              <span className="stat-label">
+                <Link to={routes.course}>Modules complete</Link>
+              </span>
+            </li>
+            <li className="stat">
+              <span className="stat-icon tone-warning">
+                <TrophyIcon />
+              </span>
+              <span className="stat-value">{earned.length}</span>
+              <span className="stat-label">
+                {latest ? (
+                  <>
+                    Badges · latest <Link to={routes.achievements}>{latest.title}</Link>
+                  </>
+                ) : (
+                  "Badges. Pass your first task to earn one."
+                )}
+              </span>
+            </li>
           </ul>
         </section>
-      ) : (
-        onAddCourse && (
-          <p className="add-course-line">
-            <button type="button" className="btn btn-ghost" onClick={onAddCourse}>
-              <PlusIcon /> Add another course
-            </button>
-            <span className="muted">Your trainer gives you the course address.</span>
-          </p>
-        )
       )}
 
-      <section aria-labelledby="status-title" className="status-strip">
-        <h2 id="status-title" className="visually-hidden">
-          Status
+      <section aria-labelledby="courses-title">
+        <h2 id="courses-title" className="section-title">
+          My courses
         </h2>
-        <ul>
-          <li>
-            <span className="muted">
-              Send your work to your trainer from <Link to={routes.submissions}>Submissions</Link>.
-            </span>
-          </li>
-          <li>
-            <Link to={routes.help}>How KGPractica works</Link>
-          </li>
-          <AppUpdateStatus />
+        <ul className="course-grid">
+          {list.map((c) => (
+            <CourseCard
+              key={c.content_id}
+              course={c}
+              active={c.content_id === course.content_id}
+              onOpen={() => {
+                if (c.content_id !== course.content_id) onSelectCourse?.(c.content_id);
+                void navigate(routes.course);
+              }}
+            />
+          ))}
+          {onAddCourse && (
+            <li className="course-card course-card-add">
+              <button type="button" className="add-course" onClick={onAddCourse}>
+                <span className="add-icon">
+                  <PlusIcon />
+                </span>
+                Add a course
+                <span className="muted">Paste a course address from your trainer</span>
+              </button>
+            </li>
+          )}
         </ul>
       </section>
+
+      <footer className="home-footer">
+        <p className="muted">
+          Send your work to your trainer from <Link to={routes.submissions}>Submissions</Link>.
+        </p>
+        <ul>
+          <AppUpdateStatus />
+          <li>
+            <Link to={routes.help} className="help-link">
+              <InfoIcon /> How KGPractica works
+            </Link>
+          </li>
+        </ul>
+      </footer>
     </div>
   );
 }

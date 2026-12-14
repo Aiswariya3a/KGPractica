@@ -192,9 +192,13 @@ describe("Home", () => {
       "aria-valuenow",
       "33",
     );
-    // One plain line instead of number tiles.
-    expect(screen.getByText(/120 XP \(points for practice\)/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "2 badges" })).toHaveAttribute("href", "/achievements");
+    expect(screen.getByText("1 of 3")).toBeInTheDocument();
+    expect(screen.getByText("120")).toBeInTheDocument();
+    expect(screen.getByText("XP, points for practice")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Module complete" })).toHaveAttribute(
+      "href",
+      "/achievements",
+    );
     expect((await axe(container)).violations).toEqual([]);
   });
 

@@ -18,7 +18,8 @@ A light, airy learning workspace in the KiTE college colours (PRODUCT.md): white
 
 - **Light, not bold.** Large areas (the course banner, the continue card, goal and story cards, Learn cards) use `--gradient-wash`: white fading to a pale lavender and pale sky. Never a dark banner over the content.
 - **Gradients belong on white.** Progress bars use `--gradient-progress` (navy to a lighter indigo). No teal, no violet, no gradient text.
-- **No template decoration.** No uppercase letter-spaced labels above headings (labels are sentence case and introduce a sentence, never a heading), no coloured stripe down one side of a card, no rows of identical icon tiles, no emoji as icons.
+- **No template decoration.** No uppercase letter-spaced labels above headings (labels are sentence case and introduce a sentence, never a heading), no coloured stripe down one side of a card, no emoji as icons. Home's three progress tiles are the one deliberate exception: the trainer asked for them back, because the numbers are what students scan for.
+- **One rich colour block per screen.** Course covers are a navy-to-indigo gradient with white initials, on white cards. Pale-on-pale reads as a missing image.
 
 - **Theme:** Light by default. Settings → Display offers **Light**, **Dark**, and **Same as my computer**. Dark uses deep navy surfaces with the same roles, and a blue-leaning navy (`#4a5bd4`, text `#a9b4ff`) for actions, never violet. Higher-contrast variants exist for both.
 - Base surfaces: page `#f8f8fc`, cards white with a subtle border and soft shadow.
@@ -33,7 +34,7 @@ A light, airy learning workspace in the KiTE college colours (PRODUCT.md): white
 - Icons: simple line icons, always decorative next to visible text.
 - Motion: short transitions for navigation and feedback; respect reduced-motion settings.
 
-The course page is a path of levels (ADR-0025); lessons use a contents sidebar and an article. The brand, colors and wording are KGPractica's own. Home leads with the next step and the course goal in one card, with progress as one plain sentence; the course grid appears only with more than one course.
+The course page is a path of levels (ADR-0025); lessons use a contents sidebar and an article. The brand, colors and wording are KGPractica's own. Home is described in §4.
 
 Do not use color alone to communicate correctness, status, or progress. Maintain WCAG 2.2 AA contrast targets for text and controls.
 
@@ -61,11 +62,13 @@ Primary navigation is a top bar (KGPractica mark, then the links below, a "Saved
 - The course opens only once the fork is linked. A failed fork keeps the course installed and offers Try again; a course without a fork opens on "Finish setting up", which creates the fork only when the learner asks.
 
 ### Home dashboard ("My learning")
-- A greeting with the learner's GitHub name.
-- A **Continue learning** card: course cover, the next step in words, course progress, and one button that resumes the next incomplete lesson/activity/checkpoint.
-- Progress tiles: XP, modules complete, badges (with the latest one).
-- **My courses**: one card per installed course with cover, level, module count, estimated time, progress bar, and Start / Resume / Review; the last card adds a course.
-- Clear offline/local-save indicator.
+The page fills the first screen at 1366×768 in three bands, then a footer row:
+- A greeting with the name the learner gave at setup (their GitHub name only as a fallback).
+- **Continue card** (white): the navy course cover, the course title, its goal, the next step in words ("Next: level 4 of …"), course progress, and one **Continue** button. Text keeps a readable width (46rem); at 1100px and below the button sits under the text.
+- **Your progress**: three tiles with display-size numbers: XP (points for practice), modules complete (links to the course), badges with the latest one.
+- **My courses**: one card per installed course (cover, module count, time, level, progress, Start / Resume / Review), and an **Add a course** card.
+- **Footer row** above a thin rule: where to send work (Submissions), any app update, and "How KGPractica works".
+- The top bar shows a quiet "Saved" with a green tick at every width (the local-save indicator).
 - If an integrity flag exists (ADR-0014), a banner that cannot be dismissed states factually what was detected, when, and which assessments are void and must be retaken.
 - Separate GitHub status: not connected, connected, pending submission, or up to date.
 - App update status must not be confused with content update status.
