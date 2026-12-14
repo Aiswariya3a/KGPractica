@@ -10,6 +10,10 @@ Releases are built by `.github/workflows/release.yml` when a maintainer pushes a
    - `TAURI_SIGNING_PRIVATE_KEY`: the contents of `kgpractica-updater.key`.
    - `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: its password.
    - Optional macOS signing and notarization: `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`. Without them macOS shows an "unidentified developer" warning.
+     - Leave **all** of them unset to build unsigned. Signing starts as soon as `APPLE_CERTIFICATE` has any value.
+     - `APPLE_CERTIFICATE` is the **base64 text** of a "Developer ID Application" certificate exported from Keychain Access as `.p12` (certificate and private key). Encode it on macOS with `base64 -i certificate.p12 | pbcopy`, or in PowerShell with `[Convert]::ToBase64String([IO.File]::ReadAllBytes("certificate.p12")) | Set-Clipboard`, and paste the result.
+     - `APPLE_CERTIFICATE_PASSWORD` is the password chosen when exporting the `.p12`.
+     - "SecKeychainItemImport: Unable to decode the provided data" in the macOS job means one of these two is wrong.
 4. **Environment variables** (public, compiled into the app):
    - `KGPRACTICA_UPDATER_PUBLIC_KEY`: the public key from step 1 (`kgpractica-updater.key.pub`).
    - `KGPRACTICA_GITHUB_CLIENT_ID`: the GitHub OAuth App client id ([how to register it](github-oauth-app.md)). Required: without it, setup cannot finish (ADR-0019).
