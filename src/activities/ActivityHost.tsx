@@ -15,6 +15,7 @@ import { common } from "./guards";
 import { featureId } from "./registry";
 import type { ActivityRegistry } from "./registry";
 import { rubricOf } from "./renderers/FreeText";
+import { CheckCircleIcon, CheckIcon, LightbulbIcon, XCircleIcon } from "../ui/icons";
 
 type Phase =
   | { kind: "answering" }
@@ -25,6 +26,22 @@ type Phase =
   | { kind: "reviewed"; result: AttemptResult };
 
 const HINT_COST = "Each hint you open lowers the XP for your first pass by 10% (never below half).";
+
+/** Plain names for the activity types, shown as a chip above each question. */
+export const TYPE_LABEL: Record<string, string> = {
+  "multiple-choice": "Multiple choice",
+  "multi-select": "Select all that apply",
+  "fill-blanks": "Fill in the blanks",
+  matching: "Matching",
+  ordering: "Put in order",
+  "predict-output": "Predict the output",
+  "free-text": "Written answer",
+  code: "Code",
+  debugging: "Find the bug",
+  "sql-query": "SQL query",
+  regex: "Regular expression",
+  tdd: "Write the tests",
+};
 
 function isAppError(e: unknown): e is AppError {
   return typeof e === "object" && e !== null && "code" in e && "message" in e;
@@ -172,6 +189,14 @@ export function ActivityHost({
 
   return (
     <article className="activity" aria-labelledby={`${idPrefix}-title`}>
+      <p className="activity-kicker">
+        <span className="type-chip">{TYPE_LABEL[activity.type] ?? "Activity"}</span>
+        {activity.progress.passed && (
+          <span className="type-chip chip-success">
+            <CheckIcon /> Passed before
+          </span>
+        )}
+      </p>
       <h2 id={`${idPrefix}-title`}>{info.title ?? "Practice"}</h2>
       <div className="activity-prompt">
         <LessonMarkdown markdown={info.prompt} />
@@ -200,15 +225,17 @@ export function ActivityHost({
         <section className="hints" aria-label="Hints">
           {info.hints.slice(0, hintsShown).map((hint, i) => (
             <div key={i} className="hint">
-              <p className="hint-title">Hint {i + 1}</p>
+              <p className="hint-title">
+                <LightbulbIcon /> Hint {i + 1}
+              </p>
               <LessonMarkdown markdown={hint} />
             </div>
           ))}
           {hintsShown < info.hints.length && (
-            <p>
+            <p className="hint-ask">
               <Button variant="ghost" onClick={() => setHintsShown((n) => n + 1)}>
-                Show hint {hintsShown + 1} of {info.hints.length}
-              </Button>{" "}
+                <LightbulbIcon /> Show hint {hintsShown + 1} of {info.hints.length}
+              </Button>
               <span className="muted">{HINT_COST}</span>
             </p>
           )}
@@ -326,14 +353,20 @@ function ResultSummary({
       role="status"
       aria-live="polite"
     >
-      <h3 ref={headingRef} tabIndex={-1}>
-        <span aria-hidden="true">{outcome.passed ? "✓ " : "↻ "}</span>
-        {heading}
-      </h3>
-      <p>
-        {detail}
-        {!outcome.passed && " Look at the marked items, then try again. Every try is saved."}
-      </p>
+      <div className="result-head">
+        <span className="result-icon">
+          {outcome.passed ? <CheckCircleIcon /> : <XCircleIcon />}
+        </span>
+        <div>
+          <h3 ref={headingRef} tabIndex={-1}>
+            {heading}
+          </h3>
+          <p>
+            {detail}
+            {!outcome.passed && " Look at the marked items, then try again. Every try is saved."}
+          </p>
+        </div>
+      </div>
       <p className="btn-row">
         {xp > 0 && <StatusBadge tone="success">{`+${String(xp)} XP`}</StatusBadge>}
         {outcome.activity_mastered && <StatusBadge tone="info">Mastered</StatusBadge>}
@@ -342,7 +375,9 @@ function ResultSummary({
       <MilestoneList milestones={result.milestones} />
       {result.explanations.length > 0 && (
         <div className="explanations">
-          <h4>Explanation</h4>
+          <h4>
+            <LightbulbIcon /> Explanation
+          </h4>
           {result.explanations.map((text, i) => (
             <LessonMarkdown key={i} markdown={text} />
           ))}

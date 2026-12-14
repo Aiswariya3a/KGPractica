@@ -4,7 +4,15 @@ import { common, items } from "../guards";
 import type { Common, Item } from "../guards";
 import { defineRenderer } from "../registry";
 import type { RendererProps } from "../types";
-import { feedbackFor, Mark } from "./shared";
+import { feedbackFor, LETTERS, Mark } from "./shared";
+
+function tileClass(selected: boolean, correct: boolean | undefined): string {
+  let c = "choice choice-tile";
+  if (selected) c += " is-selected";
+  if (correct === true) c += " is-correct";
+  if (correct === false) c += " is-wrong";
+  return c;
+}
 
 interface ChoiceData extends Common {
   options: Item[];
@@ -21,8 +29,8 @@ function SingleChoice({ data, idPrefix, disabled, feedback, onChange }: Renderer
   return (
     <fieldset className="choices" disabled={disabled}>
       <legend className="visually-hidden">Choose one answer</legend>
-      {data.options.map((o) => (
-        <div key={o.id} className="choice">
+      {data.options.map((o, i) => (
+        <div key={o.id} className={tileClass(selected === o.id, feedbackFor(feedback, o.id))}>
           <input
             type="radio"
             id={`${idPrefix}-${o.id}`}
@@ -33,6 +41,9 @@ function SingleChoice({ data, idPrefix, disabled, feedback, onChange }: Renderer
               onChange({ kind: "choice", selected: o.id });
             }}
           />
+          <span className="choice-letter" aria-hidden="true">
+            {LETTERS[i]}
+          </span>
           <label htmlFor={`${idPrefix}-${o.id}`}>
             <InlineMarkdown>{o.text}</InlineMarkdown>
           </label>
@@ -56,14 +67,17 @@ function MultiChoice({ data, idPrefix, disabled, feedback, onChange }: RendererP
     <fieldset className="choices" disabled={disabled}>
       <legend className="visually-hidden">Choose every answer that applies</legend>
       <p className="muted">Select all that apply.</p>
-      {data.options.map((o) => (
-        <div key={o.id} className="choice">
+      {data.options.map((o, i) => (
+        <div key={o.id} className={tileClass(selected.includes(o.id), feedbackFor(feedback, o.id))}>
           <input
             type="checkbox"
             id={`${idPrefix}-${o.id}`}
             checked={selected.includes(o.id)}
             onChange={() => toggle(o.id)}
           />
+          <span className="choice-letter" aria-hidden="true">
+            {LETTERS[i]}
+          </span>
           <label htmlFor={`${idPrefix}-${o.id}`}>
             <InlineMarkdown>{o.text}</InlineMarkdown>
           </label>

@@ -204,6 +204,11 @@ describe("Assessment screen", () => {
     expect(result).toHaveFocus();
     expect(screen.getByText("You scored 50% (10 of 20 points).")).toBeInTheDocument();
     expect(screen.getByText(/q2: 0 of 10 points/)).toHaveTextContent("(no answer)");
+    // The ring repeats the written score, so screen readers skip it.
+    const ring = document.querySelector("svg.score-ring");
+    expect(ring).toHaveAttribute("aria-hidden", "true");
+    expect(ring).toHaveTextContent("50%");
+    expect(screen.getByText(/Pass mark \d+%\./)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try the assessment again" })).toBeInTheDocument();
   });
 

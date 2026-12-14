@@ -127,6 +127,11 @@ describe("ActivityHost", () => {
     const status = await screen.findByRole("status");
     expect(status).toHaveTextContent("Not yet");
     expect(screen.getByText("Not correct")).toBeInTheDocument();
+    // The chosen tile is marked in words and by its border, never color alone.
+    const wrongTile = screen.getByRole("radio", { name: "1total" }).closest(".choice-tile");
+    expect(wrongTile).toHaveClass("is-wrong");
+    expect(wrongTile).toHaveTextContent("B");
+    expect(screen.getByText("Multiple choice")).toBeInTheDocument();
     expect(screen.queryByText("Names start with a letter.")).toBeNull();
     expect(calls[0]).toMatchObject({
       contentId: "py",

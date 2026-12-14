@@ -27,12 +27,13 @@ import { Button } from "../../ui/components/Button";
 import { StateView } from "../../ui/components/StateView";
 import { useOutline } from "../lesson/useOutline";
 
-function statusText(p: ActivityProgress): { icon: string; text: string } {
-  if (p.mastered) return { icon: "★", text: "Mastered" };
-  if (p.passed) return { icon: "✓", text: "Passed" };
-  if (p.awaiting_review !== null) return { icon: "✎", text: "Needs your self-review" };
-  if (p.attempts > 0) return { icon: "↻", text: "Tried" };
-  return { icon: "○", text: "Not started" };
+function statusText(p: ActivityProgress): { icon: string; text: string; tone: string } {
+  if (p.mastered) return { icon: "★", text: "Mastered", tone: "mastered" };
+  if (p.passed) return { icon: "✓", text: "Passed", tone: "passed" };
+  if (p.awaiting_review !== null)
+    return { icon: "✎", text: "Needs your self-review", tone: "review" };
+  if (p.attempts > 0) return { icon: "↻", text: "Tried", tone: "tried" };
+  return { icon: "", text: "Not started", tone: "new" };
 }
 
 function titleOf(activity: ActivityView, index: number): string {
@@ -170,51 +171,71 @@ function PracticeView({
   if (!current) return null;
   const done = list.filter((a) => a.progress.passed).length;
 
+  const percent = Math.round((done / list.length) * 100);
   return (
-    <div className="practice-layout">
-      <nav className="practice-nav" aria-label="Activities">
-        <p className="toc-title">
-          {done} of {list.length} passed
-        </p>
-        <ol>
-          {list.map((a, i) => {
-            const status = statusText(a.progress);
-            return (
-              <li key={a.id}>
-                <button
-                  type="button"
-                  className="practice-step"
-                  aria-current={i === index ? "step" : undefined}
-                  onClick={() => setChosen(i)}
-                >
-                  <span aria-hidden="true">{status.icon} </span>
-                  {titleOf(a, i)}
-                  <span className="visually-hidden">, {status.text}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-      </nav>
-      <div className="practice-main">
-        <p className="muted">
-          <Link to={routes.lesson(moduleId)}>{data.module_title}</Link> / Activity {index + 1} of{" "}
-          {list.length}
-        </p>
-        <LessonContext.Provider value={context}>
-          <CoderServicesContext.Provider value={coder}>
-            <ActivityHost
-              key={current.id}
-              contentId={contentId}
-              moduleId={moduleId}
-              activity={current}
-              registry={activityRegistry}
-              onProgress={onProgress}
-              onNext={index + 1 < list.length ? () => setChosen(index + 1) : undefined}
-            />
-          </CoderServicesContext.Provider>
-        </LessonContext.Provider>
-      </div>
+    <div className="practice">
+      <header className="practice-head">
+        <div className="practice-head-row">
+          <div>
+            <p className="eyebrow">
+              Practice · <Link to={routes.lesson(moduleId)}>{data.module_title}</Link>
+            </p>
+            <p className="practice-count">
+              Activity {index + 1} of {list.length}
+            </p>
+          </div>
+          <p className="practice-done">
+            <strong>{done}</strong> of {list.length} passed
+          </p>
+        </div>
+        <nav className="practice-steps" aria-label="Activities">
+          <ol style={{ ["--steps" as string]: String(list.length) }}>
+            {list.map((a, i) => {
+              const status = statusText(a.progress);
+              const title = titleOf(a, i);
+              return (
+                <li key={a.id}>
+                  <button
+                    type="button"
+                    className={`practice-seg seg-${status.tone}`}
+                    aria-current={i === index ? "step" : undefined}
+                    title={`${String(i + 1)}. ${title}: ${status.text}`}
+                    onClick={() => setChosen(i)}
+                  >
+                    <span aria-hidden="true">{status.icon || i + 1}</span>
+                    <span className="visually-hidden">
+                      {title}, {status.text}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </nav>
+        <div
+          className="practice-meter"
+          role="progressbar"
+          aria-label="Practice passed"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percent}
+        >
+          <span style={{ width: `${String(percent)}%` }} />
+        </div>
+      </header>
+      <LessonContext.Provider value={context}>
+        <CoderServicesContext.Provider value={coder}>
+          <ActivityHost
+            key={current.id}
+            contentId={contentId}
+            moduleId={moduleId}
+            activity={current}
+            registry={activityRegistry}
+            onProgress={onProgress}
+            onNext={index + 1 < list.length ? () => setChosen(index + 1) : undefined}
+          />
+        </CoderServicesContext.Provider>
+      </LessonContext.Provider>
     </div>
   );
 }

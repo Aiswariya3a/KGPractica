@@ -135,7 +135,12 @@ describe("Practice", () => {
     expect(await screen.findByRole("heading", { name: "Types" })).toBeInTheDocument();
     expect(screen.getByText(/Activity 2 of 3/)).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "Activities" });
-    expect(nav).toHaveTextContent("1 of 3 passed");
+    const head = nav.closest("header") as HTMLElement;
+    expect(head).toHaveTextContent("1 of 3 passed");
+    const meter = within(head).getByRole("progressbar", { name: "Practice passed" });
+    expect(meter).toHaveAttribute("aria-valuenow", "33");
+    // The kind of question is named before it.
+    expect(screen.getByText("Multiple choice")).toBeInTheDocument();
     expect(within(nav).getByRole("button", { name: "Types, Not started" })).toHaveAttribute(
       "aria-current",
       "step",
@@ -145,7 +150,8 @@ describe("Practice", () => {
     await userEvent.click(screen.getByRole("radio", { name: "int" }));
     await userEvent.click(screen.getByRole("button", { name: "Check answer" }));
     expect(await screen.findByText("+25 XP")).toBeInTheDocument();
-    expect(nav).toHaveTextContent("2 of 3 passed");
+    expect(head).toHaveTextContent("2 of 3 passed");
+    expect(meter).toHaveAttribute("aria-valuenow", "67");
     expect(within(nav).getByRole("button", { name: "Types, Passed" })).toBeInTheDocument();
     // Progress comes from the result: the list is not fetched again (no reshuffle).
     expect(calls.filter((c) => c === "get_module_activities")).toHaveLength(1);

@@ -7,6 +7,7 @@ import type { CoderServices } from "../../activities/coder/services";
 import { common, isObj, rubric } from "../../activities/guards";
 import { describeError } from "../../app/errors";
 import { routes } from "../../app/routes";
+import { CheckCircleIcon, CircleIcon, PlayIcon, QuizIcon, XCircleIcon } from "../../ui/icons";
 import type { AppError } from "../../ipc/bindings/AppError";
 import type { AssessmentResult } from "../../ipc/bindings/AssessmentResult";
 import type { AssessmentView } from "../../ipc/bindings/AssessmentView";
@@ -112,34 +113,49 @@ function Intro({
   const [confirm, setConfirm] = useState(false);
   const timed = view.effective_limit_seconds !== null;
   return (
-    <section className="card" aria-labelledby="intro-title">
-      <h2 id="intro-title">About this assessment</h2>
-      <p>{view.description}</p>
-      <dl className="dl-grid">
-        <dt>Questions</dt>
-        <dd>{view.question_count}</dd>
-        <dt>To pass</dt>
-        <dd>{view.passing_percent}% or more</dd>
-        <dt>Time</dt>
-        <dd>
-          {view.time_limit_minutes === null
-            ? "No time limit"
-            : view.effective_limit_seconds === null
-              ? `No time limit (your time accommodation removes the ${String(view.time_limit_minutes)}-minute limit)`
-              : view.multiplier_percent !== null && view.multiplier_percent !== 100
-                ? `${minutes(view.effective_limit_seconds)} (${String(view.time_limit_minutes)} minutes with your ${String(view.multiplier_percent / 100)}× time accommodation)`
-                : minutes(view.effective_limit_seconds)}
-        </dd>
-        <dt>Attempts</dt>
-        <dd>
-          {view.attempts_used} used
-          {view.attempt_limit === null ? ", no limit" : ` of ${String(view.attempt_limit)}`}
-        </dd>
+    <section className="card quiz-intro" aria-labelledby="intro-title">
+      <div className="quiz-intro-head">
+        <span className="quiz-intro-icon">
+          <QuizIcon />
+        </span>
+        <div>
+          <h2 id="intro-title">About this assessment</h2>
+          <p>{view.description}</p>
+        </div>
+      </div>
+      <dl className="fact-grid">
+        <div>
+          <dt>Questions</dt>
+          <dd>{view.question_count}</dd>
+        </div>
+        <div>
+          <dt>To pass</dt>
+          <dd>{view.passing_percent}% or more</dd>
+        </div>
+        <div>
+          <dt>Time</dt>
+          <dd>
+            {view.time_limit_minutes === null
+              ? "No time limit"
+              : view.effective_limit_seconds === null
+                ? `No time limit (your time accommodation removes the ${String(view.time_limit_minutes)}-minute limit)`
+                : view.multiplier_percent !== null && view.multiplier_percent !== 100
+                  ? `${minutes(view.effective_limit_seconds)} (${String(view.time_limit_minutes)} minutes with your ${String(view.multiplier_percent / 100)}× time accommodation)`
+                  : minutes(view.effective_limit_seconds)}
+          </dd>
+        </div>
+        <div>
+          <dt>Attempts</dt>
+          <dd>
+            {view.attempts_used} used
+            {view.attempt_limit === null ? ", no limit" : ` of ${String(view.attempt_limit)}`}
+          </dd>
+        </div>
         {view.best_percent !== null && (
-          <>
+          <div>
             <dt>Best score</dt>
             <dd>{view.best_percent}%</dd>
-          </>
+          </div>
         )}
       </dl>
       {timed && (
@@ -158,7 +174,7 @@ function Intro({
             disabled={starting}
             onClick={() => (timed ? setConfirm(true) : onStart())}
           >
-            {starting ? "Starting…" : "Start the assessment"}
+            <PlayIcon /> {starting ? "Starting…" : "Start the assessment"}
           </Button>
         </div>
       )}
@@ -403,7 +419,7 @@ function InProgress({
   return (
     <div className="assessment">
       <div className="assessment-bar">
-        <span>
+        <span className="assessment-count">
           Question {index + 1} of {session.questions.length} · {answered.size} answered
         </span>
         {session.deadline && <Timer deadline={session.deadline} onExpire={() => void finish()} />}
@@ -414,7 +430,7 @@ function InProgress({
             <li key={q.activity.id}>
               <button
                 type="button"
-                className="practice-step"
+                className={`q-dot${answered.has(q.activity.id) ? " is-answered" : ""}`}
                 aria-current={i === index ? "step" : undefined}
                 onClick={() => setIndex(i)}
               >
@@ -422,7 +438,6 @@ function InProgress({
                 <span className="visually-hidden">
                   {answered.has(q.activity.id) ? ", answered" : ", not answered"}
                 </span>
-                <span aria-hidden="true">{answered.has(q.activity.id) ? " ✓" : ""}</span>
               </button>
             </li>
           ))}
@@ -448,7 +463,7 @@ function InProgress({
           />
         </LessonContextFor>
       )}
-      <div className="btn-row">
+      <div className="btn-row quiz-actions">
         <Button onClick={() => setIndex(index - 1)} disabled={index === 0}>
           ← Previous question
         </Button>
@@ -458,6 +473,7 @@ function InProgress({
         >
           Next question →
         </Button>
+        <span className="spacer" />
         <Button variant="primary" onClick={() => setConfirm(true)} disabled={finishing}>
           {finishing ? "Finishing…" : "Finish the assessment"}
         </Button>
@@ -531,12 +547,46 @@ function LessonContextFor({
   );
 }
 
+/** The score as a ring; the same numbers are always written out beside it. */
+export function ScoreRing({ percent, passMark }: { percent: number; passMark: number }) {
+  const r = 52;
+  const length = 2 * Math.PI * r;
+  const shown = Math.max(0, Math.min(100, percent));
+  const mark = (passMark / 100) * 360 - 90;
+  return (
+    <svg className="score-ring" viewBox="0 0 128 128" width="128" height="128" aria-hidden="true">
+      <circle className="score-track" cx="64" cy="64" r={r} />
+      <circle
+        className="score-value"
+        cx="64"
+        cy="64"
+        r={r}
+        strokeDasharray={`${String((shown / 100) * length)} ${String(length)}`}
+        transform="rotate(-90 64 64)"
+      />
+      <line
+        className="score-mark"
+        x1="64"
+        y1="4"
+        x2="64"
+        y2="20"
+        transform={`rotate(${String(mark + 90)} 64 64)`}
+      />
+      <text x="64" y="70" textAnchor="middle" className="score-text">
+        {percent}%
+      </text>
+    </svg>
+  );
+}
+
 function Result({
   result,
+  passMark,
   canRetake,
   onRetake,
 }: {
   result: AssessmentResult;
+  passMark: number;
   canRetake: boolean;
   onRetake: () => void;
 }) {
@@ -546,17 +596,27 @@ function Result({
   const reviewed = result.questions.filter((q) => q.self_reviewed);
   const row = (q: AssessmentResult["questions"][number], i: number) => {
     const right = q.feedback.filter((f) => f.correct).length;
+    const full = q.earned >= q.points * 100;
+    const none = q.earned === 0;
     return (
-      <li key={q.activity_id}>
-        {q.title || `Question ${String(i + 1)}`}: {points(q.earned)} of {q.points}{" "}
-        {q.points === 1 ? "point" : "points"}
-        {!q.answered && <span className="muted"> (no answer)</span>}
-        {q.feedback.length > 1 && (
-          <span className="muted">
-            {" "}
-            · {right} of {q.feedback.length} parts correct
-          </span>
-        )}
+      <li
+        key={q.activity_id}
+        className={`review-row ${full ? "is-full" : none ? "is-none" : "is-part"}`}
+      >
+        <span className="review-icon">
+          {full ? <CheckCircleIcon /> : none ? <XCircleIcon /> : <CircleIcon />}
+        </span>
+        <span className="review-text">
+          {q.title || `Question ${String(i + 1)}`}: {points(q.earned)} of {q.points}{" "}
+          {q.points === 1 ? "point" : "points"}
+          {!q.answered && <span className="muted"> (no answer)</span>}
+          {q.feedback.length > 1 && (
+            <span className="muted">
+              {" "}
+              · {right} of {q.feedback.length} parts correct
+            </span>
+          )}
+        </span>
       </li>
     );
   };
@@ -566,27 +626,37 @@ function Result({
       role="status"
       aria-live="polite"
     >
-      <h2 ref={heading} tabIndex={-1}>
-        <span aria-hidden="true">{result.passed ? "✓ " : "↻ "}</span>
-        {result.passed ? "Passed" : "Not passed yet"}
-      </h2>
-      {result.expired && <p>Time ran out, so the answers you saved were submitted.</p>}
-      <p>
-        You scored {result.percent}% ({points(result.earned)} of {points(result.total)} points).
-      </p>
-      <p className="btn-row">
-        <StatusBadge tone="neutral">Saved on this computer</StatusBadge>
-      </p>
+      <div className="score-head">
+        <ScoreRing percent={result.percent} passMark={passMark} />
+        <div>
+          <h2 ref={heading} tabIndex={-1}>
+            {result.passed ? "Passed" : "Not passed yet"}
+          </h2>
+          {result.expired && <p>Time ran out, so the answers you saved were submitted.</p>}
+          <p>
+            You scored {result.percent}% ({points(result.earned)} of {points(result.total)} points).
+          </p>
+          <p className="muted">
+            Pass mark {passMark}%.{" "}
+            {result.passed
+              ? "Well done."
+              : "Look at the questions below, revise the lesson, then try again."}
+          </p>
+          <p className="btn-row">
+            <StatusBadge tone="neutral">Saved on this computer</StatusBadge>
+          </p>
+        </div>
+      </div>
       <MilestoneList milestones={result.milestones} />
       <h3>Questions</h3>
-      <ul>{objective.map(row)}</ul>
+      <ul className="review-list">{objective.map(row)}</ul>
       {reviewed.length > 0 && (
         <>
           <h3>Self-reviewed answers</h3>
           <p className="muted">
             These scores are your own rubric review. Your trainer can review them later.
           </p>
-          <ul>{reviewed.map(row)}</ul>
+          <ul className="review-list">{reviewed.map(row)}</ul>
         </>
       )}
       <div className="btn-row">
@@ -661,10 +731,12 @@ export function AssessmentScreen({ contentId }: { contentId: string }) {
   }
 
   return (
-    <>
-      <p className="muted">
-        <Link to={routes.course}>Course</Link> / Assessment
-      </p>
+    <div className="quiz">
+      <nav className="breadcrumbs" aria-label="Breadcrumb">
+        <Link to={routes.course}>Course</Link>
+        <span aria-hidden="true"> / </span>
+        <span>Checkpoint</span>
+      </nav>
       <h1>{view.data.title}</h1>
       {error && (
         <p role="alert" className="form-error">
@@ -674,6 +746,7 @@ export function AssessmentScreen({ contentId }: { contentId: string }) {
       {resultToShow ? (
         <Result
           result={resultToShow}
+          passMark={view.data.passing_percent}
           canRetake={view.data.can_start}
           onRetake={() => {
             setResult(null);
@@ -693,6 +766,6 @@ export function AssessmentScreen({ contentId }: { contentId: string }) {
       ) : (
         <Intro view={view.data} starting={starting} onStart={() => void start()} />
       )}
-    </>
+    </div>
   );
 }
