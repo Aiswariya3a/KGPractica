@@ -46,6 +46,7 @@ import { Button } from "../../ui/components/Button";
 import { StatusBadge } from "../../ui/components/StatusBadge";
 import { runtime, runtimeLabel } from "../../runtime/runtimes";
 import { RuntimeCheck } from "./RuntimeCheck";
+import { YourDetails } from "./YourDetails";
 
 export function SettingsScreen({
   courses,
@@ -68,6 +69,7 @@ export function SettingsScreen({
   return (
     <>
       <h1>Settings</h1>
+      <YourDetails />
       <section className="card" aria-labelledby="courses-title">
         <h2 id="courses-title">Courses</h2>
         <ul className="steps">

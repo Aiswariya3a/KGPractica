@@ -39,6 +39,8 @@
     "allow-github-sign-in-start",
     "allow-github-sign-in-poll",
     "allow-github-disconnect",
+    "allow-get-student-profile",
+    "allow-set-student-profile",
     "allow-get-fork",
     "allow-link-fork",
     "allow-submission-status",

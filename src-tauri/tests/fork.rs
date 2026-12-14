@@ -16,6 +16,7 @@ use kgpractica_store::Store;
 use kgpractica_store::courses::InstalledCourse;
 
 const T: &str = "2026-12-14T10:00:00Z";
+const NAME: &str = "711726ucs123_python-basics";
 
 fn setup_git(dir: &Path, args: &[&str]) {
     let out = Command::new("git")
@@ -58,7 +59,7 @@ impl GitHubHttp for Script {
 }
 
 fn fork_json() -> Value {
-    json!({"owner": {"login": "ada"}, "name": "python-basics", "default_branch": "main",
+    json!({"owner": {"login": "ada"}, "name": NAME, "default_branch": "main",
            "fork": true, "parent": {"full_name": "kgkite/python-basics"}})
 }
 
@@ -111,12 +112,16 @@ fn links_clones_and_keeps_an_existing_clone() {
             content_id: "python-basics",
             token: "gho_test",
             account: &account,
+            repo_name: NAME,
             clone_from: Some(local.clone()),
         },
         &mut |p| stages.push(p),
     )
     .unwrap();
-    assert_eq!(record.html_url, "https://github.com/ada/python-basics");
+    assert_eq!(
+        record.html_url,
+        "https://github.com/ada/711726ucs123_python-basics"
+    );
     assert_eq!(store.fork("python-basics").unwrap().unwrap().owner, "ada");
     let clone = fork::fork_dir(&courses, "python-basics");
     assert!(clone.join("manifest.json").is_file());
@@ -141,6 +146,7 @@ fn links_clones_and_keeps_an_existing_clone() {
             content_id: "python-basics",
             token: "gho_test",
             account: &account,
+            repo_name: NAME,
             clone_from: Some(local),
         },
         &mut |_| (),
@@ -168,6 +174,7 @@ fn refuses_courses_that_are_not_installed() {
             content_id: "nope",
             token: "gho_test",
             account: &account,
+            repo_name: NAME,
             clone_from: None,
         },
         &mut |_| (),

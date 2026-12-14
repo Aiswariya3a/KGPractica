@@ -16,6 +16,9 @@ pub struct Manifest {
     pub course_file: String,
     #[serde(default)]
     pub trainer_recipients: Vec<String>,
+    /// Short code in the learner's fork name, `<register number>_<project code>` (ADR-0021).
+    #[serde(default)]
+    pub project_code: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

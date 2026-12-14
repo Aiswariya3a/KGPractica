@@ -127,6 +127,26 @@ fn valid_fixture_loads_cleanly() {
 }
 
 #[test]
+fn project_code_is_optional_and_checked() {
+    // ADR-0021: the code names each learner's fork, so it must be short and plain.
+    let c = Course::new();
+    c.edit_json("manifest.json", |m| m["project_code"] = json!("pyf01"));
+    let model = c.load().model.expect("a valid code loads");
+    assert_eq!(model.manifest.project_code.as_deref(), Some("pyf01"));
+    for bad in [
+        "PYF01",
+        "x",
+        "has space",
+        "../x",
+        "a-very-long-project-code-indeed",
+    ] {
+        let c = Course::new();
+        c.edit_json("manifest.json", |m| m["project_code"] = json!(bad));
+        assert_rejected(&c, "schema_violation");
+    }
+}
+
+#[test]
 fn missing_root_is_reported() {
     let outcome = load_course(Path::new("definitely/not/here"), &app_version());
     assert_eq!(errors(&outcome.diagnostics), vec!["root_unreadable"]);

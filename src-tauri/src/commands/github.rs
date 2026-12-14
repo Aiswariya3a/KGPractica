@@ -12,6 +12,7 @@ use crate::services::fork::{self, LinkProgress, LinkRequest};
 use crate::services::github::{
     self, Account, DeviceStart, GitHubConfig, HttpGitHub, Poll, not_configured, not_connected,
 };
+use crate::services::profile;
 use crate::state::AppState;
 
 const LOGIN_KEY: &str = "github_login";
@@ -152,6 +153,24 @@ pub fn get_fork(state: State<'_, AppState>, content_id: String) -> AppResult<Opt
     Ok(state.store()?.fork(&content_id)?)
 }
 
+/// `<register number>_<project code>` (ADR-0021). Needs the details from setup.
+fn fork_name(state: &AppState, content_id: &str) -> AppResult<String> {
+    let profile = state.store()?.student_profile()?.ok_or_else(|| {
+        AppError::new(
+            ErrorCode::InvalidArgument,
+            "Enter your name and register number first.",
+        )
+    })?;
+    // The code comes from the installed content; a course without one uses its id.
+    let code = state
+        .models
+        .get(state.store_mutex()?, &state.paths, content_id)
+        .ok()
+        .and_then(|m| m.manifest.project_code.clone())
+        .unwrap_or_else(|| content_id.to_owned());
+    Ok(profile::fork_repo_name(&profile.register_number, &code))
+}
+
 /// Finds or creates the learner's fork and clones it (network).
 #[tauri::command]
 pub async fn link_fork(
@@ -163,6 +182,7 @@ pub async fn link_fork(
     blocking(move || {
         let token = state.github.tokens.get().ok_or_else(not_connected)?;
         let account = current_account(&state)?.ok_or_else(not_connected)?;
+        let repo_name = fork_name(&state, &content_id)?;
         let result = fork::link_fork(
             &HttpGitHub::new()?,
             &*state.store()?,
@@ -172,6 +192,7 @@ pub async fn link_fork(
                 content_id: &content_id,
                 token: &token,
                 account: &account,
+                repo_name: &repo_name,
                 clone_from: None,
             },
             &mut |p| {

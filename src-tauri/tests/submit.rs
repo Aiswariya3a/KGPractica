@@ -376,6 +376,33 @@ fn first_submission_writes_only_submissions_and_records_it() {
 }
 
 #[test]
+fn student_details_are_submitted_with_every_correction() {
+    let world = World::new();
+    let pc = world.computer("pc");
+    {
+        let store = pc.store.lock().unwrap();
+        store
+            .record_student_profile("Asha R", "711726UCS123", T)
+            .unwrap();
+        store
+            .record_student_profile("Asha Ramesh", "711726UCS123", "2026-12-15T09:00:00Z")
+            .unwrap();
+    }
+    submit(&world, &pc);
+    let student: Value =
+        serde_json::from_str(&world.remote_file("submissions/student.json")).unwrap();
+    let errors: Vec<String> = schema_validator("student.schema.json")
+        .iter_errors(&student)
+        .map(|e| e.to_string())
+        .collect();
+    assert!(errors.is_empty(), "{errors:?}");
+    assert_eq!(student["name"], "Asha Ramesh");
+    assert_eq!(student["register_number"], "711726UCS123");
+    assert_eq!(student["history"].as_array().unwrap().len(), 2);
+    assert_eq!(student["history"][0]["name"], "Asha R");
+}
+
+#[test]
 fn web_edit_is_restored_on_top_and_kept_as_evidence() {
     let world = World::new();
     let pc = world.computer("pc");

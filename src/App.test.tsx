@@ -203,7 +203,7 @@ describe("Welcome", () => {
     expect(results.violations).toEqual([]);
   });
 
-  it("shows four setup steps and asks for GitHub before the course address", async () => {
+  it("shows five setup steps and asks for GitHub before the course address", async () => {
     let connected = false;
     let approved = false;
     const calls = mockCommands({
@@ -229,10 +229,11 @@ describe("Welcome", () => {
     ).toBeInTheDocument();
     const steps = screen.getByRole("list", { name: "Setup steps" });
     const items = within(steps).getAllByRole("listitem");
-    expect(items).toHaveLength(4);
+    expect(items).toHaveLength(5);
     expect(items[0]).toHaveTextContent("Git, done");
-    expect(items[1]).toHaveAttribute("aria-current", "step");
-    expect(items[1]).toHaveTextContent("GitHub account, current step");
+    expect(items[1]).toHaveTextContent("About you, done");
+    expect(items[2]).toHaveAttribute("aria-current", "step");
+    expect(items[2]).toHaveTextContent("GitHub account, current step");
     expect(screen.queryByLabelText("Course address")).toBeNull();
     expect((await axe(container)).violations).toEqual([]);
 
@@ -320,6 +321,112 @@ describe("Welcome", () => {
     expect(
       await screen.findByRole("heading", { level: 2, name: "Python Basics" }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("About you (ADR-0021)", () => {
+  const NO_PROFILE = () => ({ profile: null, register_example: "711726UCS123" });
+
+  it("asks for name and register number after Git, shows them back, then saves", async () => {
+    let saved: Record<string, unknown> | null = null;
+    mockCommands({
+      list_courses: () => ({ courses: [], active: null }),
+      get_app_info: () => APP_INFO,
+      check_git: () => READY,
+      get_student_profile: () =>
+        saved
+          ? {
+              profile: { ...saved, recorded_at: "2026-12-14T10:00:00Z" },
+              register_example: "711726UCS123",
+            }
+          : NO_PROFILE(),
+      set_student_profile: (args) => {
+        const reg = String(args.registerNumber).toUpperCase();
+        if (!/^[0-9]{6}[A-Z]{3}[0-9]{3}$/.test(reg))
+          throw {
+            code: "invalid_argument",
+            message: "Enter your full register number, like 711726UCS123.",
+          };
+        saved = { name: String(args.name), register_number: reg };
+        return { ...saved, recorded_at: "2026-12-14T10:00:00Z" };
+      },
+    });
+    const { container } = renderApp();
+    expect(await screen.findByRole("heading", { name: "About you" })).toBeInTheDocument();
+    const steps = screen.getByRole("list", { name: "Setup steps" });
+    expect(within(steps).getAllByRole("listitem")[1]).toHaveTextContent("About you, current step");
+    expect((await axe(container)).violations).toEqual([]);
+
+    // Empty fields are caught before anything is saved.
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByText("Enter your name.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Your name")).toHaveFocus();
+
+    await userEvent.type(screen.getByLabelText("Your name"), "Asha R");
+    await userEvent.type(screen.getByLabelText("Register number"), "26ucs34");
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    const check = screen.getByRole("group", { name: "Check your details" });
+    expect(check).toHaveTextContent("26UCS34");
+    await userEvent.click(within(check).getByRole("button", { name: "Yes, these are right" }));
+    // The app refuses a short register number, and says so next to the field.
+    expect(await screen.findByRole("alert")).toHaveTextContent("like 711726UCS123");
+    expect(saved).toBeNull();
+
+    const reg = screen.getByLabelText("Register number");
+    await userEvent.clear(reg);
+    await userEvent.type(reg, "711726ucs123");
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByRole("group", { name: "Check your details" })).toHaveTextContent(
+      "711726UCS123",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Yes, these are right" }));
+    expect(
+      await screen.findByRole("heading", { name: "Connect your GitHub account" }),
+    ).toBeInTheDocument();
+    expect(saved).toEqual({ name: "Asha R", register_number: "711726UCS123" });
+  });
+
+  it("asks a learner from an earlier version for details, then renames their copy", async () => {
+    let saved = false;
+    const links: string[] = [];
+    mockCommands({
+      list_courses: () => ({ courses: [course()], active: "python-basics" }),
+      get_app_info: () => APP_INFO,
+      github_status: SIGNED_IN,
+      get_fork: () => FORK,
+      get_student_profile: () =>
+        saved
+          ? {
+              profile: {
+                name: "Asha R",
+                register_number: "711726UCS123",
+                recorded_at: "2026-12-14T10:00:00Z",
+              },
+              register_example: "711726UCS123",
+            }
+          : NO_PROFILE(),
+      set_student_profile: () => {
+        saved = true;
+        return { name: "Asha R", register_number: "711726UCS123", recorded_at: "x" };
+      },
+      link_fork: (args) => {
+        links.push(String(args.contentId));
+        return FORK;
+      },
+    });
+    renderApp();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Finish setting up Python Basics" }),
+    ).toBeInTheDocument();
+    await userEvent.type(await screen.findByLabelText("Your name"), "Asha R");
+    await userEvent.type(screen.getByLabelText("Register number"), "711726UCS123");
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await userEvent.click(screen.getByRole("button", { name: "Yes, these are right" }));
+    // The existing copy is renamed after the register number, then the course opens.
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Python Basics" }),
+    ).toBeInTheDocument();
+    expect(links).toEqual(["python-basics"]);
   });
 });
 

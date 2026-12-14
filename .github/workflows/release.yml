@@ -12,6 +12,9 @@ name: Release
 #   variable KGPRACTICA_UPDATER_PUBLIC_KEY        (the matching public key)
 #   variable KGPRACTICA_GITHUB_CLIENT_ID          (GitHub OAuth App client id; public)
 #   variable KGPRACTICA_RUNTIME_PACK_PUBLIC_KEY   (runtime pack index key; public)
+# Optional variables (ADR-0021; defaults fit register numbers like 711726UCS123):
+#   variable KGPRACTICA_REGISTER_NUMBER_FORMAT    (e.g. 999999AAA999: 9 digit, A letter, | or)
+#   variable KGPRACTICA_REGISTER_NUMBER_EXAMPLE   (e.g. 711726UCS123)
 # Optional (code signing; unsigned builds still work but show OS warnings):
 #   secrets  APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY,
 #            APPLE_ID, APPLE_PASSWORD, APPLE_TEAM_ID
@@ -68,6 +71,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       KGPRACTICA_GITHUB_CLIENT_ID: ${{ vars.KGPRACTICA_GITHUB_CLIENT_ID }}
+      KGPRACTICA_REGISTER_NUMBER_FORMAT: ${{ vars.KGPRACTICA_REGISTER_NUMBER_FORMAT }}
+      KGPRACTICA_REGISTER_NUMBER_EXAMPLE: ${{ vars.KGPRACTICA_REGISTER_NUMBER_EXAMPLE }}
       KGPRACTICA_UPDATER_PUBLIC_KEY: ${{ vars.KGPRACTICA_UPDATER_PUBLIC_KEY }}
       KGPRACTICA_UPDATER_ENDPOINT: https://github.com/${{ github.repository }}/releases/latest/download/latest.json
       KGPRACTICA_RUNTIME_PACK_PUBLIC_KEY: ${{ vars.KGPRACTICA_RUNTIME_PACK_PUBLIC_KEY }}

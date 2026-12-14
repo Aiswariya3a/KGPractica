@@ -6,13 +6,20 @@ import type { ContentDiagnostics } from "../../ipc/bindings/ContentDiagnostics";
 import type { CoursePreview } from "../../ipc/bindings/CoursePreview";
 import type { InstalledCourse } from "../../ipc/bindings/InstalledCourse";
 import type { InstallStage } from "../../ipc/bindings/InstallStage";
-import { checkGit, getAppInfo, installCourse, previewCourseSource } from "../../ipc/commands";
+import {
+  checkGit,
+  getAppInfo,
+  getStudentProfile,
+  installCourse,
+  previewCourseSource,
+} from "../../ipc/commands";
 import { Button } from "../../ui/components/Button";
 import { StateView } from "../../ui/components/StateView";
 import { Stepper } from "../../ui/components/Stepper";
 import { ForkLinker } from "../github/ForkLinker";
 import { errorText, GitHubConnect, GitHubNotConfigured } from "../github/GitHubConnect";
 import { GITHUB_STATUS_KEY, useGitHubServices } from "../github/services";
+import { AboutYouForm, STUDENT_PROFILE_KEY } from "./AboutYouStep";
 import { GitCheckStep } from "./GitCheckStep";
 import { InstallProgress } from "./InstallProgress";
 import { InvalidContent } from "./InvalidContent";
@@ -26,7 +33,7 @@ type Step =
   | { kind: "forking"; course: InstalledCourse }
   | { kind: "invalid"; preview: CoursePreview; diagnostics: ContentDiagnostics };
 
-export const SETUP_STEPS = ["Git", "GitHub account", "Choose a course", "Download"];
+export const SETUP_STEPS = ["Git", "About you", "GitHub account", "Choose a course", "Download"];
 
 export interface WelcomeScreenProps {
   installed: InstalledCourse[];
@@ -36,8 +43,8 @@ export interface WelcomeScreenProps {
 }
 
 /**
- * Welcome and course setup (DESIGN §4, ADR-0019): Git, GitHub sign-in, course address and
- * version, then download and fork. The course opens only once the learner's fork exists.
+ * Welcome and course setup (DESIGN §4, ADR-0019, ADR-0021): Git, the learner's name and register
+ * number, GitHub sign-in, course address and version, then download and fork. The course opens only once the learner's fork exists.
  */
 export function WelcomeScreen({
   installed,
@@ -53,6 +60,11 @@ export function WelcomeScreen({
   const git = useQuery<Awaited<ReturnType<typeof checkGit>>, AppError>({
     queryKey: ["git-check"],
     queryFn: checkGit,
+    retry: false,
+  });
+  const profile = useQuery({
+    queryKey: STUDENT_PROFILE_KEY,
+    queryFn: getStudentProfile,
     retry: false,
   });
   const github = useQuery({
@@ -84,13 +96,16 @@ export function WelcomeScreen({
 
   const gitReady = git.data?.status === "ready";
   const signedIn = !!github.data?.configured && !!github.data.account;
+  const known = !!profile.data?.profile;
   const current = !gitReady
     ? 0
-    : !signedIn
+    : !known
       ? 1
-      : step.kind === "installing" || step.kind === "forking"
-        ? 3
-        : 2;
+      : !signedIn
+        ? 2
+        : step.kind === "installing" || step.kind === "forking"
+          ? 4
+          : 3;
 
   let body;
   if (git.isPending) {
@@ -113,6 +128,29 @@ export function WelcomeScreen({
         onRetry={() => void git.refetch()}
         retrying={git.isFetching}
       />
+    );
+  } else if (profile.isPending) {
+    body = <StateView kind="loading" title="Opening setup…" />;
+  } else if (profile.isError) {
+    body = (
+      <StateView
+        kind="error"
+        title="Your details could not be read"
+        actions={<Button onClick={() => void profile.refetch()}>Try again</Button>}
+      >
+        <p>{errorText(profile.error)}</p>
+      </StateView>
+    );
+  } else if (!profile.data.profile) {
+    body = (
+      <section className="card setup-card" aria-labelledby="about-step-title">
+        <h2 id="about-step-title">About you</h2>
+        <p>Your trainer uses these to know whose work is whose.</p>
+        <AboutYouForm
+          example={profile.data.register_example}
+          onSaved={() => void profile.refetch()}
+        />
+      </section>
     );
   } else if (github.isPending) {
     body = <StateView kind="loading" title="Checking GitHub…" />;
@@ -231,7 +269,7 @@ export function WelcomeScreen({
       <h1>Welcome to KGPractica</h1>
       <p className="welcome-lead">
         Your lessons, practice, and progress stay on this computer and work offline. Setup takes
-        four short steps.
+        five short steps.
       </p>
       <Stepper steps={SETUP_STEPS} current={current} />
       {body}

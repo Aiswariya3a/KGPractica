@@ -34,6 +34,8 @@ const APP_COMMANDS: &[&str] = &[
     "github_sign_in_start",
     "github_sign_in_poll",
     "github_disconnect",
+    "get_student_profile",
+    "set_student_profile",
     "get_fork",
     "link_fork",
     "submission_status",

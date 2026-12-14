@@ -12,6 +12,15 @@ const DEFAULTS: Record<string, Handler> = {
     contrast: "system",
   }),
   github_status: () => ({ configured: true, persistent: true, account: null }),
+  // Setup has recorded the learner's details unless a test says otherwise (ADR-0021).
+  get_student_profile: () => ({
+    profile: {
+      name: "Asha R",
+      register_number: "711726UCS123",
+      recorded_at: "2026-01-01T00:00:00Z",
+    },
+    register_example: "711726UCS123",
+  }),
   // Every installed course has its fork unless a test says otherwise (ADR-0019 gate).
   get_fork: (args) => ({
     owner: "learner",

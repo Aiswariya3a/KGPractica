@@ -25,6 +25,7 @@ not edited in substance; a later ADR supersedes them.
 | [0017](0017-media-video-animation.md) | Local video, click-to-load online video, and animations | Accepted |
 | [0018](0018-coding-activity-types.md) | Coding activity types: multi-language code, SQL, regex, and TDD | Accepted |
 | [0019](0019-github-required-at-setup.md) | GitHub sign-in and fork required during setup | Accepted |
+| [0021](0021-student-identity-at-setup.md) | Student name and register number at setup, and fork names | Accepted |
 
 ## Open questions
 

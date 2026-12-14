@@ -428,13 +428,14 @@ Use an OAuth flow suitable for installed desktop apps (for example, GitHub Devic
 
 ### First-time setup
 
-Required in this order (ADR-0019); the course opens only after step 4.
+Required in this order (ADR-0019, ADR-0021); the course opens only after step 4.
 
 0. App detects Git and checks its version; setup does not continue until a supported Git is installed.
+0b. User enters name and register number (`set_student_profile`), checked against the build's register-number format and stored append-only (migration 0005).
 1. User authorizes GitHub (device flow). Without a client id in the build, setup stops here.
 2. User selects a course repository and version; the app shows where the public fork will be created.
 3. App downloads/clones the public course and records the local installation.
-4. App finds or creates the student-owned fork and clones it (`link_fork`). If this fails, the course stays installed and the app offers Try again; on later starts a course without a fork opens on "Finish setting up".
+4. App finds or creates the student-owned fork, named `<register number>_<project code>`, renames an older fork to that name, and clones it (`link_fork`). If this fails, the course stays installed and the app offers Try again; on later starts a course without a fork opens on "Finish setting up".
 5. App configures `origin` and `upstream`.
 
 ### Implementation (v1): sign-in and fork

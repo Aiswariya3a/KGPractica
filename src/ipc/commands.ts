@@ -4,6 +4,8 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type { AppError } from "./bindings/AppError";
 import type { AppInfo } from "./bindings/AppInfo";
+import type { StudentProfile } from "./bindings/StudentProfile";
+import type { StudentProfileView } from "./bindings/StudentProfileView";
 import type { CourseList } from "./bindings/CourseList";
 import type { CourseOutline } from "./bindings/CourseOutline";
 import type { CoursePreview } from "./bindings/CoursePreview";
@@ -80,6 +82,8 @@ export const COMMAND_NAMES = [
   "github_sign_in_start",
   "github_sign_in_poll",
   "github_disconnect",
+  "get_student_profile",
+  "set_student_profile",
   "get_fork",
   "link_fork",
   "submission_status",
@@ -380,6 +384,16 @@ export function githubSignInPoll(): Promise<SignInPoll> {
 
 export async function githubDisconnect(): Promise<void> {
   await call<unknown>("github_disconnect");
+}
+
+/** The learner's name and register number from setup (ADR-0021), if recorded. */
+export function getStudentProfile(): Promise<StudentProfileView> {
+  return call<StudentProfileView>("get_student_profile");
+}
+
+/** Checks and records the learner's details; a correction keeps the earlier version. */
+export function setStudentProfile(name: string, registerNumber: string): Promise<StudentProfile> {
+  return call<StudentProfile>("set_student_profile", { name, registerNumber });
 }
 
 export function getFork(contentId: string): Promise<ForkRecord | null> {

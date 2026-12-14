@@ -60,6 +60,8 @@ pub fn not_connected() -> AppError {
 pub enum Method {
     Get,
     Post,
+    /// Only to rename the learner's own fork (ADR-0021).
+    Patch,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -148,6 +150,7 @@ impl GitHubHttp for HttpGitHub {
         let mut req = match method {
             Method::Get => self.client.get(url),
             Method::Post => self.client.post(url),
+            Method::Patch => self.client.patch(url),
         }
         .header(reqwest::header::ACCEPT, "application/vnd.github+json")
         .header("X-GitHub-Api-Version", "2022-11-28");
@@ -496,18 +499,28 @@ fn is_fork_of(body: &Value, upstream: &str) -> bool {
             .is_some_and(|name| name.eq_ignore_ascii_case(upstream))
 }
 
-/// Reuses the learner's fork of `upstream`, or creates it (ADR-0011: same name, default branch).
+/// Reuses the learner's fork of `upstream`, or creates it named `wanted` (ADR-0021:
+/// `<register number>_<project code>`), with only the default branch. GitHub allows one fork
+/// of a repository per account, so a fork made earlier under another name (KGPractica 0.2 used
+/// the course's name) is found and renamed to `wanted`; GitHub redirects the old address.
+/// Renaming is best effort: if GitHub refuses, the fork keeps its name and still works.
 /// `wait` is called between checks while GitHub finishes creating a new fork.
 pub fn ensure_fork(
     http: &dyn GitHubHttp,
     token: &str,
     login: &str,
-    upstream_owner: &str,
-    upstream_repo: &str,
+    upstream: (&str, &str),
+    wanted: &str,
     wait: &mut dyn FnMut(u32),
 ) -> AppResult<ForkInfo> {
-    let upstream = format!("{upstream_owner}/{upstream_repo}");
-    let mine = format!("https://api.github.com/repos/{login}/{upstream_repo}");
+    let upstream = format!("{}/{}", upstream.0, upstream.1);
+    if !valid_repo(wanted) {
+        return Err(AppError::new(
+            ErrorCode::InvalidArgument,
+            "the name for your GitHub copy is not valid",
+        ));
+    }
+    let mine = format!("https://api.github.com/repos/{login}/{wanted}");
     let existing = http.request(Method::Get, &mine, Some(token), None)?;
     match existing.status {
         200 if is_fork_of(&existing.body, &upstream) => return fork_info(&existing.body),
@@ -515,18 +528,21 @@ pub fn ensure_fork(
             return Err(AppError::new(
                 ErrorCode::InvalidArgument,
                 format!(
-                    "Your GitHub account already has a repository called {upstream_repo} that is not a fork of this course. Rename or remove it on GitHub, then try again."
+                    "Your GitHub account already has a project called {wanted} that is not a copy of this course. Rename or remove it on GitHub, then try again."
                 ),
             ));
         }
         404 => {}
         _ => return Err(api_error(&existing)),
     }
+    // Returns the existing fork, whatever its name, if the account already has one.
     let created = http.request(
         Method::Post,
         &format!("https://api.github.com/repos/{upstream}/forks"),
         Some(token),
-        Some(Body::Json(json!({ "default_branch_only": true }))),
+        Some(Body::Json(
+            json!({ "name": wanted, "default_branch_only": true }),
+        )),
     )?;
     if created.status != 202 && created.status != 200 {
         return Err(api_error(&created));
@@ -534,17 +550,40 @@ pub fn ensure_fork(
     let fork = fork_info(&created.body)?;
     // GitHub creates forks in the background; wait until the repository answers.
     let url = format!("https://api.github.com/repos/{}/{}", fork.owner, fork.repo);
+    let mut ready = None;
     for attempt in 1..=30 {
         let r = http.request(Method::Get, &url, Some(token), None)?;
         if r.status == 200 && is_fork_of(&r.body, &upstream) {
-            return fork_info(&r.body);
+            ready = Some(fork_info(&r.body)?);
+            break;
         }
         wait(attempt);
     }
-    Err(AppError::new(
-        ErrorCode::Timeout,
-        "GitHub is still creating your fork. Try again in a minute.",
-    ))
+    let fork = ready.ok_or_else(|| {
+        AppError::new(
+            ErrorCode::Timeout,
+            "GitHub is still making your copy. Try again in a minute.",
+        )
+    })?;
+    if fork.repo.eq_ignore_ascii_case(wanted) {
+        return Ok(fork);
+    }
+    let renamed = http.request(
+        Method::Patch,
+        &url,
+        Some(token),
+        Some(Body::Json(json!({ "name": wanted }))),
+    )?;
+    if renamed.status == 200
+        && let Ok(info) = fork_info(&renamed.body)
+    {
+        return Ok(info);
+    }
+    crate::logging::warn(
+        "github",
+        &format!("the fork could not be renamed (HTTP {})", renamed.status),
+    );
+    Ok(fork)
 }
 
 /// Rust-only GitHub state: the token store and a sign-in in progress.

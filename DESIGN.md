@@ -45,11 +45,14 @@ Primary navigation is a top bar (KGPractica mark, then the links below, a "Saved
 
 ### Welcome and course setup
 - Explain that learning runs locally, and that GitHub holds the public course and the learner's own fork, which is how the trainer follows their work.
-- A four-step stepper (ADR-0019): **Git → GitHub account → Choose a course → Download and fork**. Each step's state is written out, not shown by color only.
+- A five-step stepper (ADR-0019, ADR-0021): **Git → About you → GitHub account → Choose a course → Download**. Each step's state is written out, not shown by color only.
 - Check for an installed, supported Git first (ADR-0006). If it is missing or too old, show platform-specific install guidance and a "Check again" action; setup does not continue until Git is available.
+- Then **About you**: name and register number (with an example, "small letters are fine"), shown back on "Check your details" before saving. The app checks the register number against the institution's format and explains a wrong one next to the field. Settings → Your details allows a correction, which the trainer sees.
 - Then GitHub sign-in (device flow): a large code with Copy and "Open GitHub", and a waiting state. If the build has no client id, setup stops with a message for the trainer.
 - Allow opening a repository URL or choosing a previously installed course.
-- Show repository owner/name, branch or release, and visibility before cloning, and the fork's destination (`github.com/<login>/<repo>`, branch `main`, public) before it is created.
+- Show who shared the course, its address, the version (releases; work-in-progress branches only under "Other versions"), and that the learner's own copy will be public on their account, before anything is downloaded or created (DESIGN §11.12: no "fork" or "repository" on screen).
+- The course opens only once the details are recorded and the fork is linked; a learner from an earlier version is asked for their details first, and their fork is then renamed (ADR-0021).
+- The fork is named `<register number>_<project code>`, e.g. `711726ucs123_pyf01`.
 - The course opens only once the fork is linked. A failed fork keeps the course installed and offers Try again; a course without a fork opens on "Finish setting up", which creates the fork only when the learner asks.
 
 ### Home dashboard ("My learning")

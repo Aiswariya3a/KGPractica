@@ -29,7 +29,8 @@ pub struct Snapshot {
     pub snapshot_id: String,
     pub log_head_seq: u64,
     pub log_head_hash: String,
-    /// `snapshot.json`, `attempts.jsonl`, `work/…` files in path order, then `integrity/…`.
+    /// `snapshot.json`, `attempts.jsonl`, `student.json` (once setup recorded the learner's
+    /// details), `work/…` files in path order, then `integrity/…`.
     pub files: Vec<SnapshotFile>,
 }
 
@@ -171,6 +172,28 @@ pub fn build(store: &Store, request: &SnapshotRequest<'_>) -> AppResult<Snapshot
             bytes: attempts,
         },
     ];
+    // Who this is (ADR-0021): name and register number, with every earlier version, so the
+    // trainer sees corrections. Public, like the rest of the fork; nothing else personal.
+    let history = store.student_profile_history()?;
+    if let Some(current) = history.last() {
+        let mut student = serde_json::to_vec_pretty(&json!({
+            "name": current.name,
+            "register_number": current.register_number,
+            "recorded_at": current.recorded_at,
+            "history": history,
+        }))
+        .map_err(|_| {
+            AppError::new(
+                ErrorCode::Internal,
+                "the student details could not be written",
+            )
+        })?;
+        student.push(b'\n');
+        files.push(SnapshotFile {
+            path: "student.json".into(),
+            bytes: student,
+        });
+    }
     files.extend(work);
     files.extend(sealed_files);
     Ok(Snapshot {

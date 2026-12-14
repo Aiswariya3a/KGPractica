@@ -9,6 +9,7 @@ pub mod error;
 pub mod forks;
 pub mod integrity;
 pub mod migrate;
+pub mod profile;
 pub mod progress;
 pub mod submissions;
 
@@ -168,7 +169,7 @@ mod tests {
             .unwrap()
             .map(Result::unwrap)
             .collect();
-        assert_eq!(tables.len(), 20);
+        assert_eq!(tables.len(), 21);
         for table in tables {
             let trigger: u32 = c
                 .query_row(

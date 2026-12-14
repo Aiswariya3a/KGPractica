@@ -57,6 +57,8 @@ Example:
 }
 ```
 
+Optional `project_code` (2–20 characters: `a-z`, `0-9`, `-`, starting with a letter or digit) is the short course code in each learner's fork name, `<register number>_<project code>`, for example `711726ucs123_pyf01` (ADR-0021). Without it the `content_id` is used. Courses that set it need KGPractica 0.3.0 or newer, so raise `minimum_app_version` with it.
+
 Optional `trainer_recipients` lists one or more [age](https://age-encryption.org) public recipients (`age1…`). When present, the app encrypts detailed integrity records to these keys so that only the trainer can read them (ADR-0012). Keep the matching private key out of every repository.
 
 `required_features` entries use `namespace:feature-name@major-version`, where namespace is `activity` (activity renderers), `viz` (lesson visualizations, including `viz:mermaid@1`), `runtime` (code runtimes such as `runtime:python@1`, `runtime:sql@1`, `runtime:c@1`; ADR-0015), or `media` (`media:video@1`, `media:video-embed@1`, `media:animation@1`; ADR-0017). There is no implicit baseline: every activity type and visualization the course uses must be listed (ADR-0002). Validation fails if a used feature is undeclared or a declared feature is unavailable in this app version; all missing features are reported together. A declared but unused feature produces a warning.

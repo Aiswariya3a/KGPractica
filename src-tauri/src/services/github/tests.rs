@@ -168,51 +168,55 @@ fn repo(owner: &str, name: &str, fork_of: Option<&str>) -> Value {
            "fork": fork_of.is_some(), "parent": fork_of.map(|p| json!({"full_name": p}))})
 }
 
+const UP: (&str, &str) = ("kgkite", "python-basics");
+const WANTED: &str = "711726ucs123_pyf01";
+
 #[test]
-fn reuses_an_existing_fork() {
+fn reuses_an_existing_fork_with_the_wanted_name() {
     let http = Script::with(vec![(
         200,
-        repo("ada", "python-basics", Some("kgkite/python-basics")),
+        repo("ada", WANTED, Some("kgkite/python-basics")),
     )]);
-    let fork = ensure_fork(&http, "t", "ada", "kgkite", "python-basics", &mut |_| ()).unwrap();
-    assert_eq!(fork.html_url, "https://github.com/ada/python-basics");
+    let fork = ensure_fork(&http, "t", "ada", UP, WANTED, &mut |_| ()).unwrap();
+    assert_eq!(fork.html_url, "https://github.com/ada/711726ucs123_pyf01");
+    assert_eq!(
+        http.asked()[0].1,
+        "https://api.github.com/repos/ada/711726ucs123_pyf01"
+    );
     assert_eq!(http.asked().len(), 1, "no new fork");
 }
 
 #[test]
 fn refuses_a_same_named_repository_that_is_not_the_fork() {
-    let http = Script::with(vec![(200, repo("ada", "python-basics", None))]);
-    let err = ensure_fork(&http, "t", "ada", "kgkite", "python-basics", &mut |_| ()).unwrap_err();
-    assert!(err.message.contains("not a fork of this course"));
+    let http = Script::with(vec![(200, repo("ada", WANTED, None))]);
+    let err = ensure_fork(&http, "t", "ada", UP, WANTED, &mut |_| ()).unwrap_err();
+    assert!(err.message.contains("not a copy of this course"));
     let http = Script::with(vec![(
         200,
-        repo("ada", "python-basics", Some("someone/python-basics")),
+        repo("ada", WANTED, Some("someone/python-basics")),
     )]);
-    assert!(ensure_fork(&http, "t", "ada", "kgkite", "python-basics", &mut |_| ()).is_err());
+    assert!(ensure_fork(&http, "t", "ada", UP, WANTED, &mut |_| ()).is_err());
+    let http = Script::with(vec![]);
+    assert!(ensure_fork(&http, "t", "ada", UP, "../x", &mut |_| ()).is_err());
 }
 
 #[test]
-fn creates_a_fork_and_waits_for_it() {
+fn creates_a_fork_with_the_wanted_name_and_waits_for_it() {
     let http = Script::with(vec![
         (404, json!({"message": "Not Found"})),
-        (
-            202,
-            repo("ada", "python-basics", Some("kgkite/python-basics")),
-        ),
+        (202, repo("ada", WANTED, Some("kgkite/python-basics"))),
         (404, json!({})),
-        (
-            200,
-            repo("ada", "python-basics", Some("kgkite/python-basics")),
-        ),
+        (200, repo("ada", WANTED, Some("kgkite/python-basics"))),
     ]);
     let mut waits = 0;
-    let fork = ensure_fork(&http, "t", "ada", "kgkite", "python-basics", &mut |_| {
-        waits += 1
-    })
-    .unwrap();
+    let fork = ensure_fork(&http, "t", "ada", UP, WANTED, &mut |_| waits += 1).unwrap();
     assert_eq!(
-        (fork.owner.as_str(), fork.default_branch.as_str()),
-        ("ada", "main")
+        (
+            fork.owner.as_str(),
+            fork.repo.as_str(),
+            fork.default_branch.as_str()
+        ),
+        ("ada", WANTED, "main")
     );
     assert_eq!(waits, 1);
     let asked = http.asked();
@@ -223,7 +227,48 @@ fn creates_a_fork_and_waits_for_it() {
     );
     assert_eq!(
         asked[1].3,
-        Some(Body::Json(json!({"default_branch_only": true})))
+        Some(Body::Json(
+            json!({"name": WANTED, "default_branch_only": true})
+        ))
+    );
+    assert_eq!(asked.len(), 4, "no rename needed");
+}
+
+#[test]
+fn renames_a_fork_made_earlier_under_the_course_name() {
+    let old = repo("ada", "python-basics", Some("kgkite/python-basics"));
+    let http = Script::with(vec![
+        (404, json!({"message": "Not Found"})),
+        // GitHub answers the fork request with the fork the account already has.
+        (202, old.clone()),
+        (200, old),
+        (200, repo("ada", WANTED, Some("kgkite/python-basics"))),
+    ]);
+    let fork = ensure_fork(&http, "t", "ada", UP, WANTED, &mut |_| ()).unwrap();
+    assert_eq!(fork.repo, WANTED);
+    assert_eq!(fork.html_url, "https://github.com/ada/711726ucs123_pyf01");
+    let asked = http.asked();
+    assert_eq!(asked[3].0, Method::Patch);
+    assert_eq!(asked[3].1, "https://api.github.com/repos/ada/python-basics");
+    assert_eq!(asked[3].3, Some(Body::Json(json!({"name": WANTED}))));
+}
+
+#[test]
+fn keeps_the_old_name_when_github_refuses_the_rename() {
+    let old = repo("ada", "python-basics", Some("kgkite/python-basics"));
+    let http = Script::with(vec![
+        (404, json!({})),
+        (202, old.clone()),
+        (200, old),
+        (
+            422,
+            json!({"message": "name already exists on this account"}),
+        ),
+    ]);
+    let fork = ensure_fork(&http, "t", "ada", UP, WANTED, &mut |_| ()).unwrap();
+    assert_eq!(
+        fork.repo, "python-basics",
+        "still usable; nothing is deleted"
     );
 }
 

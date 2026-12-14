@@ -38,6 +38,8 @@ pub struct LinkRequest<'a> {
     pub content_id: &'a str,
     pub token: &'a str,
     pub account: &'a Account,
+    /// The fork's name on GitHub (ADR-0021): `profile::fork_repo_name`.
+    pub repo_name: &'a str,
     /// Tests clone a local repository instead of github.com.
     pub clone_from: Option<Remote>,
 }
@@ -67,8 +69,8 @@ pub fn link_fork(
         http,
         request.token,
         &request.account.login,
-        &owner,
-        &repo,
+        (&owner, &repo),
+        request.repo_name,
         &mut |attempt| {
             progress(LinkProgress::WaitingForGitHub { attempt });
             std::thread::sleep(std::time::Duration::from_secs(2));

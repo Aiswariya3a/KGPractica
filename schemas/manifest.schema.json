@@ -25,6 +25,11 @@
       "items": { "$ref": "common.schema.json#/$defs/featureId" }
     },
     "course_file": { "$ref": "common.schema.json#/$defs/relativePath" },
+    "project_code": {
+      "description": "Short code for this course in each learner's fork name, <register number>_<project code> (ADR-0021). Defaults to content_id.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,19}$"
+    },
     "trainer_recipients": {
       "description": "age X25519 public recipients for sealed trainer integrity records (ADR-0012).",
       "type": "array",

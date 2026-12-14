@@ -11,6 +11,7 @@ pub mod fork;
 pub mod github;
 pub mod integrity;
 pub mod lessons;
+pub mod profile;
 pub mod progression;
 pub mod runtime_packs;
 pub mod settings;

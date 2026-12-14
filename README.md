@@ -53,6 +53,8 @@ These are set as environment variables when building a release. None of them is 
 | `KGPRACTICA_RUNTIME_PACK_INDEX_URL` | The signed index of on-demand runtime packs, e.g. `https://github.com/<owner>/<repo>/releases/download/runtime-packs/runtime-packs.json`. |
 | `KGPRACTICA_RUNTIME_PACK_PUBLIC_KEY` | Base64 Ed25519 public key that signs that index. |
 | `KGPRACTICA_GITHUB_CLIENT_ID` | The public client id of KGPractica's GitHub OAuth App, with the device flow enabled. The device flow needs no client secret, and none is ever included in the app. Without it, setup stops at the GitHub step. How to register it: [docs/guides/github-oauth-app.md](docs/guides/github-oauth-app.md). |
+| `KGPRACTICA_REGISTER_NUMBER_FORMAT` | Optional. Accepted register numbers: `9` a digit, `A` a letter, `\|` between alternatives (ADR-0021). Default `999999AAA999`, as in `711726UCS123`. |
+| `KGPRACTICA_REGISTER_NUMBER_EXAMPLE` | Optional. The example shown at setup; it must fit the format. Default `711726UCS123`. |
 | `KGPRACTICA_UPDATER_ENDPOINT` | The app update metadata, e.g. `https://github.com/<owner>/<repo>/releases/latest/download/latest.json`. Must be an `https` GitHub address. |
 | `KGPRACTICA_UPDATER_PUBLIC_KEY` | The updater public key printed by `npm run tauri signer generate`. Without both updater settings, Settings says this build doesn't check for updates. |
 

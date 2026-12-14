@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -7,7 +7,9 @@ import { axe } from "vitest-axe";
 import { applyDisplay, isDarkTheme, prefersReducedMotion } from "../../app/display";
 import type { DisplaySettings } from "../../ipc/bindings/DisplaySettings";
 import { DisplaySetting } from "./DisplaySetting";
+import { mockCommands } from "../../test/ipc";
 import { DataCard, DiagnosticsCard, type SupportServices } from "./SupportCards";
+import { YourDetails } from "./YourDetails";
 
 function wrap(children: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -150,5 +152,38 @@ describe("diagnostics", () => {
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  });
+});
+
+describe("your details (ADR-0021)", () => {
+  it("shows the details and saves a correction as a new version", async () => {
+    let profile = { name: "Asha R", register_number: "711726UCS123", recorded_at: "t1" };
+    const calls: unknown[] = [];
+    mockCommands({
+      get_student_profile: () => ({ profile, register_example: "711726UCS123" }),
+      set_student_profile: (args) => {
+        calls.push(args);
+        profile = { name: String(args.name), register_number: "711726UCS123", recorded_at: "t2" };
+        return profile;
+      },
+    });
+    const { container } = wrap(<YourDetails />);
+    const card = (await screen.findByRole("heading", { name: "Your details" })).closest(
+      "section",
+    ) as HTMLElement;
+    expect(await within(card).findByText("Asha R")).toBeInTheDocument();
+    expect(card).toHaveTextContent("Your trainer sees every change");
+    expect((await axe(container)).violations).toEqual([]);
+
+    await userEvent.click(within(card).getByRole("button", { name: "Correct my details" }));
+    const name = within(card).getByLabelText("Your name");
+    expect(name).toHaveValue("Asha R");
+    await userEvent.clear(name);
+    await userEvent.type(name, "Asha Ramesh");
+    await userEvent.click(within(card).getByRole("button", { name: "Continue" }));
+    await userEvent.click(within(card).getByRole("button", { name: "Save my details" }));
+    expect(await within(card).findByText("Saved. Your trainer will see the change.")).toBeVisible();
+    expect(await within(card).findByText("Asha Ramesh")).toBeInTheDocument();
+    expect(calls).toEqual([{ name: "Asha Ramesh", registerNumber: "711726UCS123" }]);
   });
 });
