@@ -6,7 +6,9 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
 import type { CourseProgress } from "../../ipc/bindings/CourseProgress";
+import type { CoursePath } from "../../ipc/bindings/CoursePath";
 import type { ModuleProgress } from "../../ipc/bindings/ModuleProgress";
+import type { PathModule } from "../../ipc/bindings/PathModule";
 import { course, mockCommands } from "../../test/ipc";
 import { CourseScreen } from "../course/CourseScreen";
 import { AccommodationSetting } from "../shell/AccommodationSetting";
@@ -74,10 +76,76 @@ function progress(extra: Partial<CourseProgress> = {}): CourseProgress {
       module("m3", "Functions", { unlocked: false, waiting_for: ["Loops"] }),
     ],
     achievements: BADGES,
-    next: { kind: "practice", module_id: "m2", title: "Loops", remaining: 1 },
+    next: { kind: "level", module_id: "m2", title: "Loops", activity_id: "loop-2", number: 2 },
     ...extra,
   };
 }
+
+function level(
+  number: number,
+  state: "done" | "current" | "open" | "locked",
+  title: string | null = null,
+) {
+  return {
+    number,
+    activity_id: `a${String(number)}`,
+    title,
+    kind: "multiple-choice",
+    state,
+    has_story: false,
+    has_learn: false,
+  };
+}
+
+function stage(id: string, title: string, extra: Partial<PathModule> = {}): PathModule {
+  return {
+    module_id: id,
+    title,
+    description: "",
+    estimated_minutes: 20,
+    unlocked: true,
+    waiting_for: [],
+    placed_out: false,
+    complete: false,
+    mastered: false,
+    levels: [],
+    checkpoint: { state: "locked", best_percent: null, minimum_percent: 70 },
+    ...extra,
+  };
+}
+
+const PATH: CoursePath = {
+  modules: [
+    stage("m1", "Values", {
+      complete: true,
+      mastered: true,
+      levels: [level(1, "done", "Names"), level(2, "done"), level(3, "done")],
+      checkpoint: { state: "passed", best_percent: 95, minimum_percent: 70 },
+    }),
+    stage("m2", "Loops", {
+      levels: [level(1, "done"), level(2, "current", "Count down"), level(3, "locked")],
+    }),
+    stage("m3", "Functions", {
+      unlocked: false,
+      waiting_for: ["Loops"],
+      levels: [level(1, "locked"), level(2, "locked")],
+    }),
+  ],
+  current: {
+    kind: "level",
+    module_id: "m2",
+    module_title: "Loops",
+    activity_id: "a2",
+    number: 2,
+  },
+  placement: {
+    available: false,
+    offered: false,
+    taken: false,
+    question_count: 0,
+    placed_module_title: null,
+  },
+};
 
 const OUTLINE = {
   content_id: "python-basics",
@@ -114,12 +182,10 @@ describe("Home", () => {
       get_course_outline: () => OUTLINE,
     });
     const { container } = wrap(<HomeScreen course={course()} />);
-    expect(await screen.findByText(/required activity left/)).toHaveTextContent(
-      "Next: practise Loops (1 required activity left).",
-    );
-    expect(screen.getByRole("link", { name: "Continue practice" })).toHaveAttribute(
+    expect(await screen.findByText(/^Next: level/)).toHaveTextContent("Next: level 2 of Loops.");
+    expect(screen.getByRole("link", { name: "Continue" })).toHaveAttribute(
       "href",
-      "/learn/m2/practice",
+      "/learn/m2/level?activity=loop-2",
     );
     // m1: 3 activities + checkpoint, complete; m2: 0 of 4; m3: 0 of 4 → 4 of 12.
     expect(screen.getAllByRole("progressbar", { name: "Course progress" })[0]).toHaveAttribute(
@@ -136,7 +202,11 @@ describe("Home", () => {
   });
 
   it.each([
-    [{ kind: "lesson", module_id: "m1", title: "Values" }, "Open the lesson", "/learn/m1"],
+    [
+      { kind: "level", module_id: "m1", title: "Values", activity_id: "mc-1", number: 1 },
+      "Start the module",
+      "/learn/m1/level?activity=mc-1",
+    ],
     [
       { kind: "assessment", module_id: "m2", title: "Loops" },
       "Go to the checkpoint",
@@ -268,6 +338,7 @@ describe("Course overview", () => {
   it("leads a project course with the project, and calls modules milestones (ADR-0022)", async () => {
     mockCommands({
       get_course_outline: () => OUTLINE,
+      get_course_path: () => PATH,
       get_course_progress: () => progress(),
       get_project: () => ({
         id: "blog",
@@ -309,10 +380,12 @@ describe("Course overview", () => {
     expect(card).toHaveTextContent("1 of 2 steps done");
     expect(within(card).getByRole("link", { name: "Continue with step 2" })).toHaveAttribute(
       "href",
-      "/learn/m2/practice?activity=s2",
+      "/learn/m2/level?activity=s2",
     );
     expect(screen.getByRole("heading", { name: "Milestones" })).toBeInTheDocument();
-    expect(screen.getAllByText(/^Milestone \d$/).length).toBeGreaterThan(0);
+    expect(
+      await screen.findByRole("heading", { name: /^Milestone 2:\s*Loops$/ }),
+    ).toBeInTheDocument();
   });
 
   it("states the course goal and links to My skills (ADR-0020)", async () => {
@@ -347,43 +420,101 @@ describe("Course overview", () => {
     );
   });
 
-  it("shows each module's state in words, its steps, and what a locked module waits for", async () => {
-    mockCommands({ get_course_outline: () => OUTLINE, get_course_progress: () => progress() });
+  it("shows the path: each module's levels, states in words, and what a locked one waits for", async () => {
+    mockCommands({
+      get_course_outline: () => OUTLINE,
+      get_course_progress: () => progress(),
+      get_course_path: () => PATH,
+    });
     const { container } = wrap(<CourseScreen course={course()} />);
     expect(
       await screen.findByRole("heading", { level: 1, name: "Python Basics" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Learn Python from zero.")).toBeInTheDocument();
-    const cards = (await screen.findAllByRole("listitem")).filter((li) =>
-      li.classList.contains("module-card"),
-    );
-    const card = (title: string) =>
-      cards.find((c) => within(c).queryByRole("heading", { name: title })) as HTMLElement;
-    await waitFor(() => expect(within(card("Values")).getByText("Mastered")).toBeInTheDocument());
-    expect(card("Values")).toHaveTextContent("Best 95% · pass mark 70%");
-    expect(within(card("Loops")).getByText("In progress")).toBeInTheDocument();
-    expect(card("Loops")).toHaveTextContent("0 of 1 required activity passed");
-    expect(within(card("Loops")).getByRole("link", { name: /^Checkpoint: Loops/ })).toHaveAttribute(
-      "href",
-      "/learn/m2/quiz",
-    );
-    expect(within(card("Loops")).getByRole("link", { name: /^Practice: Loops/ })).toHaveAttribute(
-      "href",
-      "/learn/m2/practice",
-    );
-    const locked = card("Functions");
-    expect(within(locked).getByText("Locked")).toBeInTheDocument();
-    expect(locked).toHaveTextContent("Unlocks when you complete: Loops.");
-    expect(locked).toHaveTextContent("Builds on: Loops");
+    expect(screen.getByRole("heading", { name: "Your path" })).toBeInTheDocument();
+    const stage = (title: string) =>
+      screen.getByRole("heading", { name: new RegExp(`${title}$`) }).closest("li") as HTMLElement;
+    await screen.findByRole("list", { name: "Levels of Loops" });
+    expect(within(stage("Values")).getByText("Mastered")).toBeInTheDocument();
+    expect(stage("Values")).toHaveTextContent("3 of 3 levels done");
     expect(
-      within(locked).getByRole("link", { name: /^Preview lesson: Functions/ }),
+      within(stage("Values")).getByRole("link", { name: "Checkpoint, passed" }),
+    ).toHaveAttribute("href", "/learn/m1/quiz");
+    // Done levels can be replayed.
+    expect(
+      within(stage("Values")).getByRole("link", { name: "Level 1: Names, done" }),
+    ).toHaveAttribute("href", "/learn/m1/level?activity=a1");
+
+    const loops = stage("Loops");
+    expect(within(loops).getByText("In progress")).toBeInTheDocument();
+    expect(loops).toHaveTextContent("1 of 3 levels done");
+    expect(
+      within(loops).getByRole("link", { name: "Level 2: Count down, your next level" }),
+    ).toHaveAttribute("href", "/learn/m2/level?activity=a2");
+    // Later levels and the checkpoint are locked, and not links.
+    expect(
+      within(loops).getByRole("img", { name: "Level 3: Multiple choice, locked" }),
+    ).toBeInTheDocument();
+    expect(
+      within(loops).getByRole("img", { name: "Checkpoint, locked: finish every level first" }),
+    ).toBeInTheDocument();
+    expect(within(loops).queryByRole("link", { name: /^Level 3/ })).toBeNull();
+
+    const locked = stage("Functions");
+    expect(within(locked).getByText("Locked")).toBeInTheDocument();
+    expect(locked).toHaveTextContent("Opens when you complete: Loops.");
+    expect(
+      within(locked).getByRole("link", { name: /^Preview the lesson: Functions/ }),
     ).toHaveAttribute("href", "/learn/m3");
-    expect(within(locked).queryByRole("link", { name: /Practice/ })).toBeNull();
-    expect(screen.getByRole("link", { name: "Resume" })).toHaveAttribute(
+    expect(within(locked).queryAllByRole("link", { name: /^Level/ })).toHaveLength(0);
+    expect(screen.getByRole("link", { name: "Continue" })).toHaveAttribute(
       "href",
-      "/learn/m2/practice",
+      "/learn/m2/level?activity=loop-2",
     );
     expect((await axe(container)).violations).toEqual([]);
+  });
+
+  it("offers the placement test before the course starts, and notes where it placed you", async () => {
+    mockCommands({
+      get_course_outline: () => OUTLINE,
+      get_course_progress: () => progress(),
+      get_course_path: () => ({
+        ...PATH,
+        placement: { ...PATH.placement, available: true, offered: true, question_count: 6 },
+      }),
+    });
+    const { unmount } = wrap(<CourseScreen course={course()} />);
+    const offer = (
+      await screen.findByRole("heading", { name: "Already know some of this?" })
+    ).closest("section") as HTMLElement;
+    expect(offer).toHaveTextContent("6 questions");
+    expect(within(offer).getByRole("link", { name: "Take the placement test" })).toHaveAttribute(
+      "href",
+      "/placement",
+    );
+    unmount();
+    mockCommands({
+      get_course_outline: () => OUTLINE,
+      get_course_progress: () => progress(),
+      get_course_path: () => ({
+        ...PATH,
+        modules: PATH.modules.map((m) =>
+          m.module_id === "m1" ? { ...m, complete: false, placed_out: true } : m,
+        ),
+        placement: {
+          ...PATH.placement,
+          available: true,
+          taken: true,
+          placed_module_title: "Loops",
+        },
+      }),
+    });
+    wrap(<CourseScreen course={course()} />);
+    expect(
+      await screen.findByText("Your placement test started you at Loops."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Take the placement test" })).toBeNull();
+    expect(screen.getByText(/Opened by your placement test/)).toBeInTheDocument();
   });
 });
 

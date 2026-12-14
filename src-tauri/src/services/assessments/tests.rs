@@ -349,9 +349,11 @@ fn progression_from_first_lesson_to_the_next_module() {
     let p = progression::course_progress(&store, &model).unwrap();
     assert_eq!(
         p.next,
-        NextStep::Lesson {
+        NextStep::Level {
             module_id: "m1-basics".into(),
-            title: p.modules[0].title.clone()
+            title: p.modules[0].title.clone(),
+            activity_id: "mc-1".into(),
+            number: 1,
         }
     );
     assert!(p.modules[0].unlocked && !p.modules[1].unlocked);
@@ -373,15 +375,21 @@ fn progression_from_first_lesson_to_the_next_module() {
         json!({"kind": "multi_choice", "selected": ["b"]}),
     );
     let p = progression::course_progress(&store, &model).unwrap();
+    // A wrong answer elsewhere changes nothing: level 1 is still the one to do (ADR-0025).
     assert!(
-        matches!(p.next, NextStep::Practice { remaining: 1, .. }),
+        matches!(&p.next, NextStep::Level { number: 1, activity_id, .. } if activity_id == "mc-1"),
         "{:?}",
         p.next
     );
 
     practise(&mut store, &model, "m1-basics", "mc-1", choose("a"));
     let p = progression::course_progress(&store, &model).unwrap();
-    assert!(matches!(p.next, NextStep::Assessment { .. }));
+    // Level 2, answered wrongly before, is next; the checkpoint waits for every level.
+    assert!(
+        matches!(&p.next, NextStep::Level { number: 2, activity_id, .. } if activity_id == "ms-1"),
+        "{:?}",
+        p.next
+    );
     let o = progression::course_outcome(&store, &model).unwrap();
     assert!(
         o.skills
@@ -435,7 +443,9 @@ fn progression_from_first_lesson_to_the_next_module() {
     assert!(p.modules[0].complete && p.modules[0].mastered && p.modules[1].unlocked);
     assert_eq!(p.completed_modules, 1);
     assert_eq!(p.modules[0].best_assessment_percent, Some(100));
-    assert!(matches!(&p.next, NextStep::Lesson { module_id, .. } if module_id == "m2-data"));
+    assert!(
+        matches!(&p.next, NextStep::Level { module_id, number: 1, .. } if module_id == "m2-data")
+    );
 
     // Skills (ADR-0020): m1 teaches variables and loops; m2 also teaches loops. A passed
     // checkpoint in m1 makes "variables" Can do; "loops" waits for m2's checkpoint too.

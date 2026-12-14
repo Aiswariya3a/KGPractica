@@ -66,10 +66,12 @@ Primary navigation is a top bar (KGPractica mark, then the links below, a "Saved
 - Separate GitHub status: not connected, connected, pending submission, or up to date.
 - App update status must not be confused with content update status.
 
-### Course overview (was "Learning path")
-- A banner with the course title, description, facts (modules, time, level, version), progress, and Resume.
-- Display modules as numbered cards with title, description, estimated time, and state in words (Ready to start, In progress, Complete, Mastered, Locked).
-- Each card lists its steps — Lesson, Practice (passed counts), Checkpoint (best score and pass mark) — with a status icon and hidden text.
+### Course overview: the path (ADR-0025)
+- A banner with the course title, description, facts (modules, time, level, version), progress, and Continue.
+- Before the course starts, an offer of the placement test (ADR-0026), never required.
+- "Your path": each module is a numbered stage on one road, with title, description, time, "N of M levels done" and state in words (Ready to start, In progress, Complete, Mastered, Locked).
+- Each stage shows its levels as a row of markers ending in the checkpoint: done (tick), current (filled navy, larger), open, locked (dashed, not a link). Every marker is named for screen readers ("Level 2: Types, your next level").
+- Each stage links to its whole lesson.
 - Show prerequisite relationships.
 - Permit review of completed modules.
 - Do not block a learner from revisiting content.
@@ -84,8 +86,19 @@ Primary navigation is a top bar (KGPractica mark, then the links below, a "Saved
 - Previous/next cards and a clear “Start practice” card.
 - Preserve scroll position when navigating to an activity and back.
 
+### Level (ADR-0025)
+- A header with "Level N of M", the module's level markers, and links to the Story and the whole lesson.
+- The story opens the level, with Start; then the short Learn card; then "Your task" (focus moves there).
+- After a pass, one primary button goes on: **Next level**, then **Go to the checkpoint**.
+- A locked level explains why and links to the level that is open.
+
+### Placement test (ADR-0026)
+- An intro says what it is for, that it doesn't change marks or XP, and that it is taken once.
+- One question at a time, nothing checked until the end; Skip counts as not known.
+- The result names where the learner starts and lists the modules that opened.
+
 ### Activity workspace
-- A header with "Activity N of M", one numbered step per activity colored by state (each also named for screen readers), and a passed bar.
+- Inside a level, the task: one activity card.
 - One primary task at a time, in a card with a chip naming its kind ("Multiple choice", "Predict the output", …).
 - Choices are full-width tiles with A–D letters; the native radio or checkbox remains for keyboard and screen readers. After checking, tiles say "Correct" / "Not correct" as well as changing color.
 - The result panel shows an icon, the verdict, XP, and the explanation.

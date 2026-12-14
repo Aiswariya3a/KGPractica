@@ -1,0 +1,224 @@
+use std::path::Path;
+
+use serde_json::json;
+
+use super::*;
+use kgpractica_content::loader::{app_version, load_course};
+
+const T0: &str = "2026-12-14T10:00:00Z";
+
+fn fixture() -> CourseModel {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../test-fixtures/courses/valid-full");
+    load_course(&root, &app_version())
+        .model
+        .expect("fixture is valid")
+}
+
+fn pass(store: &mut Store, model: &CourseModel, module: &str, activity: &str, response: Value) {
+    activities::submit(
+        store,
+        model,
+        activities::Submission {
+            module_id: module.into(),
+            activity_id: activity.into(),
+            response,
+            hints_used: 0,
+            started_at: "2026-01-01T00:00:00Z".into(),
+            runtime_meta: None,
+        },
+    )
+    .unwrap();
+}
+
+fn states(m: &PathModule) -> Vec<LevelState> {
+    m.levels.iter().map(|l| l.state).collect()
+}
+
+fn answer(module: &str, activity: &str, response: Value) -> PlacementAnswer {
+    PlacementAnswer {
+        module_id: module.into(),
+        activity_id: activity.into(),
+        response,
+    }
+}
+
+#[test]
+fn levels_open_one_at_a_time_and_stay_replayable() {
+    let model = fixture();
+    let mut store = Store::open_in_memory(T0).unwrap();
+    let path = course_path(&store, &model).unwrap();
+    let m1 = &path.modules[0];
+    assert_eq!(m1.levels.len(), 13);
+    assert_eq!(m1.levels[0].state, LevelState::Current);
+    assert!(m1.levels[1..].iter().all(|l| l.state == LevelState::Locked));
+    assert!(m1.levels[0].has_story && m1.levels[0].has_learn && !m1.levels[1].has_story);
+    assert_eq!(
+        m1.checkpoint.as_ref().unwrap().state,
+        CheckpointState::Locked
+    );
+    // The next module is locked, level by level.
+    assert!(
+        path.modules[1]
+            .levels
+            .iter()
+            .all(|l| l.state == LevelState::Locked)
+    );
+    assert_eq!(
+        path.current,
+        PathPosition::Level {
+            module_id: "m1-basics".into(),
+            module_title: m1.title.clone(),
+            activity_id: "mc-1".into(),
+            number: 1,
+        }
+    );
+
+    pass(
+        &mut store,
+        &model,
+        "m1-basics",
+        "mc-1",
+        json!({"kind": "choice", "selected": "a"}),
+    );
+    let m1 = &course_path(&store, &model).unwrap().modules[0];
+    assert_eq!(
+        states(m1)[..3],
+        [LevelState::Done, LevelState::Current, LevelState::Locked]
+    );
+
+    // A wrong answer leaves the level current.
+    pass(
+        &mut store,
+        &model,
+        "m1-basics",
+        "ms-1",
+        json!({"kind": "multi_choice", "selected": ["a"]}),
+    );
+    let m1 = &course_path(&store, &model).unwrap().modules[0];
+    assert_eq!(m1.levels[1].state, LevelState::Current);
+}
+
+#[test]
+fn level_cards_carry_the_story_and_learn_text() {
+    let model = fixture();
+    let card = level_card(&model, "m1-basics", "mc-1").unwrap();
+    assert_eq!((card.number, card.count), (1, 13));
+    assert_eq!(card.story.unwrap().title, "Your first day");
+    assert!(card.learn_markdown.unwrap().contains("variable"));
+    assert_eq!(
+        card.learn_file.as_deref(),
+        Some("modules/m1-basics/learn/01-names.md")
+    );
+    let plain = level_card(&model, "m1-basics", "ms-1").unwrap();
+    assert!(plain.story.is_none() && plain.learn_markdown.is_none());
+    // A module without `levels`: the whole lesson is level 1's Learn card.
+    let m2 = level_card(&model, "m2-data", "mc-1").unwrap();
+    assert_eq!(m2.learn_file.as_deref(), Some("modules/m2-data/lesson.md"));
+    assert_eq!(
+        level_card(&model, "m1-basics", "nope").unwrap_err().code,
+        ErrorCode::NotFound
+    );
+}
+
+#[test]
+fn placement_opens_earlier_modules_without_completing_them() {
+    let model = fixture();
+    let store = Store::open_in_memory(T0).unwrap();
+    let before = course_path(&store, &model).unwrap().placement;
+    assert!(before.available && before.offered && !before.taken);
+    assert_eq!(before.question_count, 3);
+
+    let questions = placement_questions(&model).unwrap();
+    assert_eq!(questions.len(), 3);
+    let text = serde_json::to_string(&questions).unwrap();
+    assert!(!text.contains("correct_option"), "no answer keys: {text}");
+
+    // m1 all right, m2 wrong: start at m2.
+    let result = submit_placement(
+        &store,
+        &model,
+        vec![
+            answer(
+                "m1-basics",
+                "mc-1",
+                json!({"kind": "choice", "selected": "a"}),
+            ),
+            answer(
+                "m1-basics",
+                "ms-1",
+                json!({"kind": "multi_choice", "selected": ["a", "c"]}),
+            ),
+            answer(
+                "m2-data",
+                "mc-1",
+                json!({"kind": "choice", "selected": "b"}),
+            ),
+        ],
+    )
+    .unwrap();
+    assert_eq!((result.correct, result.total), (2, 3));
+    assert_eq!(result.placed_out, ["M1 Basics"]);
+    assert_eq!(
+        result.start_title.as_deref(),
+        Some(model.modules[1].descriptor.title.as_str())
+    );
+
+    let path = course_path(&store, &model).unwrap();
+    let (m1, m2) = (&path.modules[0], &path.modules[1]);
+    assert!(m1.placed_out && !m1.complete);
+    assert!(m1.levels.iter().all(|l| l.state == LevelState::Open));
+    assert_eq!(m1.checkpoint.as_ref().unwrap().state, CheckpointState::Open);
+    // m2 waits for m1's checkpoint no longer.
+    assert!(m2.unlocked && m2.waiting_for.is_empty());
+    assert_eq!(m2.levels[0].state, LevelState::Current);
+    // Placed out but not complete: its checkpoint is what comes next.
+    assert_eq!(
+        path.current,
+        PathPosition::Checkpoint {
+            module_id: "m1-basics".into(),
+            module_title: m1.title.clone(),
+        }
+    );
+    assert!(path.placement.taken && !path.placement.offered);
+    assert_eq!(path.placement.placed_module_title, result.start_title);
+    let progress = progression::course_progress(&store, &model).unwrap();
+    assert_eq!(
+        progress.completed_modules, 0,
+        "placement never completes a module"
+    );
+
+    // Taken once.
+    let again = submit_placement(&store, &model, vec![]).unwrap_err();
+    assert_eq!(again.code, ErrorCode::InvalidArgument);
+}
+
+#[test]
+fn a_missed_or_skipped_first_question_places_at_the_start() {
+    let model = fixture();
+    let store = Store::open_in_memory(T0).unwrap();
+    let result = submit_placement(
+        &store,
+        &model,
+        vec![answer("m1-basics", "mc-1", Value::Null)],
+    )
+    .unwrap();
+    assert_eq!(result.correct, 0);
+    assert!(result.placed_out.is_empty());
+    let path = course_path(&store, &model).unwrap();
+    assert!(!path.modules[0].placed_out && !path.modules[1].unlocked);
+}
+
+#[test]
+fn placement_is_offered_only_before_the_course_starts() {
+    let model = fixture();
+    let mut store = Store::open_in_memory(T0).unwrap();
+    pass(
+        &mut store,
+        &model,
+        "m1-basics",
+        "mc-1",
+        json!({"kind": "choice", "selected": "a"}),
+    );
+    let p = course_path(&store, &model).unwrap().placement;
+    assert!(p.available && !p.offered && !p.taken);
+}

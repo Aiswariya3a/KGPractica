@@ -13,7 +13,8 @@ use super::features::FeatureUsage;
 use super::limits;
 use super::markdown_check::{LessonContext, check_lesson};
 use super::model::{
-    Activity, Assessment, Course, CourseKind, CourseModel, Manifest, Module, ModuleDescriptor,
+    Activity, Assessment, Course, CourseKind, CourseModel, Level, Manifest, Module,
+    ModuleDescriptor,
 };
 use super::path_safe;
 use super::schema::schemas;
@@ -21,6 +22,16 @@ use super::semantic::{ActivityContext, check_activity};
 use super::tree::{ContentTree, scan};
 
 pub const SUPPORTED_SCHEMA_VERSIONS: &[&str] = &["1.0"];
+
+/// Activity types a placement test can use: quick, and checked without running code (ADR-0026).
+pub const PLACEMENT_TYPES: &[&str] = &[
+    "multiple-choice",
+    "multi-select",
+    "fill-blanks",
+    "matching",
+    "ordering",
+    "predict-output",
+];
 
 #[derive(Debug)]
 pub struct LoadOutcome {
@@ -149,6 +160,7 @@ impl Loader<'_> {
         }
         loader.check_prerequisites(&modules, &module_ids, &manifest.course_file);
         loader.check_skills(&course, &modules, &manifest.course_file);
+        loader.check_placement(&course, &modules, &manifest.course_file);
         loader.check_project(&course, &modules, &manifest.course_file);
         loader.check_requirements();
 
@@ -391,15 +403,188 @@ impl Loader<'_> {
         };
         check_lesson(&lesson, &ctx, &mut self.usage, self.diags);
 
+        let levels = self.load_levels(
+            &descriptor,
+            dir,
+            &descriptor_path,
+            &activities,
+            assessment.as_ref(),
+            (&lesson_path, &lesson),
+            manifest,
+            &datasets,
+        );
+
         Some(Module {
             descriptor,
             dir: dir.to_owned(),
             lesson_file: lesson_path,
             lesson_markdown: lesson,
+            levels,
             activities,
             assessment: assessment?,
             datasets: datasets.into_iter().collect(),
         })
+    }
+
+    /// ADR-0025: the module's levels. Declared levels name each activity once, with Learn files
+    /// checked like lessons; every activity is in a level or the checkpoint. Without `levels`,
+    /// the whole lesson comes first, then each activity in file order.
+    #[allow(clippy::too_many_arguments)]
+    fn load_levels(
+        &mut self,
+        descriptor: &ModuleDescriptor,
+        dir: &str,
+        descriptor_path: &str,
+        activities: &[Activity],
+        assessment: Option<&Assessment>,
+        (lesson_path, lesson): (&str, &str),
+        manifest: &Manifest,
+        datasets: &BTreeSet<String>,
+    ) -> Vec<Level> {
+        let Some(defs) = &descriptor.levels else {
+            return activities
+                .iter()
+                .enumerate()
+                .map(|(i, a)| Level {
+                    activity: a.id.clone(),
+                    learn_file: (i == 0).then(|| lesson_path.to_owned()),
+                    learn_markdown: (i == 0).then(|| lesson.to_owned()),
+                    story: None,
+                })
+                .collect();
+        };
+        let mut levels = Vec::with_capacity(defs.len());
+        let mut seen = HashSet::new();
+        for (i, def) in defs.iter().enumerate() {
+            let pointer = format!("/levels/{i}");
+            match activities.iter().find(|a| a.id == def.activity) {
+                None => self.diags.error_at(
+                    codes::UNKNOWN_REFERENCE,
+                    descriptor_path,
+                    format!("{pointer}/activity"),
+                    format!("activity `{}` does not exist in this module", def.activity),
+                ),
+                Some(_) if !seen.insert(def.activity.as_str()) => self.diags.error_at(
+                    codes::DUPLICATE_ID,
+                    descriptor_path,
+                    format!("{pointer}/activity"),
+                    format!("activity `{}` is in more than one level", def.activity),
+                ),
+                Some(_) => {}
+            }
+            let mut learn_file = None;
+            let mut learn_markdown = None;
+            if let Some(rel) = &def.learn
+                && let Some(path) = self.module_path(dir, rel, descriptor_path)
+            {
+                if !path.ends_with(".md") {
+                    self.diags.error_at(
+                        codes::INVALID_PATH,
+                        descriptor_path,
+                        format!("{pointer}/learn"),
+                        "Learn files must be Markdown (.md)",
+                    );
+                } else if let Some(text) = self.read_text(&path, limits::MAX_MARKDOWN_BYTES) {
+                    let ctx = LessonContext {
+                        root: &self.root,
+                        tree: &self.tree,
+                        file: &path,
+                        module_dir: dir,
+                        declared_features: &manifest.required_features,
+                        datasets,
+                    };
+                    check_lesson(&text, &ctx, &mut self.usage, self.diags);
+                    learn_markdown = Some(text);
+                    learn_file = Some(path);
+                }
+            }
+            levels.push(Level {
+                activity: def.activity.clone(),
+                learn_file,
+                learn_markdown,
+                story: def.story.clone(),
+            });
+        }
+        let in_checkpoint: HashSet<&str> = assessment
+            .map(|a| a.questions.iter().map(|q| q.activity_id.as_str()).collect())
+            .unwrap_or_default();
+        for activity in activities {
+            if !seen.contains(activity.id.as_str()) && !in_checkpoint.contains(activity.id.as_str())
+            {
+                self.diags.error_at(
+                    codes::UNKNOWN_REFERENCE,
+                    descriptor_path,
+                    "/levels".to_owned(),
+                    format!(
+                        "activity `{}` is in no level and not in the checkpoint, so learners can't reach it",
+                        activity.id
+                    ),
+                );
+            }
+        }
+        for (i, required) in descriptor.completion.required_activities.iter().enumerate() {
+            if activities.iter().any(|a| &a.id == required) && !seen.contains(required.as_str()) {
+                self.diags.error_at(
+                    codes::UNKNOWN_REFERENCE,
+                    descriptor_path,
+                    format!("/completion/required_activities/{i}"),
+                    format!("required activity `{required}` must be in a level"),
+                );
+            }
+        }
+        levels
+    }
+
+    /// ADR-0026: placement questions are quick, automatically checked activities of the modules
+    /// they name, each used once.
+    fn check_placement(&mut self, course: &Course, modules: &[Module], course_file: &str) {
+        let Some(placement) = &course.placement else {
+            return;
+        };
+        let mut seen = HashSet::new();
+        for (i, q) in placement.questions.iter().enumerate() {
+            let pointer = format!("/placement/questions/{i}");
+            let Some(module) = modules.iter().find(|m| m.descriptor.id == q.module) else {
+                self.diags.error_at(
+                    codes::UNKNOWN_REFERENCE,
+                    course_file,
+                    format!("{pointer}/module"),
+                    format!("module `{}` does not exist", q.module),
+                );
+                continue;
+            };
+            match module.activities.iter().find(|a| a.id == q.activity) {
+                None => self.diags.error_at(
+                    codes::UNKNOWN_REFERENCE,
+                    course_file,
+                    format!("{pointer}/activity"),
+                    format!(
+                        "activity `{}` does not exist in module `{}`",
+                        q.activity, q.module
+                    ),
+                ),
+                Some(a) if !PLACEMENT_TYPES.contains(&a.kind.as_str()) => self.diags.error_at(
+                    codes::INCONSISTENT_ACTIVITY,
+                    course_file,
+                    format!("{pointer}/activity"),
+                    format!(
+                        "`{}` is a {} activity; placement questions must be one of: {}",
+                        q.activity,
+                        a.kind,
+                        PLACEMENT_TYPES.join(", ")
+                    ),
+                ),
+                Some(_) => {}
+            }
+            if !seen.insert((q.module.as_str(), q.activity.as_str())) {
+                self.diags.error_at(
+                    codes::DUPLICATE_ID,
+                    course_file,
+                    pointer,
+                    format!("`{}` is in the placement test more than once", q.activity),
+                );
+            }
+        }
     }
 
     /// Resolves a module-relative path from module.json into a content-relative one.

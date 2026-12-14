@@ -1,0 +1,443 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { activityRegistry } from "../../activities";
+import { ActivityHost, TYPE_LABEL } from "../../activities/ActivityHost";
+import { CoderServicesContext } from "../../activities/coder/services";
+import type { CoderServices } from "../../activities/coder/services";
+import { describeError } from "../../app/errors";
+import { routes } from "../../app/routes";
+import type { ActivityProgress } from "../../ipc/bindings/ActivityProgress";
+import type { AppError } from "../../ipc/bindings/AppError";
+import type { CoursePath } from "../../ipc/bindings/CoursePath";
+import type { LevelCard } from "../../ipc/bindings/LevelCard";
+import type { LevelStory } from "../../ipc/bindings/LevelStory";
+import type { LevelSummary } from "../../ipc/bindings/LevelSummary";
+import type { ModuleActivities } from "../../ipc/bindings/ModuleActivities";
+import type { PathModule } from "../../ipc/bindings/PathModule";
+import {
+  checkRuntimePack,
+  getCoursePath,
+  getDataset,
+  getLevelCard,
+  getModuleActivities,
+  getRuntimePacks,
+  getTddHarness,
+  installRuntimePack,
+  saveDraft,
+  saveProjectFile,
+} from "../../ipc/commands";
+import { LessonMarkdown } from "../../markdown/LessonMarkdown";
+import { LessonContext } from "../../markdown/context";
+import type { LessonContextValue } from "../../markdown/context";
+import { runtime, runtimeLabel } from "../../runtime/runtimes";
+import { Button } from "../../ui/components/Button";
+import { StateView } from "../../ui/components/StateView";
+import { BookIcon, CheckIcon, LockIcon, QuizIcon } from "../../ui/icons";
+import { useOutline } from "../lesson/useOutline";
+import { QuickSubmit } from "../submissions/QuickSubmit";
+
+export const coursePathKey = (contentId: string) => ["course-path", contentId] as const;
+
+/** The level-by-level path (ADR-0025), shared by the course page and the level screen. */
+export function useCoursePath(contentId: string) {
+  return useQuery<CoursePath, AppError>({
+    queryKey: coursePathKey(contentId),
+    queryFn: () => getCoursePath(contentId),
+  });
+}
+
+/** What a level is called: its own title, or the kind of task. */
+export function levelName(level: LevelSummary): string {
+  return level.title ?? TYPE_LABEL[level.kind] ?? "Task";
+}
+
+const STATE_TEXT: Record<LevelSummary["state"], string> = {
+  done: "done",
+  current: "your next level",
+  open: "open",
+  locked: "locked",
+};
+
+/** The row of numbered levels, ending in the checkpoint. Locked levels aren't links. */
+export function LevelTrack({
+  module: m,
+  activeId,
+  onCheckpointPage = false,
+}: {
+  module: PathModule;
+  activeId?: string;
+  onCheckpointPage?: boolean;
+}) {
+  return (
+    <ol className="level-track" aria-label={`Levels of ${m.title}`}>
+      {m.levels.map((level) => {
+        const label = `Level ${String(level.number)}: ${levelName(level)}, ${STATE_TEXT[level.state]}`;
+        const inner =
+          level.state === "done" ? (
+            <CheckIcon />
+          ) : level.state === "locked" ? (
+            <LockIcon />
+          ) : (
+            <span>{level.number}</span>
+          );
+        const current = level.activity_id === activeId ? "step" : undefined;
+        return (
+          <li key={level.activity_id}>
+            {level.state === "locked" ? (
+              <span className="level-pip is-locked" role="img" aria-label={label} title={label}>
+                {inner}
+              </span>
+            ) : (
+              <Link
+                className={`level-pip is-${level.state}`}
+                to={routes.level(m.module_id, level.activity_id)}
+                aria-label={label}
+                aria-current={current}
+                title={label}
+              >
+                {inner}
+              </Link>
+            )}
+          </li>
+        );
+      })}
+      {m.checkpoint && (
+        <li>
+          {m.checkpoint.state === "locked" ? (
+            <span
+              className="level-pip is-checkpoint is-locked"
+              role="img"
+              aria-label="Checkpoint, locked: finish every level first"
+              title="Checkpoint, locked: finish every level first"
+            >
+              <QuizIcon />
+            </span>
+          ) : (
+            <Link
+              className={`level-pip is-checkpoint is-${m.checkpoint.state}`}
+              to={routes.quiz(m.module_id)}
+              aria-label={
+                m.checkpoint.state === "passed" ? "Checkpoint, passed" : "Checkpoint, open"
+              }
+              aria-current={onCheckpointPage ? "step" : undefined}
+              title={m.checkpoint.state === "passed" ? "Checkpoint, passed" : "Checkpoint, open"}
+            >
+              <QuizIcon />
+            </Link>
+          )}
+        </li>
+      )}
+    </ol>
+  );
+}
+
+/** The level's story: open when the level starts, then folded behind a "Story" button. */
+function StoryCard({ story, onStart }: { story: LevelStory; onStart: () => void }) {
+  const id = useId();
+  return (
+    <section className="story-card" aria-labelledby={`${id}-title`}>
+      <h2 id={`${id}-title`}>{story.title}</h2>
+      {story.scenario.split(/\n{2,}/).map((p) => (
+        <p key={p}>{p}</p>
+      ))}
+      {story.context && (
+        <div className="story-context">
+          <h3>Why this matters</h3>
+          <p>{story.context}</p>
+        </div>
+      )}
+      <div className="story-task">
+        <h3>Your task</h3>
+        <p>{story.task}</p>
+      </div>
+      <div className="btn-row">
+        <Button variant="primary" onClick={onStart}>
+          Start
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+/** One level: story, Learn card, then the task; Next level once it's passed. */
+export function LevelScreen({ contentId }: { contentId: string }) {
+  const { moduleId = "" } = useParams();
+  const [search] = useSearchParams();
+  const asked = search.get("activity");
+  const path = useCoursePath(contentId);
+  const queryClient = useQueryClient();
+  const activitiesKey = useMemo(
+    () => ["module-activities", contentId, moduleId],
+    [contentId, moduleId],
+  );
+  // Fetched once per visit: refetching would reshuffle items mid-answer.
+  const activities = useQuery<ModuleActivities, AppError>({
+    queryKey: activitiesKey,
+    queryFn: () => getModuleActivities(contentId, moduleId),
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    gcTime: 0,
+  });
+
+  const onProgress = useCallback(
+    (progress: ActivityProgress) => {
+      queryClient.setQueryData<ModuleActivities>(
+        activitiesKey,
+        (old) =>
+          old && {
+            ...old,
+            activities: old.activities.map((a) =>
+              a.id === progress.activity_id ? { ...a, progress } : a,
+            ),
+          },
+      );
+      void queryClient.invalidateQueries({ queryKey: coursePathKey(contentId) });
+      void queryClient.invalidateQueries({ queryKey: ["course-progress"] });
+    },
+    [queryClient, activitiesKey, contentId],
+  );
+
+  if (path.isPending || activities.isPending)
+    return <StateView kind="loading" title="Loading the level…" />;
+  const failed = path.isError ? path : activities.isError ? activities : null;
+  if (failed?.error) {
+    return (
+      <StateView
+        kind="error"
+        title="This level could not be loaded"
+        actions={
+          <>
+            <Button onClick={() => void failed.refetch()}>Try again</Button>
+            <Link className="btn btn-ghost" to={routes.course}>
+              Back to the course
+            </Link>
+          </>
+        }
+      >
+        <p>{describeError(failed.error)}</p>
+      </StateView>
+    );
+  }
+  if (!path.data || !activities.data) return null;
+  const module = path.data.modules.find((m) => m.module_id === moduleId);
+  if (!module) return <StateView kind="empty" title="This module isn't in the course" />;
+  if (module.levels.length === 0) {
+    return (
+      <StateView
+        kind="empty"
+        title="This module has no levels"
+        actions={
+          <Link className="btn btn-primary" to={routes.lesson(moduleId)}>
+            Read the lesson
+          </Link>
+        }
+      />
+    );
+  }
+  const level =
+    module.levels.find((l) => l.activity_id === asked) ??
+    module.levels.find((l) => l.state === "current") ??
+    module.levels.find((l) => l.state === "open") ??
+    module.levels[0];
+  if (!level) return null;
+  return (
+    <LevelView
+      key={level.activity_id}
+      contentId={contentId}
+      module={module}
+      level={level}
+      activities={activities.data}
+      onProgress={onProgress}
+    />
+  );
+}
+
+function LevelView({
+  contentId,
+  module: m,
+  level,
+  activities,
+  onProgress,
+}: {
+  contentId: string;
+  module: PathModule;
+  level: LevelSummary;
+  activities: ModuleActivities;
+  onProgress: (progress: ActivityProgress) => void;
+}) {
+  const navigate = useNavigate();
+  const outline = useOutline(contentId);
+  const moduleId = m.module_id;
+  const card = useQuery<LevelCard, AppError>({
+    queryKey: ["level-card", contentId, moduleId, level.activity_id],
+    queryFn: () => getLevelCard(contentId, moduleId, level.activity_id),
+    staleTime: Infinity,
+  });
+  const activity = activities.activities.find((a) => a.id === level.activity_id);
+  const [started, setStarted] = useState(level.state === "done");
+  const taskRef = useRef<HTMLHeadingElement>(null);
+  // Starting moves focus to the work, so keyboard and screen reader users land on it.
+  const firstRender = useRef(true);
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    if (started) taskRef.current?.focus();
+  }, [started]);
+
+  const lessonFile = outline.data?.modules.find((x) => x.id === moduleId)?.lesson_file;
+  const context = useMemo<LessonContextValue>(
+    () => ({
+      contentId,
+      moduleId,
+      lessonFiles: Object.fromEntries(
+        (outline.data?.modules ?? []).map((x) => [x.id, x.lesson_file]),
+      ),
+      onOpenModule: (id: string) => void navigate(routes.lesson(id)),
+    }),
+    [contentId, moduleId, outline.data, navigate],
+  );
+  const coder = useMemo<CoderServices>(
+    () => ({
+      runtime,
+      runtimeLabel,
+      loadDataset: (name) => getDataset(contentId, moduleId, name),
+      saveDraft: (activityId, code) => saveDraft(contentId, moduleId, activityId, code),
+      saveProjectFile: (path, code) => saveProjectFile(contentId, path, code),
+      loadTddHarness: (activityId) => getTddHarness(contentId, moduleId, activityId),
+      packs: { list: getRuntimePacks, check: checkRuntimePack, install: installRuntimePack },
+    }),
+    [contentId, moduleId],
+  );
+
+  if (level.state === "locked") {
+    const current = m.levels.find((l) => l.state === "current");
+    return (
+      <StateView
+        kind="empty"
+        title={`Level ${String(level.number)} isn't open yet`}
+        actions={
+          current ? (
+            <Link className="btn btn-primary" to={routes.level(moduleId, current.activity_id)}>
+              Go to level {current.number}
+            </Link>
+          ) : (
+            <Link className="btn btn-primary" to={routes.course}>
+              Back to the course
+            </Link>
+          )
+        }
+      >
+        <p>
+          {m.unlocked
+            ? "Levels open one at a time. Finish the one before it first."
+            : `This module opens when you complete: ${m.waiting_for.join(", ")}.`}
+        </p>
+      </StateView>
+    );
+  }
+  if (!activity) return <StateView kind="empty" title="This level's task is missing" />;
+
+  const index = m.levels.findIndex((l) => l.activity_id === level.activity_id);
+  const nextLevel = m.levels[index + 1];
+  const passed = activity.progress.passed;
+  const next = !passed
+    ? undefined
+    : nextLevel
+      ? {
+          label: "Next level",
+          go: () => void navigate(routes.level(moduleId, nextLevel.activity_id)),
+        }
+      : m.checkpoint
+        ? { label: "Go to the checkpoint", go: () => void navigate(routes.quiz(moduleId)) }
+        : { label: "Back to the course", go: () => void navigate(routes.course) };
+  const story = card.data?.story ?? null;
+  const learn = card.data?.learn_markdown ?? null;
+  // A course without levels shows its whole lesson as level 1: link to it instead.
+  const wholeLesson = learn !== null && card.data?.learn_file === lessonFile;
+  const showStory = story !== null && !started;
+
+  return (
+    <div className="level-page">
+      <header className="level-head">
+        <nav aria-label="Breadcrumb" className="breadcrumbs">
+          <Link to={routes.course}>Course</Link>
+          <span aria-hidden="true">/</span>
+          <span>{m.title}</span>
+        </nav>
+        <div className="level-head-row">
+          <h1 className="level-title">
+            Level {level.number}
+            <span className="level-of"> of {m.levels.length}</span>
+          </h1>
+          <div className="level-tools">
+            {story && started && (
+              <Button variant="ghost" onClick={() => setStarted(false)}>
+                <BookIcon /> Story
+              </Button>
+            )}
+            <Link className="btn btn-ghost" to={routes.lesson(moduleId)}>
+              Whole lesson
+            </Link>
+          </div>
+        </div>
+        <LevelTrack module={m} activeId={level.activity_id} />
+      </header>
+
+      {card.isError && (
+        <p role="alert" className="form-error">
+          This level&apos;s introduction could not be loaded: {describeError(card.error)}
+        </p>
+      )}
+      {showStory ? (
+        <StoryCard story={story} onStart={() => setStarted(true)} />
+      ) : (
+        <LessonContext.Provider value={context}>
+          {learn !== null &&
+            (wholeLesson ? (
+              <section className="learn-card is-link" aria-labelledby="learn-title">
+                <h2 id="learn-title">Learn</h2>
+                <p>Read this module&apos;s lesson first, then come back for the task.</p>
+                <Link className="btn btn-secondary" to={routes.lesson(moduleId)}>
+                  <BookIcon /> Read the lesson
+                </Link>
+              </section>
+            ) : (
+              <section className="learn-card" aria-labelledby="learn-title">
+                <h2 id="learn-title">Learn</h2>
+                <div className="lesson-body">
+                  <LessonMarkdown markdown={learn} />
+                </div>
+              </section>
+            ))}
+          <h2 className="level-task-title" ref={taskRef} tabIndex={-1}>
+            Your task
+          </h2>
+          <CoderServicesContext.Provider value={coder}>
+            <ActivityHost
+              contentId={contentId}
+              moduleId={moduleId}
+              activity={activity}
+              registry={activityRegistry}
+              onProgress={onProgress}
+              onNext={next?.go}
+              {...(next ? { nextLabel: next.label } : {})}
+              afterResult={
+                <QuickSubmit
+                  contentId={contentId}
+                  prompt={
+                    activity.type === "short-answer" || activity.type === "practical-task"
+                      ? "Project reviewed? Submit it so your trainer can see it."
+                      : "Done for now? Submit your progress."
+                  }
+                />
+              }
+            />
+          </CoderServicesContext.Provider>
+        </LessonContext.Provider>
+      )}
+    </div>
+  );
+}

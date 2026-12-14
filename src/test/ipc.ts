@@ -43,6 +43,17 @@ const DEFAULTS: Record<string, Handler> = {
     course_complete: false,
   }),
   get_project: () => null,
+  get_course_path: () => ({
+    modules: [],
+    current: { kind: "done" },
+    placement: {
+      available: false,
+      offered: false,
+      taken: false,
+      question_count: 0,
+      placed_module_title: null,
+    },
+  }),
   get_course_packages: () => ({ needed: false, ready: true, packages: [] }),
   get_app_update_status: () => ({
     configured: false,

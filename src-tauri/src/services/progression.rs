@@ -49,19 +49,16 @@ pub struct AchievementView {
     pub earned_at: Option<String>,
 }
 
-/// What Home suggests next.
+/// What Home suggests next: the current level or checkpoint on the path (ADR-0025).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 #[ts(export)]
 pub enum NextStep {
-    Lesson {
+    Level {
         module_id: String,
         title: String,
-    },
-    Practice {
-        module_id: String,
-        title: String,
-        remaining: u32,
+        activity_id: String,
+        number: u32,
     },
     Assessment {
         module_id: String,
@@ -168,8 +165,10 @@ fn modules_in_order(model: &CourseModel) -> Vec<&Module> {
     modules
 }
 
-/// Progress of every module, in course order, with unlocking applied.
+/// Progress of every module, in course order, with unlocking applied. A module the placement
+/// test opened (ADR-0026) is unlocked and satisfies prerequisites, without being complete.
 pub fn modules(store: &Store, model: &CourseModel) -> AppResult<Vec<ModuleProgress>> {
+    let placed = crate::services::levels::placed_out(store, model)?;
     let mut list: Vec<ModuleProgress> = modules_in_order(model)
         .into_iter()
         .map(|m| module_facts(store, model, m).map(|f| f.progress))
@@ -191,7 +190,7 @@ pub fn modules(store: &Store, model: &CourseModel) -> AppResult<Vec<ModuleProgre
             .descriptor
             .prerequisites
             .iter()
-            .filter(|p| !complete.contains(*p))
+            .filter(|p| !complete.contains(*p) && !placed.contains(*p))
             .map(|p| {
                 model
                     .modules
@@ -200,34 +199,36 @@ pub fn modules(store: &Store, model: &CourseModel) -> AppResult<Vec<ModuleProgre
                     .map_or_else(|| p.clone(), |m| m.descriptor.title.clone())
             })
             .collect();
-        // Completed modules can always be revisited.
-        item.unlocked = item.complete || item.waiting_for.is_empty();
+        // Completed and placed-out modules can always be visited.
+        item.unlocked =
+            item.complete || placed.contains(&item.module_id) || item.waiting_for.is_empty();
     }
     Ok(list)
 }
 
-fn next_step(modules: &[ModuleProgress]) -> NextStep {
-    let Some(m) = modules.iter().find(|m| !m.complete && m.unlocked) else {
-        return NextStep::Done;
-    };
-    let (module_id, title) = (m.module_id.clone(), m.title.clone());
-    if !m.started {
-        NextStep::Lesson { module_id, title }
-    } else if m.required_passed < m.required_total {
-        NextStep::Practice {
+fn next_step(store: &Store, model: &CourseModel) -> AppResult<NextStep> {
+    use crate::services::levels::{PathPosition, course_path};
+    Ok(match course_path(store, model)?.current {
+        PathPosition::Level {
             module_id,
-            title,
-            remaining: m.required_total - m.required_passed,
-        }
-    } else if m.has_assessment {
-        NextStep::Assessment { module_id, title }
-    } else {
-        NextStep::Practice {
+            module_title,
+            activity_id,
+            number,
+        } => NextStep::Level {
             module_id,
-            title,
-            remaining: 0,
-        }
-    }
+            title: module_title,
+            activity_id,
+            number,
+        },
+        PathPosition::Checkpoint {
+            module_id,
+            module_title,
+        } => NextStep::Assessment {
+            module_id,
+            title: module_title,
+        },
+        PathPosition::Done => NextStep::Done,
+    })
 }
 
 fn achievement_views(store: &Store, content_id: &str) -> AppResult<Vec<AchievementView>> {
@@ -258,7 +259,7 @@ pub fn course_progress(store: &Store, model: &CourseModel) -> AppResult<CoursePr
     Ok(CourseProgress {
         xp: store.xp_total(&content_id)?,
         completed_modules: modules.iter().filter(|m| m.complete).count() as u32,
-        next: next_step(&modules),
+        next: next_step(store, model)?,
         achievements: achievement_views(store, &content_id)?,
         frozen_xp: store.frozen_xp(&content_id)?,
         integrity_flags: store.integrity_flags(&content_id)?,

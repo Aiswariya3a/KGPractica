@@ -322,6 +322,13 @@ mod updates {
             extra["id"] = json!("mc-2");
             list.push(extra);
         });
+        // The levels follow the activities (ADR-0025).
+        edit_json(&m1.join("module.json"), |m| {
+            let levels = m["levels"].as_array_mut().unwrap();
+            for level in levels.iter_mut().filter(|l| l["activity"] == "ord-1") {
+                level["activity"] = json!("mc-2");
+            }
+        });
         edit_json(&env.source.join("manifest.json"), |m| {
             m["content_version"] = json!("1.1.0")
         });

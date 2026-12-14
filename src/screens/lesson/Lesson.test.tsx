@@ -53,12 +53,54 @@ function lesson(moduleId: string) {
   };
 }
 
+const STAGE = {
+  description: "",
+  estimated_minutes: 20,
+  unlocked: true,
+  waiting_for: [],
+  placed_out: false,
+  complete: false,
+  mastered: false,
+  checkpoint: null,
+};
+
+const PATH = {
+  modules: [
+    {
+      ...STAGE,
+      module_id: "m1",
+      title: "Values",
+      levels: [
+        {
+          number: 1,
+          activity_id: "mc-1",
+          title: null,
+          kind: "multiple-choice",
+          state: "current",
+          has_story: false,
+          has_learn: true,
+        },
+      ],
+    },
+    { ...STAGE, module_id: "m2", title: "Loops", levels: [] },
+  ],
+  current: { kind: "done" },
+  placement: {
+    available: false,
+    offered: false,
+    taken: false,
+    question_count: 0,
+    placed_module_title: null,
+  },
+};
+
 function setup(overrides: Record<string, (args: Record<string, unknown>) => unknown> = {}) {
   mockCommands({
     list_courses: () => ({ courses: [course()], active: "python-basics" }),
     get_app_info: () => APP_INFO,
     get_course_outline: () => OUTLINE,
     get_lesson: (args) => lesson(String(args.moduleId)),
+    get_course_path: () => PATH,
     ...overrides,
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -75,7 +117,7 @@ describe("Course overview and lessons", () => {
         integrity_flags: [],
         completed_modules: 1,
         achievements: [],
-        next: { kind: "lesson", module_id: "m2", title: "Loops" },
+        next: { kind: "level", module_id: "m2", title: "Loops", activity_id: "l-1", number: 1 },
         modules: [
           {
             module_id: "m1",
@@ -115,7 +157,9 @@ describe("Course overview and lessons", () => {
       }),
     });
     await userEvent.click(await screen.findByRole("link", { name: "Course" }));
-    await userEvent.click(await screen.findByRole("link", { name: /^Lesson: Values/ }));
+    await userEvent.click(
+      await screen.findByRole("link", { name: /^Read the whole lesson: Values/ }),
+    );
     expect(await screen.findByRole("heading", { level: 1, name: "Values" })).toBeInTheDocument();
     const side = screen.getByRole("navigation", { name: "Course contents" });
     // The current module is open; its lesson is the current page.
@@ -125,15 +169,15 @@ describe("Course overview and lessons", () => {
       "aria-current",
       "page",
     );
-    expect(within(side).getByRole("link", { name: /^Practice\s*3\/3, done/ })).toHaveAttribute(
+    expect(within(side).getByRole("link", { name: /^Levels\s*3\/3, done/ })).toHaveAttribute(
       "href",
-      "/learn/m1/practice",
+      "/learn/m1/level",
     );
     expect(within(side).getByRole("link", { name: /^Checkpoint, done/ })).toHaveAttribute(
       "href",
       "/learn/m1/quiz",
     );
-    // Another module opens on request; a locked one shows its lesson but not its practice.
+    // Another module opens on request; a locked one shows its lesson but not its levels.
     const loops = within(side).getByRole("button", { name: /Loops/ });
     expect(loops).toHaveAttribute("aria-expanded", "false");
     loops.focus();
@@ -141,7 +185,7 @@ describe("Course overview and lessons", () => {
     expect(loops).toHaveAttribute("aria-expanded", "true");
     const loopsList = within(side).getAllByRole("list")[2] as HTMLElement;
     expect(within(loopsList).getAllByRole("link")).toHaveLength(1);
-    expect(loopsList).toHaveTextContent("Practice, locked");
+    expect(loopsList).toHaveTextContent("Levels, locked");
     expect((await axe(container)).violations).toEqual([]);
   });
 
@@ -149,16 +193,16 @@ describe("Course overview and lessons", () => {
     const { container } = setup();
     await userEvent.click(await screen.findByRole("link", { name: "Course" }));
     const items = await screen.findAllByRole("listitem");
-    const modules = items.filter((li) => li.classList.contains("module-card"));
+    const modules = items.filter((li) => li.classList.contains("stage"));
     expect(modules.map((li) => within(li).getByRole("heading").textContent)).toEqual([
-      "Values",
-      "Loops",
+      "Module 1: Values",
+      "Module 2: Loops",
     ]);
     expect(modules[0]).toHaveTextContent("Module 1");
     expect(modules[1]).toHaveTextContent("Builds on: Values");
     expect((await axe(container)).violations).toEqual([]);
 
-    await userEvent.click(screen.getByRole("link", { name: /^Lesson: Values/ }));
+    await userEvent.click(screen.getByRole("link", { name: /^Read the whole lesson: Values/ }));
     expect(await screen.findByRole("heading", { level: 1, name: "Values" })).toBeInTheDocument();
     const toc = screen.getByRole("navigation", { name: "On this page" });
     const tocLinks = within(toc).getAllByRole("link");
@@ -192,7 +236,9 @@ describe("Course overview and lessons", () => {
       },
     });
     await userEvent.click(await screen.findByRole("link", { name: "Course" }));
-    await userEvent.click(await screen.findByRole("link", { name: /^Lesson: Loops/ }));
+    await userEvent.click(
+      await screen.findByRole("link", { name: /^Read the whole lesson: Loops/ }),
+    );
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("no longer pass validation");
     await userEvent.click(within(alert).getByRole("link", { name: "Back to the course" }));

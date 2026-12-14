@@ -25,6 +25,14 @@ listed under `history`.
 The file is up to date as of the student's last submission. Its date is in the commit, and in
 `submitted_at` in `snapshot.json`.
 
+## Where they started: `submissions/placement.json`
+
+Present only if your course has a placement test (ADR-0026) and the student took it. `taken_at` is
+when, `start_module` is the module it started them at (`null` if they answered every module's
+questions correctly), and `answers` lists each question's module, activity and whether it was
+`correct`. Modules before `start_module` opened without their levels; they still count as
+complete only when their checkpoint is passed, which `outcome.json` shows.
+
 ## Their project: `submissions/project/<id>/`
 
 If your course has a guided project (ADR-0022), this folder is the student's project as it

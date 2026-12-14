@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-level-card"
+description = "Enables the get_level_card command without any pre-configured scope."
+commands.allow = ["get_level_card"]
+
+[[permission]]
+identifier = "deny-get-level-card"
+description = "Denies the get_level_card command without any pre-configured scope."
+commands.deny = ["get_level_card"]

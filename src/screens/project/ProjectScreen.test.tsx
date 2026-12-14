@@ -80,7 +80,7 @@ describe("My project (ADR-0022)", () => {
     expect(screen.getByText("1 of 3 steps done")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Continue with step 2" })).toHaveAttribute(
       "href",
-      "/learn/m2/practice?activity=gb-2",
+      "/learn/m2/level?activity=gb-2",
     );
     const items = screen
       .getAllByRole("listitem")

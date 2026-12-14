@@ -27,6 +27,7 @@ learner files" could not be enforced.
   ├── attempts.jsonl      # append-only, hash-chained attempt events (attempt-event.schema.json)
   ├── student.json        # name and register number, with corrections (ADR-0021)
   ├── outcome.json        # course goal, skill states, checkpoints (ADR-0020)
+  ├── placement.json      # placement test result, once taken (ADR-0026)
   ├── project/<id>/…      # the learner's guided-project folder (ADR-0022)
   └── work/
       └── <module-id>/<activity-id>.<ext>   # learner-authored code / answers where relevant

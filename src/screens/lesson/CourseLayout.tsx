@@ -119,16 +119,16 @@ export function CourseLayout({
                       <li>
                         <span className="side-locked">
                           <PencilIcon />
-                          <span>Practice</span>
+                          <span>Levels</span>
                           <Status done={false} locked />
                         </span>
                       </li>
                     ) : (
                       <li>
-                        <NavLink to={routes.practice(m.id)} onClick={() => setDrawer(false)}>
+                        <NavLink to={routes.level(m.id)} onClick={() => setDrawer(false)}>
                           <PencilIcon />
                           <span>
-                            Practice
+                            Levels
                             {p && (
                               <span className="side-detail">
                                 {" "}

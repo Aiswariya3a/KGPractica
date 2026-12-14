@@ -30,7 +30,8 @@ pub struct Snapshot {
     pub log_head_seq: u64,
     pub log_head_hash: String,
     /// `snapshot.json`, `attempts.jsonl`, `student.json` (once setup recorded the learner's
-    /// details), `outcome.json` (with the course model), `work/…` files in path order, then
+    /// details), `outcome.json` and `placement.json` (with the course model; the second once the
+    /// placement test was taken), `work/…` files in path order, then
     /// `integrity/…`.
     pub files: Vec<SnapshotFile>,
 }
@@ -211,6 +212,26 @@ pub fn build(store: &Store, request: &SnapshotRequest<'_>) -> AppResult<Snapshot
             path: "outcome.json".into(),
             bytes,
         });
+        // The placement test result, once taken (ADR-0026).
+        if let Some(record) = store.placement(&model.manifest.content_id)? {
+            let answers: Value = serde_json::from_str(&record.answers).unwrap_or(Value::Null);
+            let mut bytes = serde_json::to_vec_pretty(&json!({
+                "taken_at": record.taken_at,
+                "start_module": record.placed_module,
+                "answers": answers,
+            }))
+            .map_err(|_| {
+                AppError::new(
+                    ErrorCode::Internal,
+                    "the placement result could not be written",
+                )
+            })?;
+            bytes.push(b'\n');
+            files.push(SnapshotFile {
+                path: "placement.json".into(),
+                bytes,
+            });
+        }
         // The learner's project folder as it stands (ADR-0022), ready for the trainer to run.
         if let Some(project) = crate::services::projects::project(store, model)?
             && safe_id(&project.id)

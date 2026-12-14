@@ -32,7 +32,7 @@ function course(modules: ModuleProgress[]): CourseProgress {
     modules,
     completed_modules: 0,
     achievements: [],
-    next: { kind: "lesson", module_id: "m", title: "M" },
+    next: { kind: "level", module_id: "m", title: "M", activity_id: "a", number: 1 },
     frozen_xp: 0,
     integrity_flags: [],
   };

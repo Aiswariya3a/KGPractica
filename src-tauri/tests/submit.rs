@@ -420,6 +420,17 @@ fn the_outcome_and_skills_are_submitted_for_the_trainer() {
         "print(open('marks.txt').read())",
     )
     .unwrap();
+    // The placement result goes too (ADR-0026).
+    kgpractica_lib::services::levels::submit_placement(
+        &pc.store.lock().unwrap(),
+        &model,
+        vec![kgpractica_lib::services::levels::PlacementAnswer {
+            module_id: "m1-basics".into(),
+            activity_id: "mc-1".into(),
+            response: serde_json::json!({"kind": "choice", "selected": "a"}),
+        }],
+    )
+    .unwrap();
     let mut with_model = env(&world, &pc);
     with_model.model = Some(&model);
     assert!(matches!(
@@ -443,6 +454,11 @@ fn the_outcome_and_skills_are_submitted_for_the_trainer() {
         "90\n80",
         "git output is trimmed"
     );
+    let placement: Value =
+        serde_json::from_str(&world.remote_file("submissions/placement.json")).unwrap();
+    assert_eq!(placement["start_module"], "m1-basics", "ms-1 was skipped");
+    assert_eq!(placement["answers"][0]["correct"], true);
+    assert_eq!(placement["answers"][1]["correct"], false);
     assert_eq!(
         world.remote_file("submissions/project/grade-book/main.py"),
         "print(open('marks.txt').read())"

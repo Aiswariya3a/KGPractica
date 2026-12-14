@@ -20,6 +20,13 @@
       "title": "I can ask a table a question with SQL"
     }
   ],
+  "placement": {
+    "questions": [
+      { "module": "m1-basics", "activity": "mc-1" },
+      { "module": "m1-basics", "activity": "ms-1" },
+      { "module": "m2-data", "activity": "mc-1" }
+    ]
+  },
   "project": {
     "id": "grade-book",
     "title": "Grade Book",

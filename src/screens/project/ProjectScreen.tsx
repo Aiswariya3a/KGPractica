@@ -81,10 +81,7 @@ export function ProjectScreen({ contentId }: { contentId: string }) {
           </p>
         ) : (
           next?.unlocked && (
-            <Link
-              className="btn btn-primary"
-              to={routes.practice(next.module_id, next.activity_id)}
-            >
+            <Link className="btn btn-primary" to={routes.level(next.module_id, next.activity_id)}>
               {next.step === 1 ? "Start step 1" : `Continue with step ${String(next.step)}`}
               <ArrowRightIcon />
             </Link>
@@ -102,7 +99,7 @@ export function ProjectScreen({ contentId }: { contentId: string }) {
             <div className="step-body">
               <h3>
                 {s.unlocked ? (
-                  <Link to={routes.practice(s.module_id, s.activity_id)}>
+                  <Link to={routes.level(s.module_id, s.activity_id)}>
                     Step {s.step}: {s.title}
                   </Link>
                 ) : (

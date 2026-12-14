@@ -45,6 +45,9 @@ pub struct Course {
     /// The guided project (ADR-0022).
     #[serde(default)]
     pub project: Option<Project>,
+    /// The optional placement test (ADR-0026).
+    #[serde(default)]
+    pub placement: Option<Placement>,
     /// A `project` course is built around its project; each module is a milestone (ADR-0022).
     #[serde(default)]
     pub kind: CourseKind,
@@ -102,10 +105,55 @@ pub struct ModuleDescriptor {
     /// Course skills this module teaches (ADR-0020).
     #[serde(default)]
     pub skills: Vec<String>,
+    /// The module's levels, in order (ADR-0025). `None`: the whole lesson, then each activity.
+    #[serde(default)]
+    pub levels: Option<Vec<LevelDef>>,
     pub lesson_file: String,
     pub activities_file: String,
     pub assessment_file: String,
     pub completion: Completion,
+}
+
+/// One level as module.json declares it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LevelDef {
+    pub activity: String,
+    #[serde(default)]
+    pub learn: Option<String>,
+    #[serde(default)]
+    pub story: Option<Story>,
+}
+
+/// The short scenario a level opens with.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Story {
+    pub title: String,
+    pub scenario: String,
+    #[serde(default)]
+    pub context: Option<String>,
+    pub task: String,
+}
+
+/// A resolved level: its task, Learn card and story.
+#[derive(Debug, Clone, Serialize)]
+pub struct Level {
+    pub activity: String,
+    /// Content-relative Learn file, and its Markdown.
+    pub learn_file: Option<String>,
+    pub learn_markdown: Option<String>,
+    pub story: Option<Story>,
+}
+
+/// The course's placement test (ADR-0026).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Placement {
+    pub questions: Vec<PlacementQuestion>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PlacementQuestion {
+    pub module: String,
+    pub activity: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -146,6 +194,8 @@ pub struct Module {
     pub lesson_file: String,
     pub lesson_markdown: String,
     pub activities: Vec<Activity>,
+    /// The levels in order (ADR-0025), resolved from `levels` or from the activities.
+    pub levels: Vec<Level>,
     pub assessment: Assessment,
     /// Dataset names available to SQL activities and blocks (`datasets/<name>.sql`).
     pub datasets: Vec<String>,

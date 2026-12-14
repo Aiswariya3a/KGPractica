@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-submit-placement"
+description = "Enables the submit_placement command without any pre-configured scope."
+commands.allow = ["submit_placement"]
+
+[[permission]]
+identifier = "deny-submit-placement"
+description = "Denies the submit_placement command without any pre-configured scope."
+commands.deny = ["submit_placement"]

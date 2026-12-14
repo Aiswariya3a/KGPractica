@@ -84,6 +84,7 @@ export function ActivityHost({
   registry,
   onProgress,
   onNext,
+  nextLabel = "Next activity",
   afterResult,
 }: {
   contentId: string;
@@ -92,6 +93,8 @@ export function ActivityHost({
   registry: ActivityRegistry;
   onProgress: (progress: ActivityProgress) => void;
   onNext?: (() => void) | undefined;
+  /** The label of the `onNext` button, e.g. "Next level". */
+  nextLabel?: string;
   /** Shown under the result, e.g. the Submit to GitHub bar. */
   afterResult?: React.ReactNode;
 }) {
@@ -319,7 +322,7 @@ export function ActivityHost({
           <Button onClick={tryAgain}>Try again</Button>
           {onNext && (
             <Button variant="primary" onClick={onNext}>
-              Next activity
+              {nextLabel}
             </Button>
           )}
         </div>

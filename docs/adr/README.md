@@ -30,6 +30,8 @@ not edited in substance; a later ADR supersedes them.
 | [0022](0022-guided-project.md) | Guided projects and project courses | Accepted |
 | [0023](0023-course-python-packages.md) | Course Python packages from requirements.txt | Accepted |
 | [0024](0024-web-project-preview.md) | Previewing Python web projects | Accepted |
+| [0025](0025-level-by-level-path.md) | A level-by-level course path | Accepted |
+| [0026](0026-placement-test.md) | An optional placement test | Accepted |
 
 ## Open questions
 

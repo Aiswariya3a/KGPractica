@@ -8,6 +8,7 @@ use crate::error::{AppError, AppResult, ErrorCode};
 use crate::services::assessments::{
     self, AnswerRef, AssessmentResult, AssessmentView, SavedAnswer, SessionView,
 };
+use crate::services::levels;
 use crate::services::progression::{self, CourseOutcome, CourseProgress};
 use crate::state::AppState;
 
@@ -62,6 +63,79 @@ pub async fn get_project(
             .models
             .get(state.store_mutex()?, &state.paths, &content_id)?;
         crate::services::projects::project(&*state.store()?, &model)
+    })
+    .await
+}
+
+/// The level-by-level path through the course (ADR-0025).
+#[tauri::command]
+pub async fn get_course_path(
+    state: State<'_, AppState>,
+    content_id: String,
+) -> AppResult<levels::CoursePath> {
+    let state = state.inner().clone();
+    blocking(move || {
+        let model = state
+            .models
+            .get(state.store_mutex()?, &state.paths, &content_id)?;
+        levels::course_path(&*state.store()?, &model)
+    })
+    .await
+}
+
+/// One level's story and Learn card.
+#[tauri::command]
+pub async fn get_level_card(
+    state: State<'_, AppState>,
+    content_id: String,
+    module_id: String,
+    activity_id: String,
+) -> AppResult<levels::LevelCard> {
+    let state = state.inner().clone();
+    blocking(move || {
+        let model = state
+            .models
+            .get(state.store_mutex()?, &state.paths, &content_id)?;
+        levels::level_card(&model, &module_id, &activity_id)
+    })
+    .await
+}
+
+/// The placement test's questions, without answer keys (ADR-0026).
+#[tauri::command]
+pub async fn get_placement(
+    state: State<'_, AppState>,
+    content_id: String,
+) -> AppResult<Vec<levels::PlacementQuestionView>> {
+    let state = state.inner().clone();
+    blocking(move || {
+        let model = state
+            .models
+            .get(state.store_mutex()?, &state.paths, &content_id)?;
+        levels::placement_questions(&model)
+    })
+    .await
+}
+
+/// Scores the placement test once and records where the learner starts.
+#[tauri::command]
+pub async fn submit_placement(
+    state: State<'_, AppState>,
+    content_id: String,
+    answers: Vec<levels::PlacementAnswer>,
+) -> AppResult<levels::PlacementResult> {
+    if answers.len() > 40 {
+        return Err(AppError::new(
+            ErrorCode::InvalidArgument,
+            "too many placement answers",
+        ));
+    }
+    let state = state.inner().clone();
+    blocking(move || {
+        let model = state
+            .models
+            .get(state.store_mutex()?, &state.paths, &content_id)?;
+        levels::submit_placement(&*state.store()?, &model, answers)
     })
     .await
 }

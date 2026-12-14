@@ -3,11 +3,12 @@ export const routes = {
   home: "/home",
   course: "/course",
   lesson: (moduleId: string) => `/learn/${moduleId}`,
-  /** Practice, optionally opened at one activity (a project step, for example). */
-  practice: (moduleId: string, activityId?: string) =>
+  /** A module's levels (ADR-0025): at one activity, or at the module's current level. */
+  level: (moduleId: string, activityId?: string) =>
     activityId
-      ? `/learn/${moduleId}/practice?activity=${encodeURIComponent(activityId)}`
-      : `/learn/${moduleId}/practice`,
+      ? `/learn/${moduleId}/level?activity=${encodeURIComponent(activityId)}`
+      : `/learn/${moduleId}/level`,
+  placement: "/placement",
   quiz: (moduleId: string) => `/learn/${moduleId}/quiz`,
   skills: "/skills",
   project: "/project",

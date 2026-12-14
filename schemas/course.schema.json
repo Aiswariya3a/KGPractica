@@ -19,6 +19,28 @@
       "minLength": 1,
       "maxLength": 500
     },
+    "placement": {
+      "description": "An optional short test at the start (ADR-0026): questions from the modules' own activities. The learner starts at the first module with a missed question.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["questions"],
+      "properties": {
+        "questions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 40,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["module", "activity"],
+            "properties": {
+              "module": { "$ref": "common.schema.json#/$defs/id" },
+              "activity": { "$ref": "common.schema.json#/$defs/id" }
+            }
+          }
+        }
+      }
+    },
     "project": {
       "description": "The guided project built step by step across the modules (ADR-0022). Its steps are project-step activities.",
       "type": "object",

@@ -15,7 +15,8 @@ import type { CourseList } from "../../ipc/bindings/CourseList";
 import type { InstalledCourse } from "../../ipc/bindings/InstalledCourse";
 import { CourseLayout } from "../lesson/CourseLayout";
 import { LessonScreen } from "../lesson/LessonScreen";
-import { PracticeScreen } from "../practice/PracticeScreen";
+import { LevelScreen } from "../level/LevelScreen";
+import { PlacementScreen } from "../placement/PlacementScreen";
 import { HomeScreen } from "./HomeScreen";
 import { SubmissionsScreen } from "../submissions/SubmissionsScreen";
 import { GITHUB_SERVICES } from "../github/services";
@@ -120,13 +121,14 @@ export function Shell({
             }
           />
           <Route
-            path="/learn/:moduleId/practice"
+            path="/learn/:moduleId/level"
             element={
               <CourseLayout course={course}>
-                <PracticeScreen key={id} contentId={id} />
+                <LevelScreen key={id} contentId={id} />
               </CourseLayout>
             }
           />
+          <Route path={routes.placement} element={<PlacementScreen key={id} contentId={id} />} />
           <Route
             path="/learn/:moduleId/quiz"
             element={
@@ -154,7 +156,8 @@ export function Shell({
           />
           <Route path="/path" element={<Navigate to={routes.course} replace />} />
           <Route path="/lesson/:moduleId" element={<Forward to={routes.lesson} />} />
-          <Route path="/practice/:moduleId" element={<Forward to={routes.practice} />} />
+          <Route path="/practice/:moduleId" element={<Forward to={routes.level} />} />
+          <Route path="/learn/:moduleId/practice" element={<Forward to={routes.level} />} />
           <Route path="/assessment/:moduleId" element={<Forward to={routes.quiz} />} />
           <Route path="*" element={<Navigate to={routes.home} replace />} />
         </Routes>

@@ -76,6 +76,14 @@ const M1: &str = "modules/m1-basics";
 const LESSON1: &str = "modules/m1-basics/lesson.md";
 const ACTS1: &str = "modules/m1-basics/activities.json";
 
+fn messages(diags: &ContentDiagnostics) -> Vec<String> {
+    diags
+        .diagnostics
+        .iter()
+        .map(|d| d.message.clone())
+        .collect()
+}
+
 fn errors(diags: &ContentDiagnostics) -> Vec<String> {
     diags
         .diagnostics
@@ -124,6 +132,119 @@ fn valid_fixture_loads_cleanly() {
     assert_eq!(model.modules[0].descriptor.id, "m1-basics");
     assert_eq!(model.modules[0].activities.len(), 13);
     assert_eq!(model.modules[1].datasets, vec!["shop".to_owned()]);
+}
+
+#[test]
+fn levels_resolve_in_order_with_learn_cards_and_stories() {
+    let model = Course::new().load().model.expect("valid course loads");
+    let m1 = &model.modules[0];
+    assert_eq!(m1.levels.len(), 13);
+    assert_eq!(m1.levels[0].activity, "mc-1");
+    assert_eq!(
+        m1.levels[0].learn_file.as_deref(),
+        Some("modules/m1-basics/learn/01-names.md")
+    );
+    assert!(
+        m1.levels[0]
+            .learn_markdown
+            .as_deref()
+            .unwrap()
+            .contains("variable")
+    );
+    assert_eq!(m1.levels[0].story.as_ref().unwrap().title, "Your first day");
+    assert!(m1.levels[1].learn_markdown.is_none() && m1.levels[1].story.is_none());
+    // No `levels`: the whole lesson, then each activity in file order.
+    let m2 = &model.modules[1];
+    assert_eq!(m2.levels.len(), m2.activities.len());
+    assert_eq!(
+        m2.levels[0].learn_markdown.as_deref(),
+        Some(m2.lesson_markdown.as_str())
+    );
+    assert!(m2.levels[1].learn_markdown.is_none());
+}
+
+#[test]
+fn levels_must_reach_every_activity_once() {
+    const MOD1: &str = "modules/m1-basics/module.json";
+    let c = Course::new();
+    c.edit_json(MOD1, |m| m["levels"][1]["activity"] = json!("nope"));
+    assert_rejected(&c, "unknown_reference");
+
+    let c = Course::new();
+    c.edit_json(MOD1, |m| m["levels"][1]["activity"] = json!("mc-1"));
+    assert_rejected(&c, "duplicate_id");
+
+    // ms-1 in no level and not in the checkpoint: unreachable.
+    let c = Course::new();
+    c.edit_json(MOD1, |m| {
+        m["levels"].as_array_mut().unwrap().remove(1);
+    });
+    let d = assert_rejected(&c, "unknown_reference");
+    assert!(
+        messages(&d).iter().any(|e| e.contains("ms-1")),
+        "{:?}",
+        messages(&d)
+    );
+
+    // code-py is in the checkpoint, so it may leave the levels.
+    let c = Course::new();
+    c.edit_json(MOD1, |m| {
+        m["levels"].as_array_mut().unwrap().remove(6);
+    });
+    assert!(c.load().model.is_some());
+
+    // A required activity must be in a level.
+    let c = Course::new();
+    c.edit_json(MOD1, |m| {
+        m["levels"].as_array_mut().unwrap().remove(0);
+    });
+    let d = assert_rejected(&c, "unknown_reference");
+    assert!(
+        messages(&d).iter().any(|e| e.contains("required activity")),
+        "{:?}",
+        messages(&d)
+    );
+
+    let c = Course::new();
+    c.edit_json(MOD1, |m| {
+        m["levels"][0]["learn"] = json!("learn/missing.md")
+    });
+    assert!(c.load().model.is_none());
+    let c = Course::new();
+    c.write("modules/m1-basics/learn/01-names.md", ":::nope\nhi\n:::\n");
+    assert!(c.load().model.is_none());
+    let c = Course::new();
+    c.edit_json(MOD1, |m| m["levels"][0]["story"]["extra"] = json!("x"));
+    assert_rejected(&c, "schema_violation");
+}
+
+#[test]
+fn placement_questions_are_quick_known_and_unique() {
+    let c = Course::new();
+    c.edit_json("course.json", |m| {
+        m["placement"]["questions"][0]["module"] = json!("m9")
+    });
+    assert_rejected(&c, "unknown_reference");
+    let c = Course::new();
+    c.edit_json("course.json", |m| {
+        m["placement"]["questions"][0]["activity"] = json!("sql-1")
+    });
+    assert_rejected(&c, "unknown_reference");
+    let c = Course::new();
+    c.edit_json("course.json", |m| {
+        m["placement"]["questions"][0]["activity"] = json!("code-py")
+    });
+    let d = assert_rejected(&c, "inconsistent_activity");
+    assert!(
+        messages(&d).iter().any(|e| e.contains("code-editor")),
+        "{:?}",
+        messages(&d)
+    );
+    let c = Course::new();
+    c.edit_json("course.json", |m| {
+        m["placement"]["questions"][1]["activity"] = json!("mc-1")
+    });
+    assert_rejected(&c, "duplicate_id");
 }
 
 #[test]

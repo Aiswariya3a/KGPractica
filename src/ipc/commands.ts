@@ -5,6 +5,11 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import type { AppError } from "./bindings/AppError";
 import type { AppInfo } from "./bindings/AppInfo";
 import type { CourseOutcome } from "./bindings/CourseOutcome";
+import type { CoursePath } from "./bindings/CoursePath";
+import type { LevelCard } from "./bindings/LevelCard";
+import type { PlacementAnswer } from "./bindings/PlacementAnswer";
+import type { PlacementQuestionView } from "./bindings/PlacementQuestionView";
+import type { PlacementResult } from "./bindings/PlacementResult";
 import type { PackagesProgress } from "./bindings/PackagesProgress";
 import type { PackagesStatus } from "./bindings/PackagesStatus";
 import type { ProjectView } from "./bindings/ProjectView";
@@ -77,6 +82,10 @@ export const COMMAND_NAMES = [
   "get_course_progress",
   "get_course_outcome",
   "get_project",
+  "get_course_path",
+  "get_level_card",
+  "get_placement",
+  "submit_placement",
   "save_project_file",
   "get_course_packages",
   "install_course_packages",
@@ -406,6 +415,31 @@ export async function saveProjectFile(
   content: string,
 ): Promise<void> {
   await call<unknown>("save_project_file", { contentId, path, content });
+}
+
+/** The level-by-level path through the course (ADR-0025). */
+export function getCoursePath(contentId: string): Promise<CoursePath> {
+  return call<CoursePath>("get_course_path", { contentId });
+}
+
+export function getLevelCard(
+  contentId: string,
+  moduleId: string,
+  activityId: string,
+): Promise<LevelCard> {
+  return call<LevelCard>("get_level_card", { contentId, moduleId, activityId });
+}
+
+/** The placement test's questions, without answers (ADR-0026). */
+export function getPlacement(contentId: string): Promise<PlacementQuestionView[]> {
+  return call<PlacementQuestionView[]>("get_placement", { contentId });
+}
+
+export function submitPlacement(
+  contentId: string,
+  answers: PlacementAnswer[],
+): Promise<PlacementResult> {
+  return call<PlacementResult>("submit_placement", { contentId, answers });
 }
 
 export function getCoursePackages(contentId: string): Promise<PackagesStatus> {

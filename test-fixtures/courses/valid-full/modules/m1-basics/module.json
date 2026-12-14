@@ -11,6 +11,30 @@
   ],
   "skills": ["variables", "loops"],
   "prerequisites": [],
+  "levels": [
+    {
+      "activity": "mc-1",
+      "learn": "learn/01-names.md",
+      "story": {
+        "title": "Your first day",
+        "scenario": "You join a small team that keeps student marks. Everything starts with naming values.",
+        "context": "Every program names the values it works with.",
+        "task": "Pick the right answer about names and values."
+      }
+    },
+    { "activity": "ms-1" },
+    { "activity": "fb-1" },
+    { "activity": "match-1" },
+    { "activity": "ord-1", "learn": "learn/02-loops.md" },
+    { "activity": "sa-1" },
+    { "activity": "code-py" },
+    { "activity": "code-c" },
+    { "activity": "po-1" },
+    { "activity": "dbg-1" },
+    { "activity": "pt-1" },
+    { "activity": "rx-1" },
+    { "activity": "tdd-1" }
+  ],
   "lesson_file": "lesson.md",
   "activities_file": "activities.json",
   "assessment_file": "assessment.json",

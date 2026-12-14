@@ -111,6 +111,8 @@ Its steps are `project-step` activities (§7), and a project needs at least one 
 
 `kind` is `modules` (the default) or `project`. In a `project` course, such as "Flask from zero", the whole course builds the project: the course page leads with it and calls the modules milestones. A `project` course must declare `project`, and every module should have at least one step (validation warns otherwise).
 
+`placement` (optional, ADR-0026) is a short test offered before the learner starts: `{ "questions": [{ "module": "m1-basics", "activity": "m1-type-of-text" }] }`, at most 40. Use quick, automatically checked activities of the named module (multiple-choice, multi-select, fill-blanks, matching, ordering or predict-output). The learner starts at the first module with a missed question; earlier modules open fully but still need their checkpoint. Give every module you want to be skippable at least one question.
+
 `outcome` and `skills` are optional, and `skills` needs `outcome` (ADR-0020). State the outcome as what a learner who started from zero can do at the end. Write each skill as the learner would say it ("I can …"). Each skill should be taught by at least one module: validation warns (`skill_not_taught`) otherwise. A skill becomes **Can do** for a learner when every module that teaches it has its checkpoint passed. Courses that use these fields need KGPractica 0.3.0 or newer.
 
 ## 5. Module descriptor
@@ -143,6 +145,31 @@ Example:
 ```
 
 Optional `skills` lists the course skills (`course.json` `skills`) this module teaches. An unknown skill id is an error.
+
+**Levels** (optional, ADR-0025). A module is played as a row of levels, one task each. List them in order:
+
+```json
+"levels": [
+  {
+    "activity": "m1-type-of-text",
+    "learn": "learn/01-variables.md",
+    "story": {
+      "title": "Your first day",
+      "scenario": "You join a team that keeps student marks…",
+      "context": "Every program names the values it works with.",
+      "task": "Pick the type of the value \"90\"."
+    }
+  },
+  { "activity": "m1-match-types" }
+]
+```
+
+- `activity` is the level's task, an activity of this module. Each activity is in one level at most.
+- `learn` (optional) is a short Markdown file, relative to the module folder, shown before the task. It follows the lesson rules (§6). Keep it to one idea.
+- `story` (optional) opens the level: `title`, `scenario` (blank lines separate paragraphs), optional `context` (why it matters) and `task`, in plain text.
+- Every activity must be in a level or in the checkpoint, and every required activity in a level.
+- Without `levels`, each activity becomes a level in file order, and level 1 links to the whole lesson.
+- Levels open one at a time; the checkpoint opens when every level is done. The whole lesson stays readable.
 
 Module file paths are relative to the module directory. A module may omit an assessment only if the schema and course policy explicitly permit it; the initial v1 contract requires the file.
 

@@ -26,28 +26,15 @@ import { APP_UPDATE_KEY } from "./AppUpdates";
 /** The next step in words, and the button that goes there. */
 function nextStep(next: NextStep): { text: React.ReactNode; label: string; to: string } | null {
   switch (next.kind) {
-    case "lesson":
+    case "level":
       return {
         text: (
           <>
-            Next: start <strong>{next.title}</strong> with its lesson.
+            Next: level {next.number} of <strong>{next.title}</strong>.
           </>
         ),
-        label: "Open the lesson",
-        to: routes.lesson(next.module_id),
-      };
-    case "practice":
-      return {
-        text: (
-          <>
-            Next: practise <strong>{next.title}</strong>
-            {next.remaining > 0 &&
-              ` (${String(next.remaining)} required ${next.remaining === 1 ? "activity" : "activities"} left)`}
-            .
-          </>
-        ),
-        label: "Continue practice",
-        to: routes.practice(next.module_id),
+        label: next.number === 1 ? "Start the module" : "Continue",
+        to: routes.level(next.module_id, next.activity_id),
       };
     case "assessment":
       return {

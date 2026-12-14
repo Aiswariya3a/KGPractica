@@ -143,18 +143,18 @@ export function LessonScreen({ contentId }: { contentId: string }) {
           </LessonContext.Provider>
         )}
         {(current?.activity_count ?? 0) > 0 && (
-          <section className="practice-cta" aria-label="Practice">
+          <section className="practice-cta" aria-label="Levels">
             <span className="practice-cta-icon">
               <PencilIcon />
             </span>
             <div>
-              <h2 className="practice-cta-title">Practise what you just read</h2>
+              <h2 className="practice-cta-title">Practise it, one level at a time</h2>
               <p className="muted">
-                {current?.activity_count} short activities. Your answers are saved on this computer.
+                Each level is one short task. Your answers are saved on this computer.
               </p>
             </div>
-            <Link className="btn btn-primary" to={routes.practice(moduleId)}>
-              Start practice <ArrowRightIcon />
+            <Link className="btn btn-primary" to={routes.level(moduleId)}>
+              Go to the levels <ArrowRightIcon />
             </Link>
           </section>
         )}
