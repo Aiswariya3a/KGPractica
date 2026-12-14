@@ -155,6 +155,9 @@ function LessonLink({ href, children }: { href?: string | undefined; children?: 
 
 const COMPONENTS: Components = {
   div: Directive,
+  // Every fenced block becomes a CodeBlock, which draws its own <pre>; the outer one would
+  // nest a <figure> inside a <pre> (invalid HTML).
+  pre: ({ children }) => <>{children}</>,
   a: ({ href, children }) => <LessonLink href={href}>{children}</LessonLink>,
   img: ({ src, alt }) => <LessonImage src={typeof src === "string" ? src : ""} alt={alt ?? ""} />,
   table: ({ node: _node, ...rest }) => (

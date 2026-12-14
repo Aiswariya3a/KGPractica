@@ -35,7 +35,7 @@ type Step =
   | { kind: "packages"; course: InstalledCourse }
   | { kind: "invalid"; preview: CoursePreview; diagnostics: ContentDiagnostics };
 
-export const SETUP_STEPS = ["Git", "About you", "GitHub account", "Choose a course", "Download"];
+export const SETUP_STEPS = ["This computer", "About you", "GitHub", "Course", "Download"];
 
 export interface WelcomeScreenProps {
   installed: InstalledCourse[];
@@ -111,7 +111,7 @@ export function WelcomeScreen({
 
   let body;
   if (git.isPending) {
-    body = <StateView kind="loading" title="Checking for Git…" />;
+    body = <StateView kind="loading" title="Checking this computer…" />;
   } else if (git.isError) {
     body = (
       <StateView

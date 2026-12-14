@@ -28,6 +28,7 @@ import { ProjectScreen, useProject } from "../project/ProjectScreen";
 import { CoursePackagesNotice } from "../packages/CoursePackages";
 import { AssessmentScreen } from "../assessment/AssessmentScreen";
 import { SettingsScreen } from "./SettingsScreen";
+import { HelpScreen } from "../help/HelpScreen";
 import { IntegrityCheck } from "../progress/IntegrityNotices";
 import { useStartupUpdateCheck } from "./AppUpdates";
 import { APP_UPDATE_SERVICES } from "./appUpdateServices";
@@ -42,6 +43,11 @@ const SECTIONS = [
 ] as const;
 
 /** Old addresses (0.1.0) still work: they forward to the new ones. */
+/** The standard page frame: width, gutters and spacing (DESIGN §9). */
+function Page({ children }: { children: React.ReactNode }) {
+  return <div className="page">{children}</div>;
+}
+
 function Forward({ to }: { to: (moduleId: string) => string }) {
   const { moduleId = "" } = useParams();
   return <Navigate to={to(moduleId)} replace />;
@@ -137,21 +143,56 @@ export function Shell({
               </CourseLayout>
             }
           />
-          <Route path={routes.skills} element={<SkillsScreen contentId={id} />} />
-          <Route path={routes.project} element={<ProjectScreen contentId={id} />} />
-          <Route path={routes.achievements} element={<AchievementsScreen contentId={id} />} />
+          <Route
+            path={routes.skills}
+            element={
+              <Page>
+                <SkillsScreen contentId={id} />
+              </Page>
+            }
+          />
+          <Route
+            path={routes.project}
+            element={
+              <Page>
+                <ProjectScreen contentId={id} />
+              </Page>
+            }
+          />
+          <Route
+            path={routes.achievements}
+            element={
+              <Page>
+                <AchievementsScreen contentId={id} />
+              </Page>
+            }
+          />
           <Route
             path={routes.submissions}
-            element={<SubmissionsScreen contentId={id} services={GITHUB_SERVICES} />}
+            element={
+              <Page>
+                <SubmissionsScreen contentId={id} services={GITHUB_SERVICES} />
+              </Page>
+            }
           />
           <Route
             path={routes.settings}
             element={
-              <SettingsScreen
-                courses={courses}
-                onSelectCourse={onSelectCourse}
-                onAddCourse={onAddCourse}
-              />
+              <Page>
+                <SettingsScreen
+                  courses={courses}
+                  onSelectCourse={onSelectCourse}
+                  onAddCourse={onAddCourse}
+                />
+              </Page>
+            }
+          />
+          <Route
+            path={routes.help}
+            element={
+              <Page>
+                <HelpScreen />
+              </Page>
             }
           />
           <Route path="/path" element={<Navigate to={routes.course} replace />} />

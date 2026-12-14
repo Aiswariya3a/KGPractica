@@ -312,3 +312,11 @@ describe("content blocks", () => {
     expect((await axe(container)).violations).toEqual([]);
   });
 });
+
+describe("Code blocks", () => {
+  it("are one figure with its own pre, never nested in another pre", () => {
+    const { container } = render(<LessonMarkdown markdown={"```python\nx = 1\n```\n"} />);
+    expect(container.querySelector("pre figure")).toBeNull();
+    expect(container.querySelector("figure.code-block > pre")).not.toBeNull();
+  });
+});

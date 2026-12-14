@@ -15,4 +15,5 @@ export const routes = {
   achievements: "/achievements",
   submissions: "/submissions",
   settings: "/settings",
+  help: "/help",
 } as const;

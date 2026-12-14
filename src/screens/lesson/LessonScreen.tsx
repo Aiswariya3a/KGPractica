@@ -122,7 +122,7 @@ export function LessonScreen({ contentId }: { contentId: string }) {
         <nav className="breadcrumbs" aria-label="Breadcrumb">
           <Link to={routes.course}>Course</Link>
           <span aria-hidden="true"> / </span>
-          <span>Module {index + 1}</span>
+          <span>{lesson.data.title}</span>
         </nav>
         <h1 id="lesson-title">{lesson.data.title}</h1>
         {current && (

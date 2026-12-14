@@ -9,7 +9,6 @@ import { recordSelfReview, submitAttempt } from "../ipc/commands";
 import { InlineMarkdown } from "../markdown/InlineMarkdown";
 import { LessonMarkdown } from "../markdown/LessonMarkdown";
 import { Button } from "../ui/components/Button";
-import { StatusBadge } from "../ui/components/StatusBadge";
 import { MilestoneList } from "../ui/components/MilestoneList";
 import { common } from "./guards";
 import { featureId } from "./registry";
@@ -275,8 +274,8 @@ export function ActivityHost({
             Review your answer
           </h3>
           <p>
-            Your answer is saved. Tick each criterion your answer meets. Your trainer can review it
-            later.
+            Your answer is saved. Tick each point that your answer does. Your trainer will look at
+            it too.
           </p>
           <fieldset disabled={phase.kind === "reviewing"}>
             <legend className="visually-hidden">Rubric</legend>
@@ -314,17 +313,20 @@ export function ActivityHost({
           result={result}
           reviewed={phase.kind === "reviewed"}
           headingRef={resultRef}
+          hintsLeft={info !== null && hintsShown < info.hints.length}
         />
       )}
 
       {result && (
         <div className="btn-row">
-          <Button onClick={tryAgain}>Try again</Button>
           {onNext && (
             <Button variant="primary" onClick={onNext}>
               {nextLabel}
             </Button>
           )}
+          <Button variant={onNext ? "ghost" : "primary"} onClick={tryAgain}>
+            Try again
+          </Button>
         </div>
       )}
       {result && afterResult}
@@ -336,25 +338,34 @@ function ResultSummary({
   result,
   reviewed,
   headingRef,
+  hintsLeft,
 }: {
   result: AttemptResult;
   reviewed: boolean;
   headingRef: React.RefObject<HTMLHeadingElement | null>;
+  hintsLeft: boolean;
 }) {
   const { outcome } = result;
   const xp = outcome.xp_awarded.reduce((sum, a) => sum + a.amount, 0);
   const score = outcome.score;
   let heading: string;
-  if (reviewed) heading = "Self-reviewed — awaiting trainer review";
+  if (reviewed) heading = "Checked by you. Your trainer will look at it too.";
   else if (outcome.passed && score && score.score === score.max) heading = "Correct";
   else if (outcome.passed) heading = "Passed";
   else heading = "Not yet";
-  const detail =
-    score && !reviewed && score.max > 1
-      ? `${String(score.score)} of ${String(score.max)} correct.`
-      : score && reviewed
-        ? `You marked ${String(score.score)} of ${String(score.max)} rubric points as met.`
-        : "";
+  // Say what the learner did, in plain words.
+  let detail = "";
+  if (score && reviewed)
+    detail = `You ticked ${String(score.score)} of ${String(score.max)} points your answer does.`;
+  else if (score && outcome.passed && score.score === score.max)
+    detail = score.max > 1 ? `You got all ${String(score.max)} right.` : "You got it right.";
+  else if (score && outcome.passed)
+    detail = `You got ${String(score.score)} of ${String(score.max)} right. That is enough to pass.`;
+  else if (score)
+    detail =
+      score.max > 1
+        ? `You got ${String(score.score)} of ${String(score.max)} right. Look again at the marked ones.`
+        : "Look again at your answer.";
 
   return (
     <section
@@ -372,15 +383,22 @@ function ResultSummary({
           </h3>
           <p>
             {detail}
-            {!outcome.passed && " Look at the marked items, then try again. Every try is saved."}
+            {xp > 0 && (
+              <>
+                {" "}
+                <strong className="result-xp">{`+${String(xp)} XP`}</strong>
+              </>
+            )}
+            {!outcome.passed &&
+              (hintsLeft
+                ? " Try again. A hint can help, and every try is saved."
+                : " Try again. Every try is saved.")}
           </p>
+          {outcome.activity_mastered && (
+            <p className="result-mastered">Mastered: you passed this twice, once without hints.</p>
+          )}
         </div>
       </div>
-      <p className="btn-row">
-        {xp > 0 && <StatusBadge tone="success">{`+${String(xp)} XP`}</StatusBadge>}
-        {outcome.activity_mastered && <StatusBadge tone="info">Mastered</StatusBadge>}
-        <StatusBadge tone="neutral">Saved on this computer</StatusBadge>
-      </p>
       <MilestoneList milestones={result.milestones} />
       {result.explanations.length > 0 && (
         <div className="explanations">

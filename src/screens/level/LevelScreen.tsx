@@ -142,16 +142,12 @@ function StoryCard({ story, onStart }: { story: LevelStory; onStart: () => void 
         <p key={p}>{p}</p>
       ))}
       {story.context && (
-        <div className="story-context">
-          <h3>Why this matters</h3>
-          <p>{story.context}</p>
-        </div>
+        <p className="story-context">
+          <strong>Why this matters:</strong> {story.context}
+        </p>
       )}
-      <div className="story-task">
-        <h3>Your task</h3>
-        <p>{story.task}</p>
-      </div>
-      <div className="btn-row">
+      <div className="story-start">
+        <p className="story-task">{story.task}</p>
         <Button variant="primary" onClick={onStart}>
           Start
         </Button>
@@ -276,15 +272,13 @@ function LevelView({
   });
   const activity = activities.activities.find((a) => a.id === level.activity_id);
   const [started, setStarted] = useState(level.state === "done");
-  const taskRef = useRef<HTMLHeadingElement>(null);
-  // Starting moves focus to the work, so keyboard and screen reader users land on it.
-  const firstRender = useRef(true);
+  const taskRef = useRef<HTMLElement>(null);
+  // Pressing Start moves focus to the work, so keyboard and screen reader users land on it.
+  // Only a change from not started to started does: never on opening the level.
+  const wasStarted = useRef(started);
   useEffect(() => {
-    if (firstRender.current) {
-      firstRender.current = false;
-      return;
-    }
-    if (started) taskRef.current?.focus();
+    if (started && !wasStarted.current) taskRef.current?.focus();
+    wasStarted.current = started;
   }, [started]);
 
   const lessonFile = outline.data?.modules.find((x) => x.id === moduleId)?.lesson_file;
@@ -369,8 +363,7 @@ function LevelView({
         </nav>
         <div className="level-head-row">
           <h1 className="level-title">
-            Level {level.number}
-            <span className="level-of"> of {m.levels.length}</span>
+            Level {level.number}: {levelName(level)}
           </h1>
           <div className="level-tools">
             {story && started && (
@@ -379,7 +372,7 @@ function LevelView({
               </Button>
             )}
             <Link className="btn btn-ghost" to={routes.lesson(moduleId)}>
-              Whole lesson
+              Read the lesson
             </Link>
           </div>
         </div>
@@ -398,44 +391,43 @@ function LevelView({
           {learn !== null &&
             (wholeLesson ? (
               <section className="learn-card is-link" aria-labelledby="learn-title">
-                <h2 id="learn-title">Learn</h2>
-                <p>Read this module&apos;s lesson first, then come back for the task.</p>
+                <h2 id="learn-title">Read the lesson first</h2>
+                <p>Then come back here for the task.</p>
                 <Link className="btn btn-secondary" to={routes.lesson(moduleId)}>
                   <BookIcon /> Read the lesson
                 </Link>
               </section>
             ) : (
-              <section className="learn-card" aria-labelledby="learn-title">
-                <h2 id="learn-title">Learn</h2>
+              // The Learn file brings its own heading.
+              <section className="learn-card" aria-label="Learn">
                 <div className="lesson-body">
                   <LessonMarkdown markdown={learn} />
                 </div>
               </section>
             ))}
-          <h2 className="level-task-title" ref={taskRef} tabIndex={-1}>
-            Your task
-          </h2>
-          <CoderServicesContext.Provider value={coder}>
-            <ActivityHost
-              contentId={contentId}
-              moduleId={moduleId}
-              activity={activity}
-              registry={activityRegistry}
-              onProgress={onProgress}
-              onNext={next?.go}
-              {...(next ? { nextLabel: next.label } : {})}
-              afterResult={
-                <QuickSubmit
-                  contentId={contentId}
-                  prompt={
-                    activity.type === "short-answer" || activity.type === "practical-task"
-                      ? "Project reviewed? Submit it so your trainer can see it."
-                      : "Done for now? Submit your progress."
-                  }
-                />
-              }
-            />
-          </CoderServicesContext.Provider>
+          <section className="level-task" aria-label="Your task" ref={taskRef} tabIndex={-1}>
+            <CoderServicesContext.Provider value={coder}>
+              <ActivityHost
+                contentId={contentId}
+                moduleId={moduleId}
+                activity={activity}
+                registry={activityRegistry}
+                onProgress={onProgress}
+                onNext={next?.go}
+                {...(next ? { nextLabel: next.label } : {})}
+                afterResult={
+                  <QuickSubmit
+                    contentId={contentId}
+                    prompt={
+                      activity.type === "short-answer" || activity.type === "practical-task"
+                        ? "Project reviewed? Submit it so your trainer can see it."
+                        : "Done for now? Submit your progress."
+                    }
+                  />
+                }
+              />
+            </CoderServicesContext.Provider>
+          </section>
         </LessonContext.Provider>
       )}
     </div>

@@ -459,7 +459,7 @@ function CoderBody({
               <label htmlFor={previewId}>Page address</label>
               <input
                 id={previewId}
-                className="mono"
+                className="input mono"
                 autoComplete="off"
                 spellCheck={false}
                 value={previewPath}

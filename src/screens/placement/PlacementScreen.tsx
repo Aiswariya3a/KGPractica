@@ -160,8 +160,8 @@ export function PlacementScreen({ contentId }: { contentId: string }) {
         <section className="card placement-intro" aria-labelledby="placement-title">
           <h1 id="placement-title">Already know some of this?</h1>
           <p>
-            Answer {list.length} short questions. If you get a module&apos;s questions right, it
-            opens straight away and you can go to its checkpoint.
+            Answer {list.length} short questions. If you answer a module&apos;s questions correctly,
+            that module opens now, and you can take its checkpoint test.
           </p>
           <ul>
             <li>It doesn&apos;t change your marks or XP.</li>

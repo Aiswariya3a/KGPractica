@@ -62,7 +62,7 @@ export function ProjectScreen({ contentId }: { contentId: string }) {
     <>
       <h1>My project: {p.title}</h1>
       <section className="card goal-card" aria-labelledby="project-what">
-        <p className="eyebrow" id="project-what">
+        <p className="goal-lead" id="project-what">
           What you will build
         </p>
         <p className="goal-text">{p.summary}</p>

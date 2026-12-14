@@ -6,7 +6,7 @@
 :root {
   color-scheme: light;
 
-  --color-bg: #f5f5f9;
+  --color-bg: #f8f8fc;
   --color-surface: #ffffff;
   --color-surface-raised: #f9f9fc;
   --color-surface-sunken: #eeeef5;
@@ -27,7 +27,7 @@
   --color-accent: #3d35a0;
   --color-link: #3d35a0;
 
-  --color-success: #15803d;
+  --color-success: #137a3a;
   --color-success-soft: #e7f6ec;
   --color-warning: #a65d00;
   --color-warning-soft: #fff4e0;
@@ -42,6 +42,10 @@
   --color-console-bg: #12112a;
   --color-console-text: #e6eaf0;
   --color-highlight: rgb(46 39 108 / 0.1);
+
+  /* Soft gradients on white (PRODUCT.md: light, airy, in the KiTE navy family). */
+  --gradient-wash: linear-gradient(135deg, #ffffff 0%, #f3f2fd 55%, #eaf0fd 100%);
+  --gradient-progress: linear-gradient(90deg, #2e276c, #5b57c9);
 
   --shadow-1: 0 1px 2px rgb(16 24 40 / 0.06), 0 1px 3px rgb(16 24 40 / 0.08);
   --shadow-2: 0 6px 16px rgb(16 24 40 / 0.08), 0 2px 4px rgb(16 24 40 / 0.05);
@@ -85,11 +89,11 @@
   --color-border-strong: #3e3c5c;
   --color-text: #eceaf5;
   --color-text-muted: #aaa8c0;
-  --color-primary: #6159dc;
-  --color-primary-strong: #5149c8;
-  --color-primary-soft: rgb(140 133 235 / 0.16);
-  --color-accent: #a8a2ff;
-  --color-link: #a8a2ff;
+  --color-primary: #4a5bd4;
+  --color-primary-strong: #3f50c4;
+  --color-primary-soft: rgb(74 91 212 / 0.2);
+  --color-accent: #a9b4ff;
+  --color-link: #a9b4ff;
   --color-success: #4ade80;
   --color-success-soft: rgb(74 222 128 / 0.12);
   --color-warning: #fbbf24;
@@ -98,11 +102,13 @@
   --color-danger-soft: rgb(248 113 113 / 0.12);
   --color-info: #38bdf8;
   --color-info-soft: rgb(56 189 248 / 0.12);
-  --color-focus: #a8a2ff;
+  --color-focus: #a9b4ff;
   --color-code-bg: #0b0b16;
   --color-code-text: #eceaf5;
   --color-console-bg: #07070f;
-  --color-highlight: rgb(168 162 255 / 0.18);
+  --color-highlight: rgb(169 180 255 / 0.18);
+  --gradient-wash: linear-gradient(135deg, #171729 0%, #1a1c36 60%, #1b2140 100%);
+  --gradient-progress: linear-gradient(90deg, #4a5bd4, #8f9cf5);
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-2: 0 6px 16px rgb(0 0 0 / 0.35);
   --shadow-3: 0 16px 40px rgb(0 0 0 / 0.5);
@@ -119,11 +125,11 @@
     --color-border-strong: #3e3c5c;
     --color-text: #eceaf5;
     --color-text-muted: #aaa8c0;
-    --color-primary: #6159dc;
-    --color-primary-strong: #5149c8;
-    --color-primary-soft: rgb(140 133 235 / 0.16);
-    --color-accent: #a8a2ff;
-    --color-link: #a8a2ff;
+    --color-primary: #4a5bd4;
+    --color-primary-strong: #3f50c4;
+    --color-primary-soft: rgb(74 91 212 / 0.2);
+    --color-accent: #a9b4ff;
+    --color-link: #a9b4ff;
     --color-success: #4ade80;
     --color-success-soft: rgb(74 222 128 / 0.12);
     --color-warning: #fbbf24;
@@ -132,11 +138,13 @@
     --color-danger-soft: rgb(248 113 113 / 0.12);
     --color-info: #38bdf8;
     --color-info-soft: rgb(56 189 248 / 0.12);
-    --color-focus: #a8a2ff;
+    --color-focus: #a9b4ff;
     --color-code-bg: #0b0b16;
     --color-code-text: #eceaf5;
     --color-console-bg: #07070f;
-    --color-highlight: rgb(168 162 255 / 0.18);
+    --color-highlight: rgb(169 180 255 / 0.18);
+    --gradient-wash: linear-gradient(135deg, #171729 0%, #1a1c36 60%, #1b2140 100%);
+    --gradient-progress: linear-gradient(90deg, #4a5bd4, #8f9cf5);
     --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
     --shadow-2: 0 6px 16px rgb(0 0 0 / 0.35);
     --shadow-3: 0 16px 40px rgb(0 0 0 / 0.5);

@@ -7,7 +7,6 @@ import type { ModuleSummary } from "../../ipc/bindings/ModuleSummary";
 import type { NextStep } from "../../ipc/bindings/NextStep";
 import type { PathModule } from "../../ipc/bindings/PathModule";
 import { Button } from "../../ui/components/Button";
-import { CourseCover } from "../../ui/components/CourseCover";
 import { ProgressBar } from "../../ui/components/ProgressBar";
 import { StateView } from "../../ui/components/StateView";
 import { StatusBadge } from "../../ui/components/StatusBadge";
@@ -15,6 +14,7 @@ import {
   ArrowRightIcon,
   BookIcon,
   CheckIcon,
+  ChevronDownIcon,
   ClockIcon,
   LayersIcon,
   LockIcon,
@@ -51,12 +51,6 @@ function resumeLink(next: NextStep): { to: string; label: string } {
 }
 
 function StageNote({ m, p }: { m: PathModule; p: ModuleProgress | undefined }) {
-  if (!m.unlocked)
-    return (
-      <p className="lock-note">
-        <LockIcon /> Opens when you complete: {m.waiting_for.join(", ")}.
-      </p>
-    );
   if (m.placed_out && !m.complete)
     return (
       <p className="placed-note">
@@ -89,29 +83,38 @@ function Stage({
   unit: "Module" | "Milestone";
 }) {
   const done = m.levels.filter((l) => l.state === "done").length;
-  return (
-    <li className={`stage${m.unlocked ? "" : " is-locked"}`}>
-      <div className="stage-head">
-        <span className={`module-number${m.complete ? " is-done" : ""}`} aria-hidden="true">
-          {m.complete ? <CheckIcon /> : index + 1}
-        </span>
-        <div className="module-card-title">
-          <h3>
-            <span className="visually-hidden">
-              {unit} {index + 1}:{" "}
-            </span>
-            {m.title}
-          </h3>
-          <p className="module-meta muted">
-            <ClockIcon /> {duration(m.estimated_minutes)}
-            <span aria-hidden="true">·</span>
-            {m.levels.length > 0
-              ? `${String(done)} of ${String(m.levels.length)} levels done`
-              : "Lesson only"}
+  // Finished and locked modules fold to one line; the module in progress stays open (DESIGN §11).
+  const folded = m.complete || !m.unlocked;
+  const head = (
+    <>
+      <span className={`module-number${m.complete ? " is-done" : ""}`} aria-hidden="true">
+        {m.complete ? <CheckIcon /> : index + 1}
+      </span>
+      <div className="module-card-title">
+        <h3>
+          <span className="visually-hidden">
+            {unit} {index + 1}:{" "}
+          </span>
+          {m.title}
+        </h3>
+        <p className="module-meta muted">
+          <ClockIcon /> {duration(m.estimated_minutes)}
+          <span aria-hidden="true">·</span>
+          {m.levels.length > 0
+            ? `${String(done)} of ${String(m.levels.length)} levels done`
+            : "Lesson only"}
+        </p>
+        {!m.unlocked && (
+          <p className="lock-note">
+            <LockIcon /> Opens when you complete: {m.waiting_for.join(", ")}.
           </p>
-        </div>
-        <div className="module-card-state">{p && <ModuleState p={p} />}</div>
+        )}
       </div>
+      <div className="module-card-state">{p && <ModuleState p={p} />}</div>
+    </>
+  );
+  const body = (
+    <>
       <p className="module-description">{m.description}</p>
       <StageNote m={m} p={p} />
       {summary && summary.prerequisites.length > 0 && m.unlocked && (
@@ -122,7 +125,7 @@ function Stage({
       {(m.levels.length > 0 || m.checkpoint) && <LevelTrack module={m} />}
       <p className="stage-links">
         <Link to={routes.lesson(m.module_id)}>
-          <BookIcon /> {m.unlocked ? "Read the whole lesson" : "Preview the lesson"}
+          <BookIcon /> Read the lesson
           <span className="visually-hidden">: {m.title}</span>
         </Link>
       </p>
@@ -137,6 +140,24 @@ function Stage({
             ))}
           </ul>
         </details>
+      )}
+    </>
+  );
+  return (
+    <li className={`stage${m.unlocked ? "" : " is-locked"}${folded ? " is-folded" : ""}`}>
+      {folded ? (
+        <details>
+          <summary className="stage-head">
+            {head}
+            <ChevronDownIcon />
+          </summary>
+          {body}
+        </details>
+      ) : (
+        <>
+          <div className="stage-head">{head}</div>
+          {body}
+        </>
       )}
     </li>
   );
@@ -194,7 +215,6 @@ export function CourseScreen({ course }: { course: InstalledCourse }) {
   return (
     <div className="course-page">
       <section className="course-banner" aria-labelledby="course-title">
-        <CourseCover id={course.content_id} title={course.title} className="banner-cover" />
         <div className="course-banner-inner">
           <nav aria-label="Breadcrumb" className="breadcrumbs">
             <Link to={routes.home}>Home</Link>
@@ -217,13 +237,12 @@ export function CourseScreen({ course }: { course: InstalledCourse }) {
                 <SignalIcon /> {levels[0].charAt(0).toUpperCase() + levels[0].slice(1)}
               </li>
             )}
-            <li>Version {course.content_version}</li>
           </ul>
           {progress.data && (
             <div className="banner-progress">
               <ProgressBar percent={coursePercent(progress.data)} label="Course progress" />
               {resume && (
-                <Link className="btn btn-on-banner btn-lg" to={resume.to}>
+                <Link className="btn btn-primary btn-lg" to={resume.to}>
                   {resume.label}
                   <ArrowRightIcon />
                 </Link>
@@ -239,10 +258,10 @@ export function CourseScreen({ course }: { course: InstalledCourse }) {
         )}
         {building && (
           <section className="card goal-card" aria-labelledby="building-title">
-            <p className="eyebrow" id="building-title">
-              You are building
-            </p>
-            <h2 className="goal-text">{building.title}</h2>
+            <h2 className="goal-heading" id="building-title">
+              {building.title}
+            </h2>
+            <p className="goal-lead">You are building this, one step at a time.</p>
             <p>{building.summary}</p>
             <ProgressBar
               label="Project steps done"
@@ -271,7 +290,7 @@ export function CourseScreen({ course }: { course: InstalledCourse }) {
         )}
         {goal.data?.outcome && goal.data.skills.length > 0 && (
           <section className="card goal-card" aria-labelledby="goal-title">
-            <p className="eyebrow" id="goal-title">
+            <p className="goal-lead" id="goal-title">
               By the end, you will be able to
             </p>
             <p className="goal-text">{goal.data.outcome}</p>
@@ -290,6 +309,10 @@ export function CourseScreen({ course }: { course: InstalledCourse }) {
           </p>
         )}
         <h2 className="section-title">{building ? "Milestones" : "Your path"}</h2>
+        <p className="muted path-intro">
+          Each level is one short task. Finish every level in a module, then take its checkpoint
+          test. <Link to={routes.help}>How it works</Link>
+        </p>
         {path.isPending && <p role="status">Loading your path…</p>}
         {path.isError && (
           <p role="alert">

@@ -346,7 +346,7 @@ function Question({
       )}
       {reviewAttempt !== null && (
         <section className="self-review" aria-label="Review your answer">
-          <p>Tick each criterion your answer meets.</p>
+          <p>Tick each point that your answer does.</p>
           {criteria.map((c) => (
             <div key={c.id} className="choice">
               <input

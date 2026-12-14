@@ -150,8 +150,8 @@ describe("ActivityHost", () => {
     await userEvent.click(screen.getByRole("button", { name: "Check answer" }));
     expect(await screen.findByText("Correct", { selector: "h3" })).toBeInTheDocument();
     expect(screen.getByText("+29 XP")).toBeInTheDocument();
+    expect(screen.getByText(/You got it right\./)).toBeInTheDocument();
     expect(screen.getByText("Names start with a letter.")).toBeInTheDocument();
-    expect(screen.getByText("Saved on this computer")).toBeInTheDocument();
   });
 
   it("shows no earlier-version note for an unchanged activity", () => {
@@ -389,8 +389,10 @@ describe("ActivityHost", () => {
     expect((await axe(container)).violations).toEqual([]);
     await userEvent.click(screen.getByRole("checkbox", { name: "Mentions a name" }));
     await userEvent.click(screen.getByRole("button", { name: "Finish self-review" }));
-    expect(await screen.findByText("Self-reviewed — awaiting trainer review")).toBeInTheDocument();
-    expect(screen.getByText("You marked 1 of 2 rubric points as met.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Checked by you. Your trainer will look at it too."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("You ticked 1 of 2 points your answer does.")).toBeInTheDocument();
     expect(calls[1]).toEqual([
       "review",
       { contentId: "py", moduleId: "m1", activityId: "sa", attemptId: 7, met: ["r1"] },

@@ -59,7 +59,7 @@ export function SkillsScreen({ contentId }: { contentId: string }) {
     <>
       <h1>My skills</h1>
       <section className="card goal-card" aria-labelledby="goal-title">
-        <p className="eyebrow" id="goal-title">
+        <p className="goal-lead" id="goal-title">
           Your goal in {o.title}
         </p>
         <p className="goal-text">{o.outcome}</p>

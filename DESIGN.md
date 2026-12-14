@@ -14,14 +14,18 @@
 
 ## 2. Visual direction
 
-A bright, calm learning workspace in the KiTE college colours (PRODUCT.md): white cards on a page tinted toward the college navy, navy for actions, and color reserved for meaning. Tokens live in `src/ui/tokens.css`; components use only tokens.
+A light, airy learning workspace in the KiTE college colours (PRODUCT.md): white surfaces with soft navy-family gradients, navy for actions, and color reserved for meaning. Brand lives in the details (quiet KiTE): no logo motifs or loud decoration. Tokens live in `src/ui/tokens.css`; components use only tokens.
 
-- **Theme:** Light by default. Settings → Display offers **Light**, **Dark**, and **Same as my computer**. Dark uses deep navy surfaces with the same roles. Higher-contrast variants exist for both.
-- Base surfaces: page `#f5f5f9`, cards white with a subtle border and soft shadow.
+- **Light, not bold.** Large areas (the course banner, the continue card, goal and story cards, Learn cards) use `--gradient-wash`: white fading to a pale lavender and pale sky. Never a dark banner over the content.
+- **Gradients belong on white.** Progress bars use `--gradient-progress` (navy to a lighter indigo). No teal, no violet, no gradient text.
+- **No template decoration.** No uppercase letter-spaced labels above headings (labels are sentence case and introduce a sentence, never a heading), no coloured stripe down one side of a card, no rows of identical icon tiles, no emoji as icons.
+
+- **Theme:** Light by default. Settings → Display offers **Light**, **Dark**, and **Same as my computer**. Dark uses deep navy surfaces with the same roles, and a blue-leaning navy (`#4a5bd4`, text `#a9b4ff`) for actions, never violet. Higher-contrast variants exist for both.
+- Base surfaces: page `#f8f8fc`, cards white with a subtle border and soft shadow.
 - Primary action: KiTE navy (`#2e276c`); soft navy tints mark the current item. Text in that hue uses `--color-accent`, which stays readable in dark mode.
 - KiTE red (`#da2a28`) appears only on the brand mark (the small square of the logo's "i"), never on controls, so red always means a problem.
 - Positive feedback: emerald. Attention / caution: amber. Error: red. Each always comes with text or an icon.
-- Course covers are generated from the course id (gradient, pattern, title initials); nothing is downloaded for them.
+- Course covers are generated from the course id: a soft pastel wash in the navy family with the title's initials in navy. Nothing is downloaded for them, and they carry no decorative art.
 - Code: syntax-highlighted with a light (or dark) code background; program output uses a terminal-style block.
 - Diagrams (Mermaid) follow the app theme.
 - Typography: Inter or system sans-serif fallback; lessons at 17 px with generous line height.
@@ -29,7 +33,7 @@ A bright, calm learning workspace in the KiTE college colours (PRODUCT.md): whit
 - Icons: simple line icons, always decorative next to visible text.
 - Motion: short transitions for navigation and feedback; respect reduced-motion settings.
 
-The layouts follow common patterns of course platforms (a card grid of courses) and tutorial sites (a contents sidebar, an article, "On this page"). The brand, colors and wording are KGPractica's own.
+The course page is a path of levels (ADR-0025); lessons use a contents sidebar and an article. The brand, colors and wording are KGPractica's own. Home leads with the next step and the course goal in one card, with progress as one plain sentence; the course grid appears only with more than one course.
 
 Do not use color alone to communicate correctness, status, or progress. Maintain WCAG 2.2 AA contrast targets for text and controls.
 
@@ -105,7 +109,7 @@ Primary navigation is a top bar (KGPractica mark, then the links below, a "Saved
 - Prompt and instructions remain visible while answering.
 - Show attempts, hints, and feedback in a predictable location.
 - Show a hint's XP cost before the learner reveals it (ADR-0007). Hints never change the score.
-- For short-answer and practical tasks, guide the learner through a rubric self-review after submitting, and label the result "Self-reviewed — awaiting trainer review", never as a trainer grade (ADR-0005).
+- For short-answer and practical tasks, guide the learner through a rubric self-review after submitting, and label the result "Checked by you. Your trainer will look at it too.", never as a trainer grade (ADR-0005).
 - Do not reveal a correct answer before the learner has made an attempt unless the activity explicitly teaches by demonstration.
 - Code activities provide editor, run/reset controls, output, and test feedback.
 - Support keyboard-only operation and readable focus states.

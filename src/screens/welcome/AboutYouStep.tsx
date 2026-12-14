@@ -102,6 +102,7 @@ export function AboutYouForm({
       <div className="field">
         <label htmlFor={`${id}-name`}>Your name</label>
         <input
+          type="text"
           ref={nameRef}
           id={`${id}-name`}
           autoComplete="name"
@@ -120,6 +121,7 @@ export function AboutYouForm({
       <div className="field">
         <label htmlFor={`${id}-reg`}>Register number</label>
         <input
+          type="text"
           ref={registerRef}
           id={`${id}-reg`}
           className="mono"

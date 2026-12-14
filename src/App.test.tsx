@@ -230,10 +230,10 @@ describe("Welcome", () => {
     const steps = screen.getByRole("list", { name: "Setup steps" });
     const items = within(steps).getAllByRole("listitem");
     expect(items).toHaveLength(5);
-    expect(items[0]).toHaveTextContent("Git, done");
+    expect(items[0]).toHaveTextContent("This computer, done");
     expect(items[1]).toHaveTextContent("About you, done");
     expect(items[2]).toHaveAttribute("aria-current", "step");
-    expect(items[2]).toHaveTextContent("GitHub account, current step");
+    expect(items[2]).toHaveTextContent("GitHub, current step");
     expect(screen.queryByLabelText("Course address")).toBeNull();
     expect((await axe(container)).violations).toEqual([]);
 

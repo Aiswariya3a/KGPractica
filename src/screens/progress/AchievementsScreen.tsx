@@ -1,5 +1,6 @@
 import { describeError } from "../../app/errors";
 import { StateView } from "../../ui/components/StateView";
+import { LockIcon, TrophyIcon } from "../../ui/icons";
 import { useCourseProgress } from "./useCourseProgress";
 
 function date(rfc3339: string): string {
@@ -45,10 +46,10 @@ export function AchievementsScreen({ contentId }: { contentId: string }) {
           <ul className="badge-list">
             {earned.map((a) => (
               <li key={a.id} className="card badge-earned">
-                <p className="badge-title">
-                  <span aria-hidden="true">🏅 </span>
-                  {a.title}
-                </p>
+                <span className="badge-medal" aria-hidden="true">
+                  <TrophyIcon />
+                </span>
+                <p className="badge-title">{a.title}</p>
                 <p className="muted">
                   {a.how_to_earn} Earned {date(a.earned_at ?? "")}.
                 </p>
@@ -64,7 +65,10 @@ export function AchievementsScreen({ contentId }: { contentId: string }) {
         ) : (
           <ul className="badge-list">
             {upcoming.map((a) => (
-              <li key={a.id} className="card">
+              <li key={a.id} className="card badge-upcoming">
+                <span className="badge-medal" aria-hidden="true">
+                  <LockIcon />
+                </span>
                 <p className="badge-title">{a.title}</p>
                 <p className="muted">{a.how_to_earn}</p>
               </li>

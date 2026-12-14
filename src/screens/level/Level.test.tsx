@@ -206,7 +206,7 @@ describe("Levels (ADR-0025)", () => {
     expect(story).toHaveTextContent("You join a team that keeps marks.");
     expect(story).toHaveTextContent("Why this matters");
     expect(story).toHaveTextContent("Pick the right type.");
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Level 2 of 3");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Level 2: Types");
     expect(screen.queryByRole("radio", { name: "int" })).toBeNull();
     expect((await axe(container)).violations).toEqual([]);
     await userEvent.click(within(story).getByRole("button", { name: "Start" }));
@@ -214,7 +214,7 @@ describe("Levels (ADR-0025)", () => {
     expect(screen.getByRole("region", { name: "Learn" })).toHaveTextContent(
       "A type says what kind a value is.",
     );
-    expect(screen.getByRole("heading", { name: "Your task" })).toHaveFocus();
+    expect(screen.getByRole("region", { name: "Your task" })).toHaveFocus();
     expect(screen.getByRole("heading", { name: "Types" })).toBeInTheDocument();
     expect(screen.getByText("Multiple choice")).toBeInTheDocument();
     const track = screen.getByRole("list", { name: "Levels of Values" });
@@ -244,7 +244,7 @@ describe("Levels (ADR-0025)", () => {
     );
 
     await userEvent.click(screen.getByRole("button", { name: "Next level" }));
-    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Level 3 of 3");
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Level 3: Code");
     expect(screen.getByRole("note", { name: "Activity not available" })).toHaveTextContent(
       "activity:code-editor@1",
     );

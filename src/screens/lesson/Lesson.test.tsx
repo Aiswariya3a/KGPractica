@@ -157,9 +157,7 @@ describe("Course overview and lessons", () => {
       }),
     });
     await userEvent.click(await screen.findByRole("link", { name: "Course" }));
-    await userEvent.click(
-      await screen.findByRole("link", { name: /^Read the whole lesson: Values/ }),
-    );
+    await userEvent.click(await screen.findByRole("link", { name: /^Read the lesson: Values/ }));
     expect(await screen.findByRole("heading", { level: 1, name: "Values" })).toBeInTheDocument();
     const side = screen.getByRole("navigation", { name: "Course contents" });
     // The current module is open; its lesson is the current page.
@@ -202,7 +200,7 @@ describe("Course overview and lessons", () => {
     expect(modules[1]).toHaveTextContent("Builds on: Values");
     expect((await axe(container)).violations).toEqual([]);
 
-    await userEvent.click(screen.getByRole("link", { name: /^Read the whole lesson: Values/ }));
+    await userEvent.click(screen.getByRole("link", { name: /^Read the lesson: Values/ }));
     expect(await screen.findByRole("heading", { level: 1, name: "Values" })).toBeInTheDocument();
     const toc = screen.getByRole("navigation", { name: "On this page" });
     const tocLinks = within(toc).getAllByRole("link");
@@ -236,9 +234,7 @@ describe("Course overview and lessons", () => {
       },
     });
     await userEvent.click(await screen.findByRole("link", { name: "Course" }));
-    await userEvent.click(
-      await screen.findByRole("link", { name: /^Read the whole lesson: Loops/ }),
-    );
+    await userEvent.click(await screen.findByRole("link", { name: /^Read the lesson: Loops/ }));
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("no longer pass validation");
     await userEvent.click(within(alert).getByRole("link", { name: "Back to the course" }));

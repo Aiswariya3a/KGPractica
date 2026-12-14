@@ -1,4 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router";
+import { routes } from "../../app/routes";
 import type { CourseList } from "../../ipc/bindings/CourseList";
 import {
   applyContentUpdate,
@@ -69,6 +71,9 @@ export function SettingsScreen({
   return (
     <>
       <h1>Settings</h1>
+      <p className="muted">
+        New here? Read <Link to={routes.help}>how KGPractica works</Link>.
+      </p>
       <YourDetails />
       <section className="card" aria-labelledby="courses-title">
         <h2 id="courses-title">Courses</h2>
@@ -77,9 +82,7 @@ export function SettingsScreen({
             <li key={c.content_id}>
               <span>
                 <strong>{c.title}</strong>{" "}
-                <span className="muted">
-                  {c.ref_name} · {c.source_url}
-                </span>
+                <span className="muted">version {c.content_version}</span>
               </span>
               {c.content_id === courses.active ? (
                 <StatusBadge tone="info">Current</StatusBadge>

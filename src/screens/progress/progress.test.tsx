@@ -192,12 +192,9 @@ describe("Home", () => {
       "aria-valuenow",
       "33",
     );
-    expect(screen.getByText("1 of 3")).toBeInTheDocument();
-    expect(screen.getByText("120")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Module complete" })).toHaveAttribute(
-      "href",
-      "/achievements",
-    );
+    // One plain line instead of number tiles.
+    expect(screen.getByText(/120 XP \(points for practice\)/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "2 badges" })).toHaveAttribute("href", "/achievements");
     expect((await axe(container)).violations).toEqual([]);
   });
 
@@ -276,7 +273,7 @@ describe("Home integrity record", () => {
   it("shows no banner for a clean course", async () => {
     mockCommands({ get_course_progress: () => progress(), get_course_outline: () => OUTLINE });
     wrap(<HomeScreen course={course()} />);
-    await screen.findByText("Your progress");
+    await screen.findByText(/points for practice/);
     expect(screen.queryByRole("region", { name: "A note about your work" })).toBeNull();
   });
 });
@@ -320,7 +317,7 @@ describe("Home course grid", () => {
       />,
     );
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Welcome back, asha" }),
+      await screen.findByRole("heading", { level: 1, name: "Welcome back, Asha" }),
     ).toBeInTheDocument();
     const grid = screen.getByRole("region", { name: "My courses" });
     expect(within(grid).getByRole("button", { name: "Python Basics" })).toBeInTheDocument();
@@ -375,8 +372,10 @@ describe("Course overview", () => {
       }),
     });
     wrap(<CourseScreen course={course()} />);
-    const card = (await screen.findByText("You are building")).closest("section") as HTMLElement;
-    expect(within(card).getByRole("heading", { name: "My blog in Flask" })).toBeInTheDocument();
+    const card = (await screen.findByRole("heading", { name: "My blog in Flask" })).closest(
+      "section",
+    ) as HTMLElement;
+    expect(card).toHaveTextContent("You are building this, one step at a time.");
     expect(card).toHaveTextContent("1 of 2 steps done");
     expect(within(card).getByRole("link", { name: "Continue with step 2" })).toHaveAttribute(
       "href",
@@ -464,7 +463,7 @@ describe("Course overview", () => {
     expect(within(locked).getByText("Locked")).toBeInTheDocument();
     expect(locked).toHaveTextContent("Opens when you complete: Loops.");
     expect(
-      within(locked).getByRole("link", { name: /^Preview the lesson: Functions/ }),
+      within(locked).getByRole("link", { name: /^Read the lesson: Functions/ }),
     ).toHaveAttribute("href", "/learn/m3");
     expect(within(locked).queryAllByRole("link", { name: /^Level/ })).toHaveLength(0);
     expect(screen.getByRole("link", { name: "Continue" })).toHaveAttribute(
