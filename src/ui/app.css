@@ -1,10 +1,25 @@
-/* Layout and component styles. Colors and spacing come from tokens.css. */
+/* Layout and component styles. Colours, spacing and shadows come from tokens.css. */
 
 h1,
 h2,
-h3 {
+h3,
+h4 {
   line-height: 1.25;
   margin: 0 0 var(--space-3);
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+}
+h1 {
+  font-size: 1.85rem;
+  font-weight: 700;
+}
+h2 {
+  font-size: 1.35rem;
+  font-weight: 650;
+}
+h3 {
+  font-size: 1.1rem;
+  font-weight: 650;
 }
 
 p {
@@ -12,7 +27,8 @@ p {
 }
 
 a {
-  color: var(--color-accent);
+  color: var(--color-link);
+  text-underline-offset: 2px;
 }
 
 .muted {
@@ -27,40 +43,65 @@ a {
 .btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: var(--space-2);
   min-height: 40px;
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-5);
   border: 1px solid transparent;
   border-radius: var(--radius-md);
   font: inherit;
   font-weight: 600;
+  line-height: 1.2;
   cursor: pointer;
-  transition: background-color var(--duration-fast);
+  text-decoration: none;
+  transition:
+    background-color var(--duration-fast),
+    border-color var(--duration-fast),
+    box-shadow var(--duration-fast);
 }
 .btn:disabled {
   cursor: not-allowed;
-  opacity: 0.6;
+  opacity: 0.55;
 }
 .btn-primary {
-  background: var(--color-primary-strong);
-  color: #ffffff;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  box-shadow: var(--shadow-1);
 }
 .btn-primary:hover:not(:disabled) {
-  background: var(--color-primary);
+  background: var(--color-primary-strong);
 }
 .btn-secondary {
-  background: var(--color-surface-raised);
-  border-color: var(--color-border);
+  background: var(--color-surface);
+  border-color: var(--color-border-strong);
   color: var(--color-text);
+}
+.btn-secondary:hover:not(:disabled) {
+  background: var(--color-surface-raised);
+  border-color: var(--color-primary);
 }
 .btn-ghost {
   background: transparent;
-  color: var(--color-text);
-  border-color: var(--color-border);
+  color: var(--color-link);
+  border-color: transparent;
+}
+.btn-ghost:hover:not(:disabled) {
+  background: var(--color-primary-soft);
+}
+.btn-lg {
+  min-height: 48px;
+  padding: var(--space-3) var(--space-6);
+  font-size: 1.05rem;
+}
+.btn-sm {
+  min-height: 32px;
+  padding: var(--space-1) var(--space-3);
+  font-size: 0.875rem;
 }
 .btn-row {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-3);
   margin-top: var(--space-4);
 }
@@ -72,6 +113,14 @@ a {
   border-radius: var(--radius-lg);
   padding: var(--space-6);
   margin-bottom: var(--space-4);
+  box-shadow: var(--shadow-1);
+}
+.card > :last-child {
+  margin-bottom: 0;
+}
+.section-title {
+  font-size: 1.2rem;
+  margin: var(--space-8) 0 var(--space-4);
 }
 .field {
   display: flex;
@@ -84,14 +133,20 @@ a {
   font-weight: 600;
 }
 .field input[type="url"],
-.field input[type="text"] {
-  min-height: 40px;
+.field input[type="text"],
+input.input,
+textarea.input {
+  min-height: 44px;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
-  background: var(--color-bg);
+  background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
+}
+.field input:focus-visible,
+input.input:focus-visible {
+  border-color: var(--color-primary);
 }
 .field-error {
   color: var(--color-danger);
@@ -100,12 +155,6 @@ fieldset.field {
   border: 0;
   padding: 0;
   margin: 0 0 var(--space-4);
-}
-.choice {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) 0;
 }
 .dl-grid {
   display: grid;
@@ -127,8 +176,25 @@ fieldset.field {
   gap: var(--space-1);
   padding: 2px var(--space-2);
   border-radius: 999px;
-  border: 1px solid currentColor;
-  font-size: 0.875rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.badge.tone-success {
+  background: var(--color-success-soft);
+}
+.badge.tone-warning {
+  background: var(--color-warning-soft);
+}
+.badge.tone-danger {
+  background: var(--color-danger-soft);
+}
+.badge.tone-info {
+  background: var(--color-info-soft);
+}
+.badge.tone-neutral {
+  background: var(--color-surface-sunken);
 }
 .tone-success {
   color: var(--color-success);
@@ -140,7 +206,7 @@ fieldset.field {
   color: var(--color-danger);
 }
 .tone-info {
-  color: var(--color-accent);
+  color: var(--color-info);
 }
 .tone-neutral {
   color: var(--color-text-muted);
@@ -148,7 +214,7 @@ fieldset.field {
 
 .state-view {
   max-width: 40rem;
-  margin: var(--space-8) auto;
+  margin: var(--space-12) auto;
   text-align: center;
 }
 .state-view .icon {
@@ -181,6 +247,69 @@ fieldset.field {
 .diagnostics li {
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--color-border);
+}
+
+/* Syntax colours (classHighlighter `tok-*` classes), for the editor and lesson code. */
+.tok-keyword,
+.tok-operatorKeyword,
+.tok-controlKeyword {
+  color: #8839ef;
+}
+.tok-string,
+.tok-string2 {
+  color: #2f7d32;
+}
+.tok-number,
+.tok-bool,
+.tok-atom {
+  color: #b55400;
+}
+.tok-comment {
+  color: #6b7480;
+  font-style: italic;
+}
+.tok-variableName.tok-definition,
+.tok-function,
+.tok-propertyName.tok-definition {
+  color: #1d4ed8;
+}
+.tok-className,
+.tok-typeName {
+  color: #a3155f;
+}
+.tok-operator,
+.tok-punctuation {
+  color: #4a5563;
+}
+:root[data-theme="dark"] .tok-keyword,
+:root[data-theme="dark"] .tok-operatorKeyword,
+:root[data-theme="dark"] .tok-controlKeyword {
+  color: #c4a0ff;
+}
+:root[data-theme="dark"] .tok-string,
+:root[data-theme="dark"] .tok-string2 {
+  color: #8fd694;
+}
+:root[data-theme="dark"] .tok-number,
+:root[data-theme="dark"] .tok-bool,
+:root[data-theme="dark"] .tok-atom {
+  color: #ffb470;
+}
+:root[data-theme="dark"] .tok-comment {
+  color: #8a94a3;
+}
+:root[data-theme="dark"] .tok-variableName.tok-definition,
+:root[data-theme="dark"] .tok-function,
+:root[data-theme="dark"] .tok-propertyName.tok-definition {
+  color: #8ab8ff;
+}
+:root[data-theme="dark"] .tok-className,
+:root[data-theme="dark"] .tok-typeName {
+  color: #ff9ccb;
+}
+:root[data-theme="dark"] .tok-operator,
+:root[data-theme="dark"] .tok-punctuation {
+  color: #b7c0cc;
 }
 
 /* Welcome */
@@ -338,7 +467,8 @@ fieldset.field {
   margin: var(--space-4) 0;
 }
 .code-block pre {
-  background: #060b16;
+  background: var(--color-code-bg);
+  color: var(--color-code-text);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   padding: var(--space-4);
@@ -418,7 +548,7 @@ fieldset.field {
 .dialog-backdrop {
   position: fixed;
   inset: 0;
-  background: rgb(0 0 0 / 0.6);
+  background: rgb(15 20 30 / 0.55);
   display: grid;
   place-items: center;
   z-index: 10;
@@ -652,7 +782,8 @@ textarea.mono {
 .console {
   font-family: var(--font-mono);
   font-size: 0.875rem;
-  background: #060b16;
+  background: var(--color-console-bg);
+  color: var(--color-console-text);
   border-radius: var(--radius-md);
   padding: var(--space-3);
   max-height: 20rem;
@@ -772,7 +903,8 @@ textarea.mono {
   margin: 0;
   font-family: var(--font-mono);
   font-size: 0.9rem;
-  background: #060b16;
+  background: var(--color-code-bg);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   overflow: auto;
 }
@@ -1213,4 +1345,16 @@ tr.changed,
   white-space: pre-wrap;
   max-height: 12rem;
   overflow: auto;
+}
+.choices-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.choices-inline legend {
+  font-weight: 600;
+  margin-bottom: var(--space-2);
+}
+.choices-inline .choice {
+  margin-bottom: 0;
 }

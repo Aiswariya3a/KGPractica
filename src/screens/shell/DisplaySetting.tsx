@@ -2,10 +2,16 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { DISPLAY_KEY, applyDisplay } from "../../app/display";
 import type { DisplaySettings } from "../../ipc/bindings/DisplaySettings";
+import type { ThemePreference } from "../../ipc/bindings/ThemePreference";
 
 const SCALES = [100, 125, 150, 200] as const;
+const THEMES: { value: ThemePreference; label: string }[] = [
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+  { value: "system", label: "Same as my computer" },
+];
 
-/** Settings → Display: text size, motion and contrast, applied at once. */
+/** Settings → Display: theme, text size, motion and contrast, applied at once. */
 export function DisplaySetting({
   load,
   save,
@@ -36,7 +42,22 @@ export function DisplaySetting({
   return (
     <section className="card" aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`}>Display</h2>
-      <fieldset className="choices" disabled={!d}>
+      <fieldset className="choices choices-inline" disabled={!d}>
+        <legend>Theme</legend>
+        {THEMES.map((t) => (
+          <div key={t.value} className="choice">
+            <input
+              type="radio"
+              id={`${id}-theme-${t.value}`}
+              name={`${id}-theme`}
+              checked={d?.theme === t.value}
+              onChange={() => void change({ theme: t.value })}
+            />
+            <label htmlFor={`${id}-theme-${t.value}`}>{t.label}</label>
+          </div>
+        ))}
+      </fieldset>
+      <fieldset className="choices choices-inline" disabled={!d}>
         <legend>Text size</legend>
         {SCALES.map((scale) => (
           <div key={scale} className="choice">

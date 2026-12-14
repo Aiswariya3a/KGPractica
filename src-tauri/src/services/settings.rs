@@ -1,4 +1,4 @@
-//! Display preferences (DESIGN.md §10): text size, motion and contrast. Stored in SQLite
+//! Display preferences (DESIGN.md §2, §10): theme, text size, motion and contrast. Stored in SQLite
 //! settings; the UI applies them. "system" follows the operating system's preference.
 
 use serde::{Deserialize, Serialize};
@@ -26,9 +26,23 @@ pub enum ContrastPreference {
     More,
 }
 
+/// Colour theme. Light is the default; "system" follows the operating system.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum ThemePreference {
+    #[default]
+    Light,
+    Dark,
+    System,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct DisplaySettings {
+    /// Settings saved before themes existed have no `theme` and load as Light.
+    #[serde(default)]
+    pub theme: ThemePreference,
     /// Percent of the normal text size: 100, 125, 150 or 200.
     pub text_scale: u16,
     pub motion: MotionPreference,
@@ -38,6 +52,7 @@ pub struct DisplaySettings {
 impl Default for DisplaySettings {
     fn default() -> Self {
         Self {
+            theme: ThemePreference::Light,
             text_scale: 100,
             motion: MotionPreference::System,
             contrast: ContrastPreference::System,
@@ -78,6 +93,7 @@ mod tests {
         let store = Store::open_in_memory("2026-12-14T00:00:00Z").unwrap();
         assert_eq!(display(&store).unwrap(), DisplaySettings::default());
         let chosen = DisplaySettings {
+            theme: ThemePreference::Dark,
             text_scale: 150,
             motion: MotionPreference::Reduce,
             contrast: ContrastPreference::More,
@@ -94,5 +110,20 @@ mod tests {
         );
         store.set_setting(KEY, "{not json").unwrap();
         assert_eq!(display(&store).unwrap(), DisplaySettings::default());
+    }
+
+    #[test]
+    fn settings_from_before_themes_load_as_light() {
+        let store = Store::open_in_memory("2026-12-14T00:00:00Z").unwrap();
+        store
+            .set_setting(
+                KEY,
+                r#"{"text_scale":125,"motion":"reduce","contrast":"system"}"#,
+            )
+            .unwrap();
+        let loaded = display(&store).unwrap();
+        assert_eq!(loaded.theme, ThemePreference::Light);
+        assert_eq!(loaded.text_scale, 125);
+        assert_eq!(loaded.motion, MotionPreference::Reduce);
     }
 }

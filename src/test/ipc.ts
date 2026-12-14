@@ -5,7 +5,7 @@ export type Handler = (args: Record<string, unknown>) => unknown;
 
 const DEFAULTS: Record<string, Handler> = {
   check_integrity: () => [],
-  get_display_settings: () => ({ text_scale: 100, motion: "system", contrast: "system" }),
+  get_display_settings: () => ({ theme: "light", text_scale: 100, motion: "system", contrast: "system" }),
   get_app_update_status: () => ({
     configured: false,
     auto_check: false,

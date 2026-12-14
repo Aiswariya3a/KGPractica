@@ -1,37 +1,141 @@
-/* KGPractica design tokens (DESIGN.md §2). Status is never shown by color alone. */
+/*
+ * KGPractica design tokens (DESIGN.md §2). Light is the default theme; Settings → Display can
+ * choose Dark or follow the system (`data-theme` on <html>). Status is never shown by colour
+ * alone: every status also has an icon and text.
+ */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
-  --color-bg: #0b1220;
-  --color-surface: #111a2e;
-  --color-surface-raised: #17223a;
-  --color-border: #2a3654;
-  --color-text: #e8edf7;
-  --color-text-muted: #a9b4cc;
+  --color-bg: #f4f6f9;
+  --color-surface: #ffffff;
+  --color-surface-raised: #f8fafc;
+  --color-surface-sunken: #eef1f5;
+  --color-border: #e1e5eb;
+  --color-border-strong: #c9d0da;
+  --color-text: #1b2430;
+  --color-text-muted: #556070;
 
-  --color-primary: #3b82f6;
-  --color-primary-strong: #2563eb;
-  --color-accent: #22d3ee;
-  --color-success: #34d399;
-  --color-warning: #fbbf24;
-  --color-danger: #f87171;
-  --color-focus: #93c5fd;
+  --color-primary: #2563eb;
+  --color-primary-strong: #1d4ed8;
+  --color-primary-soft: #e8effd;
+  --color-on-primary: #ffffff;
+  --color-accent: #1d4ed8;
+  --color-link: #1d4ed8;
+
+  --color-success: #15803d;
+  --color-success-soft: #e7f6ec;
+  --color-warning: #a65d00;
+  --color-warning-soft: #fff4e0;
+  --color-danger: #c0262d;
+  --color-danger-soft: #fdecec;
+  --color-info: #0b6fa4;
+  --color-info-soft: #e5f3fb;
+  --color-focus: #2563eb;
+
+  --color-code-bg: #f5f7fa;
+  --color-code-text: #1b2430;
+  --color-console-bg: #10161f;
+  --color-console-text: #e6eaf0;
+  --color-highlight: rgb(37 99 235 / 0.12);
+
+  --shadow-1: 0 1px 2px rgb(16 24 40 / 0.06), 0 1px 3px rgb(16 24 40 / 0.08);
+  --shadow-2: 0 6px 16px rgb(16 24 40 / 0.08), 0 2px 4px rgb(16 24 40 / 0.05);
+  --shadow-3: 0 16px 40px rgb(16 24 40 / 0.16);
 
   --font-sans:
-    "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
+    "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Inter", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-display:
+    "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "Inter", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Cascadia Code", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
+  --radius-sm: 6px;
   --radius-md: 8px;
   --radius-lg: 12px;
+  --radius-xl: 16px;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
+  --space-5: 20px;
   --space-6: 24px;
   --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
 
+  --topbar-height: 60px;
   --duration-fast: 120ms;
   --duration-normal: 200ms;
+}
+
+/* Dark theme: chosen in Settings, or "System" on a dark system. Kept in sync below. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg: #0e131a;
+  --color-surface: #151b24;
+  --color-surface-raised: #1b2330;
+  --color-surface-sunken: #0a0e14;
+  --color-border: #283141;
+  --color-border-strong: #3a4558;
+  --color-text: #e7ebf1;
+  --color-text-muted: #a4aebc;
+  --color-primary: #3b82f6;
+  --color-primary-strong: #2563eb;
+  --color-primary-soft: rgb(59 130 246 / 0.16);
+  --color-accent: #7fb0ff;
+  --color-link: #8ab8ff;
+  --color-success: #4ade80;
+  --color-success-soft: rgb(74 222 128 / 0.12);
+  --color-warning: #fbbf24;
+  --color-warning-soft: rgb(251 191 36 / 0.12);
+  --color-danger: #f87171;
+  --color-danger-soft: rgb(248 113 113 / 0.12);
+  --color-info: #38bdf8;
+  --color-info-soft: rgb(56 189 248 / 0.12);
+  --color-focus: #93c5fd;
+  --color-code-bg: #0b0f15;
+  --color-code-text: #e7ebf1;
+  --color-console-bg: #070a0f;
+  --color-highlight: rgb(125 176 255 / 0.18);
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-2: 0 6px 16px rgb(0 0 0 / 0.35);
+  --shadow-3: 0 16px 40px rgb(0 0 0 / 0.5);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    color-scheme: dark;
+    --color-bg: #0e131a;
+    --color-surface: #151b24;
+    --color-surface-raised: #1b2330;
+    --color-surface-sunken: #0a0e14;
+    --color-border: #283141;
+    --color-border-strong: #3a4558;
+    --color-text: #e7ebf1;
+    --color-text-muted: #a4aebc;
+    --color-primary: #3b82f6;
+    --color-primary-strong: #2563eb;
+    --color-primary-soft: rgb(59 130 246 / 0.16);
+    --color-accent: #7fb0ff;
+    --color-link: #8ab8ff;
+    --color-success: #4ade80;
+    --color-success-soft: rgb(74 222 128 / 0.12);
+    --color-warning: #fbbf24;
+    --color-warning-soft: rgb(251 191 36 / 0.12);
+    --color-danger: #f87171;
+    --color-danger-soft: rgb(248 113 113 / 0.12);
+    --color-info: #38bdf8;
+    --color-info-soft: rgb(56 189 248 / 0.12);
+    --color-focus: #93c5fd;
+    --color-code-bg: #0b0f15;
+    --color-code-text: #e7ebf1;
+    --color-console-bg: #070a0f;
+    --color-highlight: rgb(125 176 255 / 0.18);
+    --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-2: 0 6px 16px rgb(0 0 0 / 0.35);
+    --shadow-3: 0 16px 40px rgb(0 0 0 / 0.5);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -54,22 +158,27 @@
   scroll-behavior: auto !important;
 }
 
+/* High contrast, for the light and the dark theme. */
 :root[data-contrast="more"] {
+  --color-bg: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-raised: #ffffff;
+  --color-border: #000000;
+  --color-border-strong: #000000;
+  --color-text: #000000;
+  --color-text-muted: #1a1a1a;
+  --color-link: #0000c8;
+  --color-primary-strong: #0033b3;
+}
+:root[data-theme="dark"][data-contrast="more"] {
   --color-bg: #000000;
-  --color-surface: #0a0a0a;
+  --color-surface: #000000;
+  --color-surface-raised: #0a0a0a;
   --color-border: #ffffff;
+  --color-border-strong: #ffffff;
   --color-text: #ffffff;
   --color-text-muted: #e5e5e5;
-}
-
-@media (prefers-contrast: more) {
-  :root {
-    --color-bg: #000000;
-    --color-surface: #0a0a0a;
-    --color-border: #ffffff;
-    --color-text: #ffffff;
-    --color-text-muted: #e5e5e5;
-  }
+  --color-link: #9cc6ff;
 }
 
 *,
@@ -91,6 +200,7 @@ body {
   font-family: var(--font-sans);
   font-size: 1rem;
   line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
 
 :focus-visible {

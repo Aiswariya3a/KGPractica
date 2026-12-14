@@ -6,6 +6,7 @@ import type { Extension } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { basicSetup } from "codemirror";
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import { editorHighlighting } from "../../ui/syntax";
 
 export type CodeLanguage = "python" | "sql" | "c";
 
@@ -33,21 +34,27 @@ function language(lang: CodeLanguage): Extension {
   return cpp();
 }
 
-const theme = EditorView.theme(
-  {
-    "&": {
-      backgroundColor: "#060b16",
-      color: "var(--color-text)",
-      fontSize: "0.95rem",
-      minHeight: "14rem",
-    },
-    ".cm-content": { fontFamily: "var(--font-mono)", caretColor: "var(--color-text)" },
-    ".cm-gutters": { backgroundColor: "#060b16", color: "var(--color-text-muted)", border: "none" },
-    "&.cm-focused": { outline: "2px solid var(--color-focus, #7dd3fc)", outlineOffset: "2px" },
-    ".cm-activeLine": { backgroundColor: "rgb(255 255 255 / 0.04)" },
+const theme = EditorView.theme({
+  "&": {
+    backgroundColor: "var(--color-code-bg)",
+    color: "var(--color-code-text)",
+    fontSize: "0.95rem",
+    minHeight: "14rem",
   },
-  { dark: true },
-);
+  ".cm-content": { fontFamily: "var(--font-mono)", caretColor: "var(--color-text)" },
+  ".cm-gutters": {
+    backgroundColor: "var(--color-code-bg)",
+    color: "var(--color-text-muted)",
+    border: "none",
+    borderRight: "1px solid var(--color-border)",
+  },
+  "&.cm-focused": { outline: "2px solid var(--color-focus)", outlineOffset: "2px" },
+  ".cm-activeLine, .cm-activeLineGutter": { backgroundColor: "var(--color-highlight)" },
+  "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection": {
+    backgroundColor: "var(--color-highlight)",
+  },
+  ".cm-cursor": { borderLeftColor: "var(--color-text)" },
+});
 
 /**
  * CodeMirror 6. Tab is not captured, so keyboard users can leave the editor (indent with
@@ -79,6 +86,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
             keymap.of([{ key: "Escape", run: (v) => (v.contentDOM.blur(), true) }]),
             language(props.language),
             theme,
+            editorHighlighting,
             EditorState.readOnly.of(props.readOnly ?? false),
             EditorView.contentAttributes.of(attributes),
             EditorView.updateListener.of((update) => {

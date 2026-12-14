@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
-import { applyDisplay, prefersReducedMotion } from "../../app/display";
+import { applyDisplay, isDarkTheme, prefersReducedMotion } from "../../app/display";
 import type { DisplaySettings } from "../../ipc/bindings/DisplaySettings";
 import { DisplaySetting } from "./DisplaySetting";
 import { DataCard, DiagnosticsCard, type SupportServices } from "./SupportCards";
@@ -14,7 +14,12 @@ function wrap(children: ReactNode) {
   return render(<QueryClientProvider client={client}>{children}</QueryClientProvider>);
 }
 
-const DEFAULTS: DisplaySettings = { text_scale: 100, motion: "system", contrast: "system" };
+const DEFAULTS: DisplaySettings = {
+  theme: "light",
+  text_scale: 100,
+  motion: "system",
+  contrast: "system",
+};
 
 function support(over: Partial<SupportServices> = {}): SupportServices {
   return {
@@ -41,15 +46,29 @@ afterEach(() => applyDisplay(DEFAULTS));
 
 describe("display settings", () => {
   it("applies text size, motion and contrast to the document", () => {
-    applyDisplay({ text_scale: 150, motion: "reduce", contrast: "more" });
+    applyDisplay({ theme: "dark", text_scale: 150, motion: "reduce", contrast: "more" });
     const root = document.documentElement;
     expect(root.style.fontSize).toBe("150%");
     expect(root.dataset.motion).toBe("reduce");
     expect(root.dataset.contrast).toBe("more");
+    expect(root.dataset.theme).toBe("dark");
+    expect(isDarkTheme()).toBe(true);
     expect(prefersReducedMotion()).toBe(true);
     applyDisplay(DEFAULTS);
     expect(root.style.fontSize).toBe("");
     expect(root.dataset.motion).toBeUndefined();
+    expect(root.dataset.theme).toBe("light");
+    expect(isDarkTheme()).toBe(false);
+  });
+
+  it("switches the theme at once", async () => {
+    const save = vi.fn((s: DisplaySettings) => Promise.resolve(s));
+    wrap(<DisplaySetting load={() => Promise.resolve(DEFAULTS)} save={save} />);
+    expect(await screen.findByRole("radio", { name: "Light", checked: true })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "Dark" }));
+    expect(save).toHaveBeenLastCalledWith({ ...DEFAULTS, theme: "dark" });
+    expect(await screen.findByText("Saved.")).toBeInTheDocument();
+    expect(document.documentElement.dataset.theme).toBe("dark");
   });
 
   it("saves a choice and applies it at once", async () => {

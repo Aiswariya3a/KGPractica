@@ -1,5 +1,6 @@
 import DOMPurify from "dompurify";
 import { useEffect, useId, useState } from "react";
+import { useDarkTheme } from "../../app/useDarkTheme";
 
 export const MERMAID_MAX_CHARS = 10_000;
 export const MERMAID_MAX_NODES = 200;
@@ -13,6 +14,35 @@ export function escapeLabelBrackets(source: string): string {
   return source.replace(/"[^"\n]*"/g, (label) => label.replace(/</g, "#lt;").replace(/>/g, "#gt;"));
 }
 
+/** Diagram colours matching the app's light and dark themes (tokens.css). */
+function themeVariables(dark: boolean): Record<string, string> {
+  return dark
+    ? {
+        primaryColor: "#1b2330",
+        primaryBorderColor: "#7fb0ff",
+        primaryTextColor: "#e7ebf1",
+        secondaryColor: "#151b24",
+        tertiaryColor: "#151b24",
+        lineColor: "#a4aebc",
+        textColor: "#e7ebf1",
+        edgeLabelBackground: "#151b24",
+        background: "#151b24",
+        fontFamily: "Segoe UI, system-ui, sans-serif",
+      }
+    : {
+        primaryColor: "#e8effd",
+        primaryBorderColor: "#2563eb",
+        primaryTextColor: "#1b2430",
+        secondaryColor: "#f8fafc",
+        tertiaryColor: "#ffffff",
+        lineColor: "#556070",
+        textColor: "#1b2430",
+        edgeLabelBackground: "#ffffff",
+        background: "#ffffff",
+        fontFamily: "Segoe UI, system-ui, sans-serif",
+      };
+}
+
 type State =
   { status: "loading" } | { status: "ready"; svg: string } | { status: "error"; message: string };
 
@@ -24,6 +54,7 @@ type State =
 export function MermaidDiagram({ source }: { source: string }) {
   const id = `mermaid-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const [state, setState] = useState<State>({ status: "loading" });
+  const dark = useDarkTheme();
 
   useEffect(() => {
     let active = true;
@@ -33,7 +64,8 @@ export function MermaidDiagram({ source }: { source: string }) {
       mermaid.initialize({
         startOnLoad: false,
         securityLevel: "strict",
-        theme: "dark",
+        theme: "base",
+        themeVariables: themeVariables(dark),
         htmlLabels: false,
         flowchart: { htmlLabels: false },
         maxTextSize: MERMAID_MAX_CHARS,
@@ -58,7 +90,7 @@ export function MermaidDiagram({ source }: { source: string }) {
     return () => {
       active = false;
     };
-  }, [id, source]);
+  }, [id, source, dark]);
 
   if (state.status === "loading")
     return (
