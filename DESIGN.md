@@ -73,7 +73,7 @@ The page fills the first screen at 1366×768 in three bands, then a footer row:
 ### Top bar
 - Logo, a thin divider, then the sections as text links (no icons) with 24px between them; the current page is bold with a navy underline.
 - On the right: "Saved" with a small green tick, and Settings as a gear button with its name as a tooltip and accessible label.
-- The bar's contents line up with the page content (same width and gutters). Below 1180px the gaps tighten so a course with "My project" fits at the 1024px minimum.
+- The bar's contents line up with the page content (same width and gutters). On pages with the course contents panel, the logo lines up with the panel instead. Below 1180px the gaps tighten so a course with "My project" fits at the 1024px minimum.
 - Spacing is laptop-first (1366×768, where the window is about 1366×700): 40px page gutters, 40px above section titles, roomy cards and tiles, body line height 1.6.
 - If an integrity flag exists (ADR-0014), a banner that cannot be dismissed states factually what was detected, when, and which assessments are void and must be retaken.
 - Separate GitHub status: not connected, connected, pending submission, or up to date.
@@ -100,6 +100,7 @@ The page fills the first screen at 1366×768 in three bands, then a footer row:
 - Preserve scroll position when navigating to an activity and back.
 
 ### Level (ADR-0025)
+- One card per level: the level heading, breadcrumb and level row sit on the page itself; the Learn reading is a soft gradient panel without a border; only the task is a bordered card.
 - A header with "Level N of M", the module's level markers, and links to the Story and the whole lesson.
 - The story opens the level, with Start; then the short Learn card; then "Your task" (focus moves there).
 - After a pass, one primary button goes on: **Next level**, then **Go to the checkpoint**.
