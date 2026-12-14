@@ -28,6 +28,7 @@ not edited in substance; a later ADR supersedes them.
 | [0020](0020-course-outcome-and-skills.md) | Course outcome and skills | Accepted |
 | [0021](0021-student-identity-at-setup.md) | Student name and register number at setup, and fork names | Accepted |
 | [0022](0022-guided-project.md) | Guided projects and project courses | Accepted |
+| [0023](0023-course-python-packages.md) | Course Python packages from requirements.txt | Accepted |
 
 ## Open questions
 

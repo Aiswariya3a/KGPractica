@@ -31,6 +31,8 @@
     "allow-get-course-outcome",
     "allow-get-project",
     "allow-save-project-file",
+    "allow-get-course-packages",
+    "allow-install-course-packages",
     "allow-get-assessment",
     "allow-start-assessment",
     "allow-save-assessment-answer",

@@ -32,6 +32,7 @@ pub const SUPPORTED_FEATURES: &[&str] = &[
     "runtime:python@1",
     "runtime:sql@1",
     "runtime:c@1",
+    "runtime:python-packages@1",
     "media:video@1",
     "media:video-embed@1",
     "media:animation@1",

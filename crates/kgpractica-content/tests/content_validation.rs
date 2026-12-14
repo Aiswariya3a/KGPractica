@@ -319,6 +319,36 @@ fn project_steps_are_numbered_ordered_and_belong_to_the_project() {
 }
 
 #[test]
+fn requirements_must_be_pinned_hashed_and_declared() {
+    // ADR-0023: a course with packages declares runtime:python-packages@1.
+    let hash = "a".repeat(64);
+    let c = Course::new();
+    c.write(
+        "requirements.txt",
+        format!("flask==3.1.3 --hash=sha256:{hash}\n"),
+    );
+    assert_rejected(&c, "feature_undeclared");
+    c.edit_json("manifest.json", |m| {
+        m["required_features"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!("runtime:python-packages@1"));
+    });
+    assert!(c.load().model.is_some(), "declared and valid");
+
+    // Unpinned or unhashed packages are refused, with the line.
+    c.write("requirements.txt", "# packages\nflask\n");
+    let diags = assert_rejected(&c, "requirements");
+    assert!(
+        diags
+            .diagnostics
+            .iter()
+            .any(|d| d.location.as_deref() == Some("line 2")),
+        "{diags:#?}"
+    );
+}
+
+#[test]
 fn missing_root_is_reported() {
     let outcome = load_course(Path::new("definitely/not/here"), &app_version());
     assert_eq!(errors(&outcome.diagnostics), vec!["root_unreadable"]);

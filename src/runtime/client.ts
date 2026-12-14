@@ -62,6 +62,8 @@ export class RuntimeClient {
   private stdinBuffer: SharedArrayBuffer | null = null;
   private resumeTimer: (() => void) | null = null;
   status: RuntimeStatus = "idle";
+  /** Python: the active course's package wheels (ADR-0023). */
+  private packages: string[] = [];
 
   constructor(
     private readonly spawn: () => WorkerLike,
@@ -76,6 +78,18 @@ export class RuntimeClient {
     /** Extra start-up data for the worker (the C runtime pack's address). */
     private readonly packUrl?: string,
   ) {}
+
+  /**
+   * Python: the wheels to load at start (ADR-0023). A different set restarts the worker, so the
+   * next run uses exactly the active course's packages.
+   */
+  setPackages(urls: string[]): void {
+    if (urls.length === this.packages.length && urls.every((u, i) => u === this.packages[i])) {
+      return;
+    }
+    this.packages = [...urls];
+    if (this.worker) this.reset();
+  }
 
   runtimeMeta(): RuntimeMeta | null {
     return this.meta;
@@ -124,6 +138,7 @@ export class RuntimeClient {
       baseUrl: this.baseUrl,
       ...(this.stdinBuffer ? { stdinBuffer: this.stdinBuffer } : {}),
       ...(this.packUrl ? { packUrl: this.packUrl } : {}),
+      ...(this.packages.length > 0 ? { packages: this.packages } : {}),
     });
     return this.ready;
   }

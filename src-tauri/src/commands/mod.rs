@@ -7,6 +7,7 @@ pub mod app;
 pub mod app_update;
 pub mod github;
 pub mod lessons;
+pub mod packages;
 pub mod profile;
 pub mod progress;
 pub mod runtimes;
@@ -42,6 +43,8 @@ pub const REGISTERED_COMMANDS: &[&str] = &[
     "get_course_outcome",
     "get_project",
     "save_project_file",
+    "get_course_packages",
+    "install_course_packages",
     "get_assessment",
     "start_assessment",
     "save_assessment_answer",

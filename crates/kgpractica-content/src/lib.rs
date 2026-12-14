@@ -12,6 +12,7 @@ pub mod loader;
 pub mod markdown_check;
 pub mod model;
 pub mod path_safe;
+pub mod requirements;
 pub mod schema;
 mod semantic;
 mod tree;

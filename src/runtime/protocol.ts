@@ -73,6 +73,8 @@ export type ToWorker =
       stdinBuffer?: SharedArrayBuffer;
       /** C only: where the installed runtime pack's data files are served. */
       packUrl?: string;
+      /** Python only: the course's verified packages (ADR-0023), loaded before any code runs. */
+      packages?: string[];
     }
   | { type: "run"; id: number; request: RunRequest }
   | { type: "query"; id: number; request: QueryRequest }

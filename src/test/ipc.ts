@@ -43,6 +43,7 @@ const DEFAULTS: Record<string, Handler> = {
     course_complete: false,
   }),
   get_project: () => null,
+  get_course_packages: () => ({ needed: false, ready: true, packages: [] }),
   get_app_update_status: () => ({
     configured: false,
     auto_check: false,

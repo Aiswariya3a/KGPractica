@@ -150,6 +150,7 @@ impl Loader<'_> {
         loader.check_prerequisites(&modules, &module_ids, &manifest.course_file);
         loader.check_skills(&course, &modules, &manifest.course_file);
         loader.check_project(&course, &modules, &manifest.course_file);
+        loader.check_requirements();
 
         // 9: features, all reported together.
         loader
@@ -637,6 +638,34 @@ impl Loader<'_> {
                 );
             }
             last = *step;
+        }
+    }
+
+    /// ADR-0023: `requirements.txt` lists the course's Python packages, pinned and hashed.
+    fn check_requirements(&mut self) {
+        use super::requirements::{self as req, REQUIREMENTS_FILE};
+        if self.tree.size_of(REQUIREMENTS_FILE).is_none() {
+            return;
+        }
+        let Some(text) = self.read_text(REQUIREMENTS_FILE, req::MAX_REQUIREMENTS_BYTES) else {
+            return;
+        };
+        match req::parse(&text) {
+            Ok(list) if !list.is_empty() => {
+                self.usage
+                    .record(req::PACKAGES_FEATURE, REQUIREMENTS_FILE.to_owned());
+            }
+            Ok(_) => {}
+            Err(errors) => {
+                for e in errors {
+                    self.diags.error_at(
+                        codes::REQUIREMENTS,
+                        REQUIREMENTS_FILE,
+                        format!("line {}", e.line),
+                        e.message,
+                    );
+                }
+            }
         }
     }
 

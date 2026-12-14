@@ -5,6 +5,8 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import type { AppError } from "./bindings/AppError";
 import type { AppInfo } from "./bindings/AppInfo";
 import type { CourseOutcome } from "./bindings/CourseOutcome";
+import type { PackagesProgress } from "./bindings/PackagesProgress";
+import type { PackagesStatus } from "./bindings/PackagesStatus";
 import type { ProjectView } from "./bindings/ProjectView";
 import type { StudentProfile } from "./bindings/StudentProfile";
 import type { StudentProfileView } from "./bindings/StudentProfileView";
@@ -76,6 +78,8 @@ export const COMMAND_NAMES = [
   "get_course_outcome",
   "get_project",
   "save_project_file",
+  "get_course_packages",
+  "install_course_packages",
   "get_assessment",
   "start_assessment",
   "save_assessment_answer",
@@ -402,6 +406,19 @@ export async function saveProjectFile(
   content: string,
 ): Promise<void> {
   await call<unknown>("save_project_file", { contentId, path, content });
+}
+
+export function getCoursePackages(contentId: string): Promise<PackagesStatus> {
+  return call<PackagesStatus>("get_course_packages", { contentId });
+}
+
+export function installCoursePackages(
+  contentId: string,
+  onProgress: (progress: PackagesProgress) => void,
+): Promise<PackagesStatus> {
+  const channel = new Channel<PackagesProgress>();
+  channel.onmessage = onProgress;
+  return call<PackagesStatus>("install_course_packages", { contentId, onProgress: channel });
 }
 
 export function getCourseOutcome(contentId: string): Promise<CourseOutcome> {

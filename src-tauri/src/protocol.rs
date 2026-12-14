@@ -4,7 +4,7 @@
 use tauri::http::{Request, Response, header};
 use tauri::{Manager, Runtime, UriSchemeContext, UriSchemeResponder};
 
-use crate::services::{assets, lessons, runtime_packs};
+use crate::services::{assets, course_packages, lessons, runtime_packs};
 use crate::state::AppState;
 
 pub const SCHEME: &str = "kgpractica-asset";
@@ -60,6 +60,11 @@ fn respond<R: Runtime>(app: &tauri::AppHandle<R>, request: &Request<Vec<u8>>) ->
     if let Some(rest) = request.uri().path().strip_prefix("/_runtime/") {
         return runtime_file(&state, rest, origin);
     }
+    // `/_packages/<content_id>/<wheel>`: a course's verified Python packages (ADR-0023), for the
+    // Python worker only.
+    if let Some(rest) = request.uri().path().strip_prefix("/_packages/") {
+        return package_file(&state, rest, origin);
+    }
     let Some((content_id, rel)) = assets::split_path(request.uri().path()) else {
         return plain(404, "not found");
     };
@@ -92,6 +97,29 @@ fn respond<R: Runtime>(app: &tauri::AppHandle<R>, request: &Request<Vec<u8>>) ->
         builder = builder.header(name, value);
     }
     builder.body(served.body).unwrap_or_default()
+}
+
+fn package_file(state: &AppState, rest: &str, origin: Option<&str>) -> Response<Vec<u8>> {
+    let Some((content_id, file)) = rest.split_once('/') else {
+        return plain(404, "not found");
+    };
+    if file.contains(['/', '\\', '%']) {
+        return plain(404, "not found");
+    }
+    let Some(body) = course_packages::package_file(&state.paths.packages_dir, content_id, file)
+    else {
+        return plain(404, "not found");
+    };
+    let mut builder = Response::builder()
+        .status(200)
+        .header(header::CONTENT_TYPE, "application/zip")
+        .header("X-Content-Type-Options", "nosniff")
+        .header("Cross-Origin-Resource-Policy", "cross-origin")
+        .header(header::VARY, "Origin");
+    if let Some(origin) = origin {
+        builder = builder.header(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin);
+    }
+    builder.body(body).unwrap_or_default()
 }
 
 fn runtime_file(state: &AppState, rest: &str, origin: Option<&str>) -> Response<Vec<u8>> {

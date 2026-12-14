@@ -38,6 +38,15 @@ export function blobWorker(url: string, name: string): WorkerLike {
 
 const clients = new Map<RuntimeKind, RuntimeClient>();
 
+/**
+ * The active course's Python packages (ADR-0023). Changing them restarts Python, so code always
+ * runs with exactly the active course's packages.
+ */
+export function setPythonPackages(urls: string[]): void {
+  if (urls.length === 0 && !clients.has("python")) return;
+  runtime("python").setPackages(urls);
+}
+
 /** One supervised worker per language for the whole app, started on first use. */
 export function runtime(kind: RuntimeKind): RuntimeClient {
   let client = clients.get(kind);

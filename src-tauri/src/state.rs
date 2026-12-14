@@ -22,6 +22,8 @@ pub struct AppPaths {
     pub database: PathBuf,
     /// `<data>/runtimes/<name>/<version>`: verified runtime packs (ADR-0015).
     pub runtimes_dir: PathBuf,
+    /// `<data>/course-packages/<content_id>`: verified Python packages of a course (ADR-0023).
+    pub packages_dir: PathBuf,
 }
 
 impl AppPaths {
@@ -33,6 +35,7 @@ impl AppPaths {
             git_isolation_dir: data_dir.join("git-env"),
             database: data_dir.join("progress.db"),
             runtimes_dir: data_dir.join("runtimes"),
+            packages_dir: data_dir.join("course-packages"),
         }
     }
 }

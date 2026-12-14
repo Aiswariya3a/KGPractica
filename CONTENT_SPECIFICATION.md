@@ -13,6 +13,7 @@ This document defines the repository format consumed by KGPractica. Content is p
 course-repository/
 ├── manifest.json
 ├── course.json
+├── requirements.txt            # optional: Python packages (ADR-0023)
 ├── README.md
 ├── CHANGELOG.md
 ├── schemas/                    # optional authoring copies
@@ -33,6 +34,12 @@ course-repository/
 ```
 
 **Reserved path:** `submissions/` at the repository root belongs to learners (ADR-0003). A course repository must not contain it; content validation fails if it exists. The app creates it in the student's fork for progress snapshots.
+
+**Python packages** (optional, ADR-0023). A course whose code imports third-party packages, such as Flask, lists them in `requirements.txt` at the root. Write the packages you use in `requirements.in`, then run `pip-compile --generate-hashes requirements.in` and commit the `requirements.txt` it writes, with every package pinned (`flask==3.1.3`) and hashed (`--hash=sha256:…`). Declare `runtime:python-packages@1` in the manifest.
+
+- Packages must have a pure-Python wheel on PyPI, or be built for WebAssembly by Pyodide (MarkupSafe is, for example).
+- Learners download them during setup and the app checks every file against your hashes. Nothing is installed with pip.
+- The packages run only in the sandbox, like all course code. Change `requirements.txt` in a course update and learners are asked to download the new set.
 
 The app's canonical schemas live in `kgpractica-app/schemas`. Course repositories may vendor a copy for offline authoring validation, but the app's bundled schemas determine runtime acceptance.
 
@@ -353,4 +360,5 @@ A course repository should validate:
 7. All asset references resolve and meet size/type constraints.
 8. Markdown directives are allowlisted.
 9. No secrets or private learner data are committed, and no `submissions/` folder exists.
-10. Licensing/attribution is present for third-party assets.
+10. `requirements.txt`, if present, pins and hashes every package (ADR-0023).
+11. Licensing/attribution is present for third-party assets.

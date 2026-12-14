@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-install-course-packages"
+description = "Enables the install_course_packages command without any pre-configured scope."
+commands.allow = ["install_course_packages"]
+
+[[permission]]
+identifier = "deny-install-course-packages"
+description = "Denies the install_course_packages command without any pre-configured scope."
+commands.deny = ["install_course_packages"]

@@ -68,6 +68,8 @@ pub fn run() {
             commands::progress::get_course_outcome,
             commands::progress::get_project,
             commands::activities::save_project_file,
+            commands::packages::get_course_packages,
+            commands::packages::install_course_packages,
             commands::progress::get_assessment,
             commands::progress::start_assessment,
             commands::progress::save_assessment_answer,

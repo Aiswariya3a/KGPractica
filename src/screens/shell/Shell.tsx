@@ -24,6 +24,7 @@ import { checkIntegrity } from "../../ipc/commands";
 import { AchievementsScreen } from "../progress/AchievementsScreen";
 import { SkillsScreen } from "../progress/SkillsScreen";
 import { ProjectScreen, useProject } from "../project/ProjectScreen";
+import { CoursePackagesNotice } from "../packages/CoursePackages";
 import { AssessmentScreen } from "../assessment/AssessmentScreen";
 import { SettingsScreen } from "./SettingsScreen";
 import { IntegrityCheck } from "../progress/IntegrityNotices";
@@ -96,6 +97,7 @@ export function Shell({
       </header>
       <main className="app-main">
         <IntegrityCheck contentId={id} check={checkIntegrity} />
+        <CoursePackagesNotice contentId={id} />
         <Routes>
           <Route
             path={routes.home}

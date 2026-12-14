@@ -5,6 +5,7 @@ pub mod app_update;
 pub mod assessments;
 pub mod assets;
 pub mod content_update;
+pub mod course_packages;
 pub mod courses;
 pub mod diagnostics;
 pub mod fork;

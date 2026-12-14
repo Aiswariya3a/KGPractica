@@ -26,6 +26,8 @@ const APP_COMMANDS: &[&str] = &[
     "get_course_outcome",
     "get_project",
     "save_project_file",
+    "get_course_packages",
+    "install_course_packages",
     "get_assessment",
     "start_assessment",
     "save_assessment_answer",
@@ -63,7 +65,32 @@ const APP_COMMANDS: &[&str] = &[
     "install_app_update",
 ];
 
+/// Embeds the bundled Pyodide's version and package list (ADR-0023): packages Pyodide builds
+/// for WebAssembly are downloaded from its CDN and checked against this list's hashes. Without
+/// `npm install` the list is empty, and such packages are reported as unavailable.
+fn embed_pyodide_lock() {
+    let out = std::path::PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR"));
+    let pyodide = std::path::Path::new("../node_modules/pyodide");
+    println!("cargo:rerun-if-changed=../node_modules/pyodide/package.json");
+    println!("cargo:rerun-if-changed=../node_modules/pyodide/pyodide-lock.json");
+    let lock = std::fs::read_to_string(pyodide.join("pyodide-lock.json"))
+        .unwrap_or_else(|_| "{\"packages\": {}}".to_owned());
+    let version = std::fs::read_to_string(pyodide.join("package.json"))
+        .ok()
+        .and_then(|text| {
+            let start = text.find("\"version\"")?;
+            let rest = &text[start + 9..];
+            let open = rest.find('"')? + 1;
+            let close = rest[open..].find('"')? + open;
+            Some(rest[open..close].to_owned())
+        })
+        .unwrap_or_default();
+    std::fs::write(out.join("pyodide-lock.json"), lock).expect("write pyodide lock");
+    println!("cargo:rustc-env=KGPRACTICA_PYODIDE_VERSION={version}");
+}
+
 fn main() {
+    embed_pyodide_lock();
     tauri_build::try_build(
         tauri_build::Attributes::new()
             .app_manifest(tauri_build::AppManifest::new().commands(APP_COMMANDS)),

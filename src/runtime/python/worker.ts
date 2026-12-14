@@ -6,18 +6,24 @@ import { lockDownNetwork } from "../sandbox";
 import { readStdin } from "../stdin";
 import { errorMessage, outputSink, workerScope } from "../workerScope";
 import { createPythonEngine } from "./engine";
+import { loadCoursePackages } from "./packages";
 import type { PythonEngine } from "./engine";
 
 let engine: PythonEngine | null = null;
 let stdinBuffer: SharedArrayBuffer | null = null;
 
-async function init(baseUrl: string): Promise<PythonEngine> {
+async function init(baseUrl: string, packages: string[]): Promise<PythonEngine> {
   // The pinned, hash-checked copy in public/runtimes/pyodide (scripts/copy-runtimes.mjs).
   const module = (await import(/* @vite-ignore */ `${baseUrl}pyodide.mjs`)) as {
     loadPyodide: (options: { indexURL: string; fullStdLib?: boolean }) => Promise<PyodideAPI>;
   };
   const pyodide = await module.loadPyodide({ indexURL: baseUrl });
-  // No package downloads: courses use the standard library only.
+  await loadCoursePackages(pyodide, packages, async (url) => {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("A course package is missing. Get the packages again.");
+    return new Uint8Array(await response.arrayBuffer());
+  });
+  // Nothing else can be installed: course code gets the standard library and these packages.
   for (const name of ["loadPackage", "loadPackagesFromImports"]) {
     Object.defineProperty(pyodide, name, {
       value: () => Promise.reject(new Error("Installing packages is not available in KGPractica")),
@@ -32,7 +38,7 @@ workerScope.onmessage = (event) => {
   switch (message.type) {
     case "init":
       stdinBuffer = message.stdinBuffer ?? null;
-      init(message.baseUrl).then(
+      init(message.baseUrl, message.packages ?? []).then(
         (e) => {
           engine = e;
           workerScope.postMessage({

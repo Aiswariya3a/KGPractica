@@ -22,6 +22,7 @@ import { GITHUB_STATUS_KEY, useGitHubServices } from "../github/services";
 import { AboutYouForm, STUDENT_PROFILE_KEY } from "./AboutYouStep";
 import { GitCheckStep } from "./GitCheckStep";
 import { InstallProgress } from "./InstallProgress";
+import { PackagesSetupStep } from "../packages/CoursePackages";
 import { InvalidContent } from "./InvalidContent";
 import { PreviewStep } from "./PreviewStep";
 import { SourceStep } from "./SourceStep";
@@ -31,6 +32,7 @@ type Step =
   | { kind: "preview"; preview: CoursePreview }
   | { kind: "installing"; preview: CoursePreview }
   | { kind: "forking"; course: InstalledCourse }
+  | { kind: "packages"; course: InstalledCourse }
   | { kind: "invalid"; preview: CoursePreview; diagnostics: ContentDiagnostics };
 
 export const SETUP_STEPS = ["Git", "About you", "GitHub account", "Choose a course", "Download"];
@@ -245,9 +247,19 @@ export function WelcomeScreen({
           contentId={course.content_id}
           services={services}
           auto
-          onLinked={() => onInstalled(course)}
+          onLinked={() => setStep({ kind: "packages", course })}
         />
       </section>
+    );
+  } else if (step.kind === "packages") {
+    const course = step.course;
+    // ADR-0023: the course's Python packages come with the setup the learner asked for.
+    body = (
+      <PackagesSetupStep
+        contentId={course.content_id}
+        title={course.title}
+        onDone={() => onInstalled(course)}
+      />
     );
   } else {
     body = (

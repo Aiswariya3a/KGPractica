@@ -65,6 +65,7 @@ pub mod codes {
     pub const PREREQUISITE_CYCLE: &str = "prerequisite_cycle";
     pub const SKILL_NOT_TAUGHT: &str = "skill_not_taught";
     pub const PROJECT_STEPS: &str = "project_steps";
+    pub const REQUIREMENTS: &str = "requirements";
     pub const INCONSISTENT_ACTIVITY: &str = "inconsistent_activity";
     pub const UNKNOWN_DIRECTIVE: &str = "unknown_directive";
     pub const INVALID_DIRECTIVE: &str = "invalid_directive";

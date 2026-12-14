@@ -5,6 +5,7 @@ import { loadPyodide } from "pyodide";
 import initSqlJs from "sql.js";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createPythonEngine } from "./python/engine";
+import { loadCoursePackages } from "./python/packages";
 import type { PythonEngine } from "./python/engine";
 import { createSqlEngine, formatRow } from "./sql/engine";
 import type { SqlEngine } from "./sql/engine";
@@ -151,6 +152,44 @@ describe("Python engine (real Pyodide)", () => {
     expect(third.out.stdout).toBe("False\n");
     expect(third.out.stderr).toContain('File "app.py", line 3');
   });
+
+  it("loads a course package from local bytes, with no network (ADR-0023)", async () => {
+    // Build a small wheel with Python's own zipfile, then load it the way the worker does.
+    const pyodide = await loadPyodide({
+      indexURL: dirname(require.resolve("pyodide/package.json")),
+    });
+    pyodide.runPython(`
+import zipfile
+files = {
+  "hello_kg/__init__.py": "def greet(n):\\n    return 'Hello, ' + n\\n",
+  "hello_kg-1.0.dist-info/METADATA": "Metadata-Version: 2.1\\nName: hello-kg\\nVersion: 1.0\\n",
+  "hello_kg-1.0.dist-info/WHEEL": "Wheel-Version: 1.0\\nRoot-Is-Purelib: true\\nTag: py3-none-any\\n",
+  "hello_kg-1.0.dist-info/RECORD": "",
+}
+with zipfile.ZipFile("/tmp/built.whl", "w") as z:
+    for k, v in files.items():
+        z.writestr(k, v)
+`);
+    const bytes = pyodide.FS.readFile("/tmp/built.whl");
+    const asked: string[] = [];
+    await loadCoursePackages(
+      pyodide,
+      ["kgpractica-asset://localhost/_packages/c/hello_kg-1.0-py3-none-any.whl"],
+      (url) => {
+        asked.push(url);
+        return Promise.resolve(bytes);
+      },
+    );
+    expect(asked).toHaveLength(1);
+    const engine = createPythonEngine(pyodide);
+    const { out, sink } = collect();
+    engine.run({ source: "from hello_kg import greet\nprint(greet('Asha'))", stdin: "" }, sink);
+    expect(out.stderr).toBe("");
+    expect(out.stdout).toBe("Hello, Asha\n");
+    await expect(
+      loadCoursePackages(pyodide, ["x/../evil.py"], () => Promise.resolve(bytes)),
+    ).rejects.toThrow("unexpected name");
+  }, 120_000);
 
   it("gives course code no route to JavaScript", () => {
     for (const name of ["js", "pyodide_js", "pyodide.http", "micropip"]) {

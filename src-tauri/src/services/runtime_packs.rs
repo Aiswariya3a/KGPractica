@@ -105,13 +105,18 @@ impl PackConfig {
 
 /// `https`, an allowlisted host, default port, no credentials.
 pub fn download_url_allowed(url: &str) -> bool {
+    url_allowed(url, ALLOWED_HOSTS)
+}
+
+/// `https`, one of `hosts`, default port, no credentials.
+pub fn url_allowed(url: &str, hosts: &[&str]) -> bool {
     let Some(rest) = url.strip_prefix("https://") else {
         return false;
     };
     let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
     !authority.contains('@')
         && !authority.contains(':')
-        && ALLOWED_HOSTS.contains(&authority.to_ascii_lowercase().as_str())
+        && hosts.contains(&authority.to_ascii_lowercase().as_str())
         && url.len() <= 2048
 }
 
@@ -251,10 +256,19 @@ pub trait Transport: Send + Sync {
 /// HTTPS to the allowlisted hosts only, including every redirect.
 pub struct HttpTransport {
     client: reqwest::blocking::Client,
+    hosts: &'static [&'static str],
+    /// Where downloads come from, for messages ("GitHub").
+    source: &'static str,
 }
 
 impl HttpTransport {
+    /// For runtime packs: GitHub Releases only.
     pub fn new() -> AppResult<Self> {
+        Self::for_hosts(ALLOWED_HOSTS, "GitHub")
+    }
+
+    /// HTTPS to `hosts` only, including every redirect.
+    pub fn for_hosts(hosts: &'static [&'static str], source: &'static str) -> AppResult<Self> {
         // reqwest is built without a bundled crypto provider. ring needs no native toolchain
         // (aws-lc-rs needs CMake and NASM on Windows). Its TLS is sound but has no
         // post-quantum key exchange, which is why rustls marks it deprecated; pack integrity
@@ -265,7 +279,7 @@ impl HttpTransport {
         let policy = reqwest::redirect::Policy::custom(|attempt| {
             if attempt.previous().len() >= 10 {
                 attempt.error("too many redirects")
-            } else if download_url_allowed(attempt.url().as_str()) {
+            } else if url_allowed(attempt.url().as_str(), hosts) {
                 attempt.follow()
             } else {
                 attempt.error("redirect to a host that is not allowed")
@@ -282,7 +296,11 @@ impl HttpTransport {
             .map_err(|_| {
                 AppError::new(ErrorCode::Internal, "the download client could not start")
             })?;
-        Ok(Self { client })
+        Ok(Self {
+            client,
+            hosts,
+            source,
+        })
     }
 }
 
@@ -294,7 +312,7 @@ impl Transport for HttpTransport {
         sink: &mut dyn Write,
         progress: &mut dyn FnMut(u64),
     ) -> AppResult<u64> {
-        if !download_url_allowed(url) {
+        if !url_allowed(url, self.hosts) {
             return Err(AppError::new(
                 ErrorCode::InvalidArgument,
                 "that download address is not allowed",
@@ -306,19 +324,23 @@ impl Transport for HttpTransport {
             } else {
                 ErrorCode::Network
             };
-            AppError::new(code, "the download from GitHub failed")
+            AppError::new(code, format!("the download from {} failed", self.source))
         };
         let mut response = self.client.get(url).send().map_err(network)?;
         if response.status() == reqwest::StatusCode::NOT_FOUND {
             return Err(AppError::new(
                 ErrorCode::NotFound,
-                "the runtime pack was not found on GitHub",
+                format!("the file was not found on {}", self.source),
             ));
         }
         if !response.status().is_success() {
             return Err(AppError::new(
                 ErrorCode::Network,
-                format!("GitHub answered with status {}", response.status().as_u16()),
+                format!(
+                    "{} answered with status {}",
+                    self.source,
+                    response.status().as_u16()
+                ),
             ));
         }
         if response.content_length().is_some_and(|n| n > max_bytes) {
@@ -330,7 +352,7 @@ impl Transport for HttpTransport {
             } else {
                 AppError::new(
                     ErrorCode::Network,
-                    "the download from GitHub was interrupted",
+                    format!("the download from {} was interrupted", self.source),
                 )
             }
         })
@@ -419,19 +441,19 @@ pub fn extract(reader: impl Read, entry: &PackEntry, dest: &Path) -> AppResult<(
     Ok(())
 }
 
-struct HashingWriter<'a> {
+pub(crate) struct HashingWriter<'a> {
     inner: &'a mut dyn Write,
     hasher: Sha256,
 }
 
 impl<'a> HashingWriter<'a> {
-    fn new(inner: &'a mut dyn Write) -> Self {
+    pub(crate) fn new(inner: &'a mut dyn Write) -> Self {
         Self {
             inner,
             hasher: Sha256::new(),
         }
     }
-    fn finish(self) -> String {
+    pub(crate) fn finish(self) -> String {
         hex(&self.hasher.finalize())
     }
 }
