@@ -14,25 +14,29 @@
 
 ## 2. Visual direction
 
-A focused, modern learning workspace with a dark navy foundation and restrained bright accents.
+A bright, calm learning workspace: white cards on a light grey page, one blue for actions, and color reserved for meaning. Tokens live in `src/ui/tokens.css`; components use only tokens.
 
-- Base surfaces: deep navy / charcoal.
-- Primary action: electric blue.
-- Secondary accent: cyan.
-- Positive feedback: emerald.
-- Attention / caution: amber.
-- Error: red with text/icon in addition to color.
-- Typography: Inter or system sans-serif fallback.
-- Corners: medium rounded radius; use elevation sparingly.
+- **Theme:** Light by default. Settings → Display offers **Light**, **Dark**, and **Same as my computer**. Dark uses deep navy / charcoal surfaces with the same roles. Higher-contrast variants exist for both.
+- Base surfaces: page `#f4f6f9`, cards white with a subtle border and soft shadow.
+- Primary action: KGPractica blue (`#2563eb`); soft blue tints mark the current item.
+- Positive feedback: emerald. Attention / caution: amber. Error: red. Each always comes with text or an icon.
+- Course covers are generated from the course id (gradient, pattern, title initials); nothing is downloaded for them.
+- Code: syntax-highlighted with a light (or dark) code background; program output uses a terminal-style block.
+- Diagrams (Mermaid) follow the app theme.
+- Typography: Inter or system sans-serif fallback; lessons at 17 px with generous line height.
+- Corners: medium to large rounded radius; elevation for cards only.
+- Icons: simple line icons, always decorative next to visible text.
 - Motion: short transitions for navigation and feedback; respect reduced-motion settings.
+
+The layouts follow common patterns of course platforms (a card grid of courses) and tutorial sites (a contents sidebar, an article, "On this page"). The brand, colors and wording are KGPractica's own.
 
 Do not use color alone to communicate correctness, status, or progress. Maintain WCAG 2.2 AA contrast targets for text and controls.
 
 ## 3. Information architecture
 
-Primary navigation:
-- **Home** — continue learning, course overview, sync/update status.
-- **Learning path** — modules, prerequisites, completion state.
+Primary navigation is a top bar (KGPractica mark, then the links below, a "Saved on this computer" indicator, and Settings):
+- **Home** — continue learning, progress tiles, every installed course as a card, sync/update status.
+- **Course** — the course overview: modules, their steps (lesson, practice, checkpoint), prerequisites, completion state.
 - **Achievements** — XP, badges, streak, milestones.
 - **Submissions** — local snapshots and GitHub submission history.
 - **Settings** — course source, GitHub connection, appearance, accessibility, updates, diagnostics.
@@ -48,31 +52,39 @@ Primary navigation:
 - Show repository owner/name, branch or release, and visibility before cloning, and the fork's destination (`github.com/<login>/<repo>`, branch `main`, public) before it is created.
 - The course opens only once the fork is linked. A failed fork keeps the course installed and offers Try again; a course without a fork opens on "Finish setting up", which creates the fork only when the learner asks.
 
-### Home dashboard
-- Continue button resumes the next incomplete lesson/activity.
-- Course progress and current module.
-- XP total and recent achievement.
+### Home dashboard ("My learning")
+- A greeting with the learner's GitHub name.
+- A **Continue learning** card: course cover, the next step in words, course progress, and one button that resumes the next incomplete lesson/activity/checkpoint.
+- Progress tiles: XP, modules complete, badges (with the latest one).
+- **My courses**: one card per installed course with cover, level, module count, estimated time, progress bar, and Start / Resume / Review; the last card adds a course.
 - Clear offline/local-save indicator.
 - If an integrity flag exists (ADR-0014), a banner that cannot be dismissed states factually what was detected, when, and which assessments are void and must be retaken.
 - Separate GitHub status: not connected, connected, pending submission, or up to date.
 - App update status must not be confused with content update status.
 
-### Learning path
-- Display modules as an ordered path with title, description, estimated time, and state.
+### Course overview (was "Learning path")
+- A banner with the course title, description, facts (modules, time, level, version), progress, and Resume.
+- Display modules as numbered cards with title, description, estimated time, and state in words (Ready to start, In progress, Complete, Mastered, Locked).
+- Each card lists its steps — Lesson, Practice (passed counts), Checkpoint (best score and pass mark) — with a status icon and hidden text.
 - Show prerequisite relationships.
 - Permit review of completed modules.
 - Do not block a learner from revisiting content.
 - If progression rules exist, explain the requirement for unlocking the next item.
 
 ### Lesson viewer
-- Readable content column with clear heading hierarchy.
-- Inline code, code blocks, callouts, diagrams, and approved interactive visualizations.
-- Table of contents for long lessons.
-- Previous/next navigation and a clear “Start practice” action.
+- Lessons, practice and checkpoints share a **course layout**: the course contents on the left (each module's Lesson / Practice / Checkpoint, current step marked, ticks for done, course progress on top). Below 1200 px it folds into a "Course contents" button.
+- Readable content column (about 48 rem, white card) with clear heading hierarchy. A first heading that repeats the lesson title is not shown twice.
+- Inline code chips, styled tables, callouts with icons, diagrams, and approved interactive visualizations.
+- Code blocks have a header with the language and **Copy**. Python examples offer **Try it**: an editor and Run, using the sandboxed runtime. Nothing runs until Run is pressed, and nothing is saved or graded. Output blocks are never runnable.
+- "On this page" table of contents on the right for long lessons (hidden below 1280 px).
+- Previous/next cards and a clear “Start practice” card.
 - Preserve scroll position when navigating to an activity and back.
 
 ### Activity workspace
-- One primary task at a time.
+- A header with "Activity N of M", one numbered step per activity colored by state (each also named for screen readers), and a passed bar.
+- One primary task at a time, in a card with a chip naming its kind ("Multiple choice", "Predict the output", …).
+- Choices are full-width tiles with A–D letters; the native radio or checkbox remains for keyboard and screen readers. After checking, tiles say "Correct" / "Not correct" as well as changing color.
+- The result panel shows an icon, the verdict, XP, and the explanation.
 - Prompt and instructions remain visible while answering.
 - Show attempts, hints, and feedback in a predictable location.
 - Show a hint's XP cost before the learner reveals it (ADR-0007). Hints never change the score.
@@ -84,7 +96,8 @@ Primary navigation:
 ### Assessment
 - Explain scope, number of questions/tasks, time expectation if any, scoring, and pass threshold before starting.
 - If the assessment is timed (ADR-0008), show the effective time limit after the learner's accommodation setting before starting, keep remaining time visible, and announce 5-minute and 1-minute warnings to assistive technology. On expiry, submit answers given so far and show the review summary.
-- Show progress through the assessment.
+- Show progress through the assessment: a sticky bar with the question count and timer, and numbered question buttons (answered / current).
+- Results show a score ring with the pass mark, always with the same numbers written out, and a per-question review list.
 - Avoid accidental submission; confirm final submission.
 - Provide a useful review summary after submission.
 - Make clear whether results are locally recorded or submitted to GitHub.

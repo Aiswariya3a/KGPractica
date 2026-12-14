@@ -78,7 +78,7 @@ export function PracticeScreen({ contentId }: { contentId: string }) {
             ),
           },
       );
-      // Home and the learning path recompute from Rust next time they are shown.
+      // Home and the course page recompute from Rust next time they are shown.
       void queryClient.invalidateQueries({ queryKey: ["course-progress"] });
     },
     [queryClient, queryKey],
