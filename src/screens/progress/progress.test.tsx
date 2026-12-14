@@ -59,6 +59,8 @@ function progress(extra: Partial<CourseProgress> = {}): CourseProgress {
   return {
     content_id: "python-basics",
     xp: 120,
+    frozen_xp: 0,
+    integrity_flags: [],
     completed_modules: 1,
     modules: [
       module("m1", "Values", {
@@ -132,6 +134,46 @@ describe("Home", () => {
     });
     wrap(<HomeScreen course={course()} />);
     expect(await screen.findByRole("alert")).toHaveTextContent("could not be opened");
+  });
+});
+
+describe("Home integrity record", () => {
+  it("shows a permanent banner and frozen XP struck through", async () => {
+    mockCommands({
+      get_course_progress: () =>
+        progress({
+          xp: 80,
+          frozen_xp: 40,
+          integrity_flags: [
+            {
+              flag_uid: "hist-1",
+              kind: "history_rewritten",
+              detected_at: "2026-12-10T10:00:00Z",
+              window_start: "2026-12-03T10:00:00Z",
+              window_end: "2026-12-10T10:00:00Z",
+              details: {},
+              imported_from_fork: false,
+              voided_assessments: 1,
+              frozen_xp: 40,
+            },
+          ],
+        }),
+    });
+    const { container } = wrap(<HomeScreen course={course()} />);
+    const banner = await screen.findByRole("region", { name: "Integrity record" });
+    expect(banner).toHaveTextContent("was rewritten");
+    expect(container.querySelector("s")).toHaveTextContent("40 XP");
+    expect(screen.getByRole("link", { name: "Submissions" })).toHaveAttribute(
+      "href",
+      "/submissions",
+    );
+  });
+
+  it("shows no banner for a clean course", async () => {
+    mockCommands({ get_course_progress: () => progress() });
+    wrap(<HomeScreen course={course()} />);
+    await screen.findByText("Your progress");
+    expect(screen.queryByRole("region", { name: "Integrity record" })).toBeNull();
   });
 });
 

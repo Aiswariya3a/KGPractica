@@ -9,6 +9,7 @@ use std::sync::Mutex;
 use kgpractica_git::Git;
 use kgpractica_lib::error::ErrorCode;
 use kgpractica_lib::services::courses::{self, GitStatus, InstallResult, InstallStage};
+use kgpractica_lib::services::integrity::{self, Sealer};
 use kgpractica_lib::state::AppPaths;
 use kgpractica_store::Store;
 
@@ -174,6 +175,60 @@ fn installs_validated_course() {
     assert_eq!(again.unwrap_err().code, ErrorCode::AlreadyInstalled);
     assert!(env.staging_is_empty());
     assert!(dir.exists(), "the installed course is untouched");
+
+    // ADR-0014: a freshly installed course is clean, so honest learners are never flagged.
+    let sealer = Sealer::new(&[]);
+    let check = |store: &mut Store| {
+        integrity::check_local(
+            store,
+            &sealer,
+            &env.git,
+            &course.content_id,
+            &dir,
+            "2026-12-14T10:00:00Z",
+        )
+        .unwrap()
+    };
+    let mut store = env.store.lock().unwrap();
+    assert_eq!(env.git.changed_paths(&dir).unwrap(), Vec::<String>::new());
+    assert!(check(&mut store).is_empty());
+
+    // Edited answer keys and an added file: flagged once, and the course files are put back.
+    let manifest = fs::read_to_string(dir.join("manifest.json")).unwrap();
+    fs::write(
+        dir.join("manifest.json"),
+        manifest.replace("\"content_version\"", "\"content_version\" "),
+    )
+    .unwrap();
+    fs::create_dir_all(dir.join("extra")).unwrap();
+    fs::write(dir.join("extra/answers.txt"), "cheat sheet").unwrap();
+    let flags = check(&mut store);
+    assert_eq!(flags.len(), 1);
+    assert_eq!(flags[0].kind, "local_content_modified");
+    assert_eq!(flags[0].details["head_moved"], serde_json::json!(false));
+    assert_eq!(
+        fs::read_to_string(dir.join("manifest.json")).unwrap(),
+        manifest
+    );
+    assert!(!dir.join("extra").join("answers.txt").exists());
+    assert!(check(&mut store).is_empty(), "restored: not flagged again");
+
+    // A commit made inside the content clone moves HEAD: also caught and undone.
+    fs::write(
+        dir.join("manifest.json"),
+        manifest.replace("\"content_version\"", "\"content_version\" "),
+    )
+    .unwrap();
+    setup_git(&dir, &["commit", "-q", "-am", "local edit"]);
+    assert!(env.git.changed_paths(&dir).unwrap().is_empty());
+    let flags = check(&mut store);
+    assert_eq!(flags.len(), 1);
+    assert_eq!(flags[0].details["head_moved"], serde_json::json!(true));
+    assert_eq!(
+        fs::read_to_string(dir.join("manifest.json")).unwrap(),
+        manifest
+    );
+    assert_eq!(store.integrity_flags(&course.content_id).unwrap().len(), 2);
 }
 
 #[test]

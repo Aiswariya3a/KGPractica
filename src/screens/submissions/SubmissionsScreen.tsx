@@ -15,6 +15,7 @@ import type { SubmitProgress } from "../../ipc/bindings/SubmitProgress";
 import { Button } from "../../ui/components/Button";
 import { Dialog } from "../../ui/components/Dialog";
 import { StatusBadge } from "../../ui/components/StatusBadge";
+import { IntegrityBanner } from "../progress/IntegrityNotices";
 
 /** What the screen needs from the app; tests substitute fakes. */
 export interface GitHubServices {
@@ -320,6 +321,8 @@ function noticeText(notice: IntegrityNotice): string {
       }). KGPractica put your saved work back with a new commit. The earlier commits stay in the history, and the change is noted in your attempt record. Your progress here is unchanged.`;
     case "history_rewritten":
       return "Your fork's history changed since your last submission (for example, after a force-push). KGPractica added your saved work back with a new commit and noted the change in your attempt record. Your progress here is unchanged.";
+    case "database_restored":
+      return "The progress on this computer is older than what it already submitted, so it was changed or restored from an older copy. KGPractica put your submitted work back with a new commit, and the change is noted in your attempt record.";
     case "installation_changed":
       return "Your fork has a submission from another computer or installation of KGPractica. This submission was added after it, and the change is noted in your attempt record.";
   }
@@ -363,103 +366,116 @@ function SubmitCard({ contentId, services }: { contentId: string; services: GitH
   const p = preview.data;
 
   return (
-    <section className="card" aria-labelledby="submit-title">
-      <h2 id="submit-title">Submit your work</h2>
-      {s.last ? (
-        <p>
-          <StatusBadge tone="success">Submitted</StatusBadge> Last submitted{" "}
-          {formatTime(s.last.confirmed_at)}, commit{" "}
-          <a
-            href={`${s.last.remote_url}/commit/${s.last.commit_sha}`}
-            onClick={(e) => {
-              e.preventDefault();
-              void services.openUrl(
-                `${s.last?.remote_url ?? ""}/commit/${s.last?.commit_sha ?? ""}`,
-              );
-            }}
-          >
-            {shortSha(s.last.commit_sha)}
-          </a>
-          .
-        </p>
-      ) : (
-        <p>You haven&apos;t submitted yet.</p>
-      )}
-      {s.pending && !outcome && (
-        <p role="note">
-          <StatusBadge tone="warning">Not sent</StatusBadge> Your last submission didn&apos;t reach
-          GitHub
-          {s.pending.last_error ? ` (${s.pending.last_error})` : ""}. Your work is saved on this
-          computer. Submit again to retry.
-        </p>
-      )}
-      {preview.isError && <p role="alert">{errorText(preview.error)}</p>}
-      {p && (
-        <>
-          <h3>What will be sent</h3>
+    <>
+      <IntegrityBanner flags={s.flags} />
+      <section className="card" aria-labelledby="submit-title">
+        <h2 id="submit-title">Submit your work</h2>
+        {s.last ? (
           <p>
-            To <strong>{p.destination}</strong>, branch <code>{p.branch}</code>.{" "}
-            <strong>Public:</strong> anyone, including your trainer, can see it.
-            {s.last &&
-              (p.new_events > 0
-                ? ` ${p.new_events} new ${p.new_events === 1 ? "record" : "records"} since your last submission.`
-                : " Nothing new since your last submission, apart from saved code.")}
-          </p>
-          <ul className="file-list" aria-label="Files to submit">
-            {p.files.map((f) => (
-              <li key={f.path}>
-                <code>{f.path}</code> <span className="muted">({formatBytes(f.bytes)})</span>
-              </li>
-            ))}
-          </ul>
-          <p className="muted">
-            Your trainer receives your answers, code and attempt history, not just scores. The
-            record is tamper-evident, not tamper-proof: changes to it can be noticed, but not
-            prevented. Nothing outside the <code>submissions/</code> folder is changed, and nothing
-            is ever deleted.
-          </p>
-        </>
-      )}
-      <div className="btn-row">
-        <Button variant="primary" onClick={() => void submit()} disabled={progress !== null || !p}>
-          {progress ? "Submitting…" : "Submit to GitHub"}
-        </Button>
-      </div>
-      {progress && (
-        <p role="status" className="muted">
-          {SUBMIT_STAGES[progress.stage]}
-        </p>
-      )}
-      {outcome?.status === "submitted" && (
-        <div role="status">
-          <p>
-            <StatusBadge tone="success">Submitted</StatusBadge> Your work is on GitHub as commit{" "}
+            <StatusBadge tone="success">Submitted</StatusBadge> Last submitted{" "}
+            {formatTime(s.last.confirmed_at)}, commit{" "}
             <a
-              href={outcome.commit_url}
+              href={`${s.last.remote_url}/commit/${s.last.commit_sha}`}
               onClick={(e) => {
                 e.preventDefault();
-                void services.openUrl(outcome.commit_url);
+                void services.openUrl(
+                  `${s.last?.remote_url ?? ""}/commit/${s.last?.commit_sha ?? ""}`,
+                );
               }}
             >
-              {shortSha(outcome.record.commit_sha)}
+              {shortSha(s.last.commit_sha)}
             </a>
             .
           </p>
-          {outcome.notice && (
-            <p role="note">
-              <StatusBadge tone="info">Note</StatusBadge> {noticeText(outcome.notice)}
+        ) : (
+          <p>You haven&apos;t submitted yet.</p>
+        )}
+        {s.pending && !outcome && (
+          <p role="note">
+            <StatusBadge tone="warning">Not sent</StatusBadge> Your last submission didn&apos;t
+            reach GitHub
+            {s.pending.last_error ? ` (${s.pending.last_error})` : ""}. Your work is saved on this
+            computer. Submit again to retry.
+          </p>
+        )}
+        {preview.isError && <p role="alert">{errorText(preview.error)}</p>}
+        {p && (
+          <>
+            <h3>What will be sent</h3>
+            <p>
+              To <strong>{p.destination}</strong>, branch <code>{p.branch}</code>.{" "}
+              <strong>Public:</strong> anyone, including your trainer, can see it.
+              {s.last &&
+                (p.new_events > 0
+                  ? ` ${p.new_events} new ${p.new_events === 1 ? "record" : "records"} since your last submission.`
+                  : " Nothing new since your last submission, apart from saved code.")}
             </p>
-          )}
+            <ul className="file-list" aria-label="Files to submit">
+              {p.files.map((f) => (
+                <li key={f.path}>
+                  <code>{f.path}</code> <span className="muted">({formatBytes(f.bytes)})</span>
+                  {f.path.startsWith("submissions/integrity/") && (
+                    <span className="muted">
+                      {" "}
+                      Integrity record, encrypted, readable only by your trainer.
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <p className="muted">
+              Your trainer receives your answers, code and attempt history, not just scores. The
+              record is tamper-evident, not tamper-proof: changes to it can be noticed, but not
+              prevented. Nothing outside the <code>submissions/</code> folder is changed, and
+              nothing is ever deleted.
+            </p>
+          </>
+        )}
+        <div className="btn-row">
+          <Button
+            variant="primary"
+            onClick={() => void submit()}
+            disabled={progress !== null || !p}
+          >
+            {progress ? "Submitting…" : "Submit to GitHub"}
+          </Button>
         </div>
-      )}
-      {outcome?.status === "pending" && (
-        <p role="alert">
-          GitHub couldn&apos;t be reached, so nothing was sent. Nothing is lost: your work is saved
-          on this computer. Submit again when you&apos;re online.
-        </p>
-      )}
-      {error && <p role="alert">{error}</p>}
-    </section>
+        {progress && (
+          <p role="status" className="muted">
+            {SUBMIT_STAGES[progress.stage]}
+          </p>
+        )}
+        {outcome?.status === "submitted" && (
+          <div role="status">
+            <p>
+              <StatusBadge tone="success">Submitted</StatusBadge> Your work is on GitHub as commit{" "}
+              <a
+                href={outcome.commit_url}
+                onClick={(e) => {
+                  e.preventDefault();
+                  void services.openUrl(outcome.commit_url);
+                }}
+              >
+                {shortSha(outcome.record.commit_sha)}
+              </a>
+              .
+            </p>
+            {outcome.notice && (
+              <p role="note">
+                <StatusBadge tone="info">Note</StatusBadge> {noticeText(outcome.notice)}
+              </p>
+            )}
+          </div>
+        )}
+        {outcome?.status === "pending" && (
+          <p role="alert">
+            GitHub couldn&apos;t be reached, so nothing was sent. Nothing is lost: your work is
+            saved on this computer. Submit again when you&apos;re online.
+          </p>
+        )}
+        {error && <p role="alert">{error}</p>}
+      </section>
+    </>
   );
 }
 

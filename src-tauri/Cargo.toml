@@ -43,6 +43,8 @@ base64 = "0.23.1"
 semver = "1.0.28"
 # GitHub token in the platform credential store (ARCHITECTURE §9).
 keyring = "4.2.0"
+# Sealed trainer integrity records (ADR-0012): X25519 recipients only (no plugin or ssh features).
+age = "0.13.0"
 tauri = { version = "2.13.1", features = [] }
 serde.workspace = true
 serde_json.workspace = true
@@ -53,3 +55,5 @@ ts-rs.workspace = true
 kgpractica-git = { path = "../crates/kgpractica-git", features = ["test-remotes"] }
 tempfile = "3.27.0"
 jsonschema = { version = "0.66.0", default-features = false }
+# Tests edit the database the way a student could, outside the app.
+rusqlite = { version = "0.44.0", features = ["bundled"] }

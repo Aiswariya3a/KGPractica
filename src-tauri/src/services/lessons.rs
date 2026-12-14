@@ -91,6 +91,13 @@ pub fn content_root(store: &Store, paths: &AppPaths, content_id: &str) -> AppRes
 }
 
 impl ModelCache {
+    /// Drops a cached model so the next use re-reads and re-validates the content.
+    pub fn forget(&self, content_id: &str) {
+        if let Ok(mut models) = self.models.lock() {
+            models.remove(content_id);
+        }
+    }
+
     /// The validated model, loading and validating on first use.
     pub fn get(
         &self,

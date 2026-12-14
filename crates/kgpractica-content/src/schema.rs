@@ -33,6 +33,7 @@ pub const BUNDLED: &[(&str, &str)] = bundled![
     // Written by the app into the learner's fork (ADR-0003, ADR-0009).
     "snapshot.schema.json",
     "attempt-event.schema.json",
+    "sealed-record.schema.json",
     "activities/multiple-choice.v1.schema.json",
     "activities/multi-select.v1.schema.json",
     "activities/fill-blanks.v1.schema.json",

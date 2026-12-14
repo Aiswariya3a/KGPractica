@@ -6,6 +6,7 @@ pub mod assets;
 pub mod courses;
 pub mod fork;
 pub mod github;
+pub mod integrity;
 pub mod lessons;
 pub mod progression;
 pub mod runtime_packs;

@@ -88,3 +88,12 @@ database backup), the flags and their consequences are re-imported, and a furthe
 - `submission/consequences.rs` is a pure function of (attempt history, flags) and is unit-tested
   for every trigger and non-trigger, for window boundaries, for re-import, and for "no row deleted".
 - AGENTS.md, ARCHITECTURE §9, DESIGN §4, and the ADR-0009 status line refer to this ADR.
+
+## Implementation notes (v1)
+
+- **Window membership.** An assessment session is void if it *started or finished* in the window, so a session in progress at detection is included. XP is frozen by its award time.
+- **Database rolled back.** If the fork holds a snapshot from this same installation that is ahead of the local attempt log, the database was restored from an older copy. This is classified as `local_db_modified`, not as an external modification. It shares its flag id with the re-import rule, so one restore gives one flag.
+- **Clean content, offline.** The content clone is restored from its own Git objects, so no network is needed. If that fails, learning stops with a request to reinstall the course.
+- **Module-completion XP** frozen by a flag is not awarded again after a retake, because each module's completion award is unique.
+- **User-facing documentation:** `docs/guides/submissions-and-integrity.md` (learners) and `docs/guides/trainer-integrity-records.md` (trainers).
+

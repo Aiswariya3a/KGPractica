@@ -8,7 +8,8 @@ export function mockCommands(handlers: Record<string, Handler>): string[] {
   const calls: string[] = [];
   mockIPC((cmd, args) => {
     calls.push(cmd);
-    const handler = handlers[cmd];
+    // The ADR-0014 startup check runs behind every Shell screen; clean unless a test says otherwise.
+    const handler = handlers[cmd] ?? (cmd === "check_integrity" ? () => [] : undefined);
     if (!handler) throw new Error(`unexpected command ${cmd}`);
     return handler((args ?? {}) as Record<string, unknown>);
   });

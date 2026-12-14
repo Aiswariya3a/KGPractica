@@ -18,7 +18,10 @@
     "log_head_hash",
     "previous_snapshot_hash",
     "previous_commit",
-    "summary"
+    "summary",
+    "integrity_flags",
+    "sealed_count",
+    "sealed_head_sha256"
   ],
   "properties": {
     "snapshot_schema_version": { "const": "1.0" },
@@ -51,6 +54,50 @@
         "type": "string",
         "pattern": "^work/[a-z0-9][a-z0-9-]{0,63}/[a-z0-9][a-z0-9-]{0,63}\\.(py|c|sql|java|txt|md)$"
       }
+    },
+    "integrity_flags": {
+      "description": "Confirmed tampering and its consequences (ADR-0014). Permanent: re-imported if a local copy lacks them.",
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "flag_uid",
+          "kind",
+          "detected_at",
+          "window_start",
+          "window_end",
+          "voided_assessments",
+          "frozen_xp"
+        ],
+        "properties": {
+          "flag_uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "kind": {
+            "enum": [
+              "external_modification_detected",
+              "history_rewritten",
+              "local_db_modified",
+              "local_content_modified"
+            ]
+          },
+          "detected_at": { "type": "string", "format": "date-time" },
+          "window_start": { "type": "string", "format": "date-time" },
+          "window_end": { "type": "string", "format": "date-time" },
+          "voided_assessments": { "type": "integer", "minimum": 0 },
+          "frozen_xp": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "sealed_count": {
+      "description": "Number of submissions/integrity/*.age files (ADR-0012). Missing or reordered files are detectable.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "sealed_head_sha256": {
+      "description": "SHA-256 of the newest sealed file's ciphertext, or null when there are none.",
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-f]{64}$"
     },
     "summary": {
       "type": "object",

@@ -7,6 +7,7 @@ pub mod courses;
 pub mod drafts;
 pub mod error;
 pub mod forks;
+pub mod integrity;
 pub mod migrate;
 pub mod progress;
 pub mod submissions;

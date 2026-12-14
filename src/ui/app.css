@@ -1179,3 +1179,11 @@ tr.changed,
 .file-list li {
   padding: var(--space-1) 0;
 }
+
+/* ADR-0014 integrity record: permanent, factual */
+.integrity-banner {
+  border-left: 4px solid var(--color-danger);
+}
+.integrity-banner ul {
+  padding-left: var(--space-4);
+}

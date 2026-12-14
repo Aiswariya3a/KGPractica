@@ -34,6 +34,7 @@ import type { SubmissionPreview } from "./bindings/SubmissionPreview";
 import type { SubmissionStatus } from "./bindings/SubmissionStatus";
 import type { SubmitOutcome } from "./bindings/SubmitOutcome";
 import type { SubmitProgress } from "./bindings/SubmitProgress";
+import type { IntegrityFlag } from "./bindings/IntegrityFlag";
 
 export const COMMAND_NAMES = [
   "get_app_info",
@@ -74,6 +75,7 @@ export const COMMAND_NAMES = [
   "submission_status",
   "submission_preview",
   "submit_work",
+  "check_integrity",
 ] as const;
 export type CommandName = (typeof COMMAND_NAMES)[number];
 
@@ -386,4 +388,9 @@ export function submitWork(
   const channel = new Channel<SubmitProgress>();
   channel.onmessage = onProgress;
   return call<SubmitOutcome>("submit_work", { contentId, onProgress: channel });
+}
+
+/** ADR-0014 startup check of the attempt log and course files. Returns flags raised now. */
+export function checkIntegrity(contentId: string): Promise<IntegrityFlag[]> {
+  return call<IntegrityFlag[]>("check_integrity", { contentId });
 }

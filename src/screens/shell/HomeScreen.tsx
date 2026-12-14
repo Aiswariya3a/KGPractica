@@ -4,6 +4,7 @@ import type { InstalledCourse } from "../../ipc/bindings/InstalledCourse";
 import type { NextStep } from "../../ipc/bindings/NextStep";
 import { StatusBadge } from "../../ui/components/StatusBadge";
 import { useCourseProgress } from "../progress/useCourseProgress";
+import { IntegrityBanner } from "../progress/IntegrityNotices";
 
 function Continue({ next }: { next: NextStep }) {
   switch (next.kind) {
@@ -60,6 +61,7 @@ export function HomeScreen({ course }: { course: InstalledCourse }) {
       <p className="muted">
         Version {course.content_version} · {course.source_url}
       </p>
+      {progress.data && <IntegrityBanner flags={progress.data.integrity_flags} />}
       <section className="card" aria-labelledby="next-title">
         <h2 id="next-title">Continue learning</h2>
         {progress.isPending && <p role="status">Loading your progress…</p>}
@@ -75,7 +77,15 @@ export function HomeScreen({ course }: { course: InstalledCourse }) {
               {progress.data.completed_modules} of {progress.data.modules.length}
             </dd>
             <dt>XP</dt>
-            <dd>{progress.data.xp}</dd>
+            <dd>
+              {progress.data.xp}
+              {progress.data.frozen_xp > 0 && (
+                <span className="muted">
+                  {" "}
+                  (<s>{progress.data.frozen_xp} XP</s> frozen, see the integrity record)
+                </span>
+              )}
+            </dd>
             <dt>Latest badge</dt>
             <dd>
               {latest ? (
@@ -96,9 +106,8 @@ export function HomeScreen({ course }: { course: InstalledCourse }) {
           </dd>
           <dt>GitHub</dt>
           <dd>
-            <StatusBadge tone="neutral">Not connected</StatusBadge>{" "}
             <span className="muted">
-              Submitting to your trainer arrives in an upcoming version.
+              Connect GitHub and submit your work from <Link to="/submissions">Submissions</Link>.
             </span>
           </dd>
           <dt>Course content</dt>

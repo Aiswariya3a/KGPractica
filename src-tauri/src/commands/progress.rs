@@ -172,7 +172,36 @@ pub fn get_accommodation(state: State<'_, AppState>) -> AppResult<String> {
     })
 }
 
+/// Sets the time accommodation. A change is sealed for each course's trainer (ADR-0012); it is
+/// never a consequence.
 #[tauri::command]
 pub fn set_accommodation(state: State<'_, AppState>, value: String) -> AppResult<()> {
-    assessments::set_accommodation(&*state.store()?, &value)
+    let (before, courses) = {
+        let store = state.store()?;
+        let before = store
+            .setting("accommodation")?
+            .unwrap_or_else(|| "100".to_owned());
+        assessments::set_accommodation(&store, &value)?;
+        (before, store.installed_courses()?)
+    };
+    if before == value {
+        return Ok(());
+    }
+    let at = crate::clock::now_rfc3339();
+    for course in courses {
+        let Ok(model) = state
+            .models
+            .get(state.store_mutex()?, &state.paths, &course.content_id)
+        else {
+            continue;
+        };
+        let sealer = crate::services::integrity::Sealer::new(&model.manifest.trainer_recipients);
+        sealer.seal(
+            &*state.store()?,
+            &course.content_id,
+            serde_json::json!({"type": "accommodation_changed", "from": before, "to": value}),
+            &at,
+        )?;
+    }
+    Ok(())
 }

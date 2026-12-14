@@ -68,6 +68,7 @@ pub fn run() {
             commands::submissions::submission_status,
             commands::submissions::submission_preview,
             commands::submissions::submit_work,
+            commands::submissions::check_integrity,
         ])
         .run(tauri::generate_context!())
         .expect("error while running KGPractica");

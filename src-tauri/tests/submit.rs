@@ -1,6 +1,8 @@
 //! Submissions end to end against local bare "forks" (ADR-0009 cases): first submission, a
 //! web-UI edit, "Sync fork", a force-push, a second installation, an interrupted push, and
-//! offline. No case deletes data or rewrites history.
+//! offline, plus ADR-0014 consequences, sealed records (ADR-0012), and flags surviving a
+//! restored database. No case deletes data or rewrites history.
+#![allow(deprecated)]
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -10,12 +12,16 @@ use std::sync::Mutex;
 use serde_json::{Value, json};
 
 use kgpractica_domain::hashchain::{self, ChainEvent};
+use kgpractica_domain::score::Score;
 use kgpractica_git::{Git, Identity, Remote};
+use kgpractica_lib::services::integrity::Sealer;
 use kgpractica_lib::services::snapshot::WorkExtensions;
 use kgpractica_lib::services::submission::{self, IntegrityNotice, SubmitEnv, SubmitOutcome};
 use kgpractica_store::Store;
 use kgpractica_store::courses::{ActivityRow, InstalledCourse};
 use kgpractica_store::forks::ForkRecord;
+use kgpractica_store::integrity::IntegrityFlag;
+use kgpractica_store::progress::NewAssessment;
 use kgpractica_store::submissions::{SubmissionRecord, SyncState};
 
 const T: &str = "2026-12-14T10:00:00Z";
@@ -83,7 +89,8 @@ impl World {
 
     /// A learner's computer: its own store and fork clone.
     fn computer(&self, name: &str) -> Computer {
-        let mut store = Store::open_in_memory(T).unwrap();
+        let db = self.root.join(format!("{name}.db"));
+        let mut store = Store::open(&db, T).unwrap();
         store
             .record_installation(
                 &InstalledCourse {
@@ -128,6 +135,7 @@ impl World {
         Computer {
             store: Mutex::new(store),
             clone,
+            db,
         }
     }
 
@@ -169,6 +177,18 @@ impl World {
 struct Computer {
     store: Mutex<Store>,
     clone: PathBuf,
+    db: PathBuf,
+}
+
+/// The trainer's key pair; the course manifest would list the public half.
+fn trainer() -> &'static (age::x25519::Identity, Sealer) {
+    static TRAINER: std::sync::OnceLock<(age::x25519::Identity, Sealer)> =
+        std::sync::OnceLock::new();
+    TRAINER.get_or_init(|| {
+        let identity = age::x25519::Identity::generate();
+        let sealer = Sealer::new(&[identity.to_public().to_string()]);
+        (identity, sealer)
+    })
 }
 
 fn extensions() -> WorkExtensions {
@@ -194,25 +214,72 @@ fn env<'a>(world: &'a World, computer: &'a Computer) -> SubmitEnv<'a> {
         identity: Identity::github("ada", 42),
         extensions: extensions(),
         app_version: "0.1.0",
+        sealer: &trainer().1,
     }
 }
 
 fn submit(world: &World, computer: &Computer) -> (SubmissionRecord, Option<IntegrityNotice>) {
-    let mut stages = Vec::new();
-    match submission::submit(&env(world, computer), &mut |p| stages.push(p)).unwrap() {
+    let (record, notice, _) = submit_full(world, computer);
+    (record, notice)
+}
+
+fn submit_full(
+    world: &World,
+    computer: &Computer,
+) -> (
+    SubmissionRecord,
+    Option<IntegrityNotice>,
+    Vec<IntegrityFlag>,
+) {
+    match submission::submit(&env(world, computer), &mut |_| ()).unwrap() {
         SubmitOutcome::Submitted {
             record,
             notice,
             commit_url,
+            new_flags,
         } => {
             assert_eq!(
                 commit_url,
                 format!("https://github.com/ada/py/commit/{}", record.commit_sha)
             );
-            (*record, notice)
+            (*record, notice, new_flags)
         }
         other => panic!("{other:?}"),
     }
+}
+
+fn now() -> String {
+    kgpractica_lib::clock::now_rfc3339()
+}
+
+/// A finished assessment at `at`.
+fn assessment(computer: &Computer, module: &str, at: &str) -> i64 {
+    let mut store = computer.store.lock().unwrap();
+    let id = store
+        .start_assessment(&NewAssessment {
+            content_id: "py",
+            module_id: module,
+            assessment_id: "quiz",
+            started_at: at,
+            time_limit_seconds: None,
+            multiplier_percent: None,
+            shuffle_seed: 7,
+        })
+        .unwrap();
+    store
+        .finish_assessment(id, false, Score::new(8, 10), at)
+        .unwrap();
+    id
+}
+
+fn decrypt_remote(world: &World, path: &str) -> Value {
+    let bytes = Command::new("git")
+        .args(["show", &format!("main:{path}")])
+        .current_dir(&world.bare)
+        .output()
+        .unwrap()
+        .stdout;
+    serde_json::from_slice(&age::decrypt(&trainer().0, &bytes).unwrap()).unwrap()
 }
 
 fn last_event(computer: &Computer) -> ChainEvent {
@@ -499,5 +566,161 @@ fn offline_submission_is_pending_and_retryable() {
         store.attempt_log("py").unwrap().len(),
         1,
         "progress untouched"
+    );
+}
+
+#[test]
+fn confirmed_tampering_voids_the_window_flags_publicly_and_seals_for_the_trainer() {
+    let world = World::new();
+    let pc = world.computer("pc");
+    let before = assessment(&pc, "basics", T);
+    let (first, _, flags) = submit_full(&world, &pc);
+    assert!(flags.is_empty());
+    let inside = assessment(&pc, "loops", &now());
+    let xp_before = pc.store.lock().unwrap().xp_total("py").unwrap();
+
+    world.outside_commit("submissions/snapshot.json", "{}");
+    let (_, notice, flags) = submit_full(&world, &pc);
+    assert!(matches!(notice, Some(IntegrityNotice::Restored { .. })));
+    assert_eq!(flags.len(), 1);
+    let flag = &flags[0];
+    assert_eq!(flag.kind, "external_modification_detected");
+    assert_eq!(flag.window_start, first.confirmed_at);
+    assert_eq!(flag.voided_assessments, 1);
+    {
+        let store = pc.store.lock().unwrap();
+        assert!(
+            !store.session_voided(before).unwrap(),
+            "before the clean point: kept"
+        );
+        assert!(
+            store.session_voided(inside).unwrap(),
+            "inside the window: void, retake"
+        );
+        assert_eq!(store.best_assessment("py", "loops").unwrap(), None);
+        assert_eq!(
+            store.best_assessment("py", "basics").unwrap(),
+            Some(Score::new(8, 10))
+        );
+        assert!(store.xp_total("py").unwrap() <= xp_before);
+    }
+
+    let snapshot: Value =
+        serde_json::from_str(&world.remote_file("submissions/snapshot.json")).unwrap();
+    assert_eq!(
+        snapshot["integrity_flags"][0]["flag_uid"],
+        json!(flag.flag_uid)
+    );
+    assert_eq!(
+        snapshot["integrity_flags"][0]["voided_assessments"],
+        json!(1)
+    );
+    let errors: Vec<String> = schema_validator("snapshot.schema.json")
+        .iter_errors(&snapshot)
+        .map(|e| e.to_string())
+        .collect();
+    assert!(errors.is_empty(), "{errors:?}");
+
+    // Sealed: the observation and the consequences, readable only with the trainer's key.
+    let count = snapshot["sealed_count"].as_u64().unwrap();
+    assert_eq!(count, 2);
+    let events: Vec<String> = (1..=count)
+        .map(|seq| {
+            decrypt_remote(&world, &format!("submissions/integrity/{seq:06}.age"))["event"]["type"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        })
+        .collect();
+    assert_eq!(
+        events,
+        ["external_modification_detected", "consequences_applied"]
+    );
+    let raw = world.remote_file("submissions/integrity/000001.age");
+    assert!(
+        !raw.contains("foreign_commits"),
+        "ciphertext only in the fork"
+    );
+
+    // Permanent: the next clean submission still carries the flag.
+    let (_, notice, flags) = submit_full(&world, &pc);
+    assert_eq!((notice, flags.len()), (None, 0));
+    let snapshot: Value =
+        serde_json::from_str(&world.remote_file("submissions/snapshot.json")).unwrap();
+    assert_eq!(snapshot["integrity_flags"].as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn honest_changes_never_raise_a_flag() {
+    let world = World::new();
+    let laptop = world.computer("laptop");
+    submit(&world, &laptop);
+    world.outside_commit("README.md", "sync fork");
+    let (_, _, flags) = submit_full(&world, &laptop);
+    assert!(flags.is_empty());
+    let desktop = world.computer("desktop");
+    let (_, notice, flags) = submit_full(&world, &desktop);
+    assert_eq!(notice, Some(IntegrityNotice::InstallationChanged));
+    assert!(flags.is_empty());
+    let (_, _, flags) = submit_full(&world, &laptop);
+    assert!(flags.is_empty());
+    for pc in [&laptop, &desktop] {
+        assert!(
+            pc.store
+                .lock()
+                .unwrap()
+                .integrity_flags("py")
+                .unwrap()
+                .is_empty()
+        );
+    }
+}
+
+#[test]
+fn flags_survive_restoring_an_old_database_backup() {
+    let world = World::new();
+    let pc = world.computer("pc");
+    submit(&world, &pc);
+    // The student keeps a copy of the database from before the tampering…
+    let backup = world.root.join("backup.db");
+    rusqlite::Connection::open(&pc.db)
+        .unwrap()
+        .execute("VACUUM INTO ?1", [backup.to_string_lossy()])
+        .unwrap();
+    world.outside_commit("submissions/snapshot.json", "{}");
+    let (_, _, flags) = submit_full(&world, &pc);
+    assert_eq!(flags.len(), 1);
+
+    // …and restores it.
+    let restored = Computer {
+        store: Mutex::new(Store::open(&backup, T).unwrap()),
+        clone: pc.clone.clone(),
+        db: backup,
+    };
+    assert!(
+        restored
+            .store
+            .lock()
+            .unwrap()
+            .integrity_flags("py")
+            .unwrap()
+            .is_empty()
+    );
+    let (_, _, flags) = submit_full(&world, &restored);
+    let kinds: Vec<&str> = flags.iter().map(|f| f.kind.as_str()).collect();
+    assert_eq!(
+        kinds,
+        ["external_modification_detected", "local_db_modified"]
+    );
+    assert!(flags[0].imported_from_fork);
+    assert_eq!(
+        restored
+            .store
+            .lock()
+            .unwrap()
+            .integrity_flags("py")
+            .unwrap()
+            .len(),
+        2
     );
 }

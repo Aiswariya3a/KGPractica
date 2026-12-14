@@ -82,3 +82,10 @@ written to disk, SQLite, or logs.
   forks and decrypts sealed records. This app gains no trainer-facing features.
 - Tests: encrypt and decrypt round trip with a test key, chain-gap detection, disabled without
   recipients, no plaintext in SQLite or logs.
+
+## Implementation notes (v1)
+
+- **One file per observation, not per snapshot.** An observation is encrypted when it is detected. Batching observations into one file per snapshot would mean keeping their plaintext until the next submission, which this ADR forbids. Files are therefore `submissions/integrity/<seq>.age` (`seq` zero-padded to six digits). Each record holds one event, and the `prev_sealed_sha256` chain and `snapshot.json` counts work as specified.
+- **Key type.** Recipients are classic age X25519 keys, as the manifest schema requires. age 0.13 marks these deprecated in favour of post-quantum keys. Supporting those needs an amendment to this ADR and a manifest schema change.
+- **Not yet sealed:** closing the app during a timed assessment.
+

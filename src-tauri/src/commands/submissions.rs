@@ -14,11 +14,14 @@ use crate::commands::github::current_account;
 use crate::error::{AppError, AppResult, ErrorCode};
 use crate::services::fork::fork_dir;
 use crate::services::github::not_connected;
+use crate::services::integrity::{self, Sealer};
+use crate::services::lessons;
 use crate::services::snapshot;
 use crate::services::submission::{
     self, SubmissionPreview, SubmitEnv, SubmitOutcome, SubmitProgress,
 };
 use crate::state::AppState;
+use kgpractica_store::integrity::IntegrityFlag;
 
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -29,6 +32,8 @@ pub struct SubmissionStatus {
     pub last: Option<SubmissionRecord>,
     /// The latest submit attempt, when it did not reach GitHub.
     pub pending: Option<SyncOperation>,
+    /// Permanent integrity flags (ADR-0014).
+    pub flags: Vec<IntegrityFlag>,
 }
 
 fn linked_fork(state: &AppState, content_id: &str) -> AppResult<ForkRecord> {
@@ -54,6 +59,7 @@ pub fn submission_status(
         fork: store.fork(&content_id)?,
         last: store.latest_submission(&content_id)?,
         pending,
+        flags: store.integrity_flags(&content_id)?,
     })
 }
 
@@ -92,6 +98,16 @@ pub async fn submit_work(
         let model = state
             .models
             .get(state.store_mutex()?, &state.paths, &content_id)?;
+        let sealer = Sealer::new(&model.manifest.trainer_recipients);
+        // ADR-0014: verify local data and content before every submission.
+        let raised = local_check(&state, &content_id, &sealer)?;
+        let model = if raised.iter().any(|f| f.kind == "local_content_modified") {
+            state
+                .models
+                .get(state.store_mutex()?, &state.paths, &content_id)?
+        } else {
+            model
+        };
         let env = SubmitEnv {
             store: state.store_mutex()?,
             git: &state.git,
@@ -102,6 +118,7 @@ pub async fn submit_work(
             identity: Identity::github(&account.login, account.id),
             extensions: snapshot::extensions_for(&model),
             app_version: APP_VERSION,
+            sealer: &sealer,
         };
         submission::submit(&env, &mut |p| {
             let _ = on_progress.send(p);
@@ -109,4 +126,49 @@ pub async fn submit_work(
     })
     .await
     .map_err(|_| AppError::new(ErrorCode::Internal, "the submission was interrupted"))?
+}
+
+/// Runs the ADR-0014 local checks; a restored content clone drops the cached model.
+fn local_check(
+    state: &AppState,
+    content_id: &str,
+    sealer: &Sealer,
+) -> AppResult<Vec<IntegrityFlag>> {
+    let mut store = state.store()?;
+    let root = lessons::content_root(&store, &state.paths, content_id)?;
+    let flags = integrity::check_local(
+        &mut store,
+        sealer,
+        &state.git,
+        content_id,
+        &root,
+        &crate::clock::now_rfc3339(),
+    )?;
+    if flags.iter().any(|f| f.kind == "local_content_modified") {
+        state.models.forget(content_id);
+    }
+    Ok(flags)
+}
+
+/// Startup check (ADR-0014): the attempt log and the course files. Offline. Returns flags
+/// raised now; the content is restored before the learner continues.
+#[tauri::command]
+pub async fn check_integrity(
+    state: State<'_, AppState>,
+    content_id: String,
+) -> AppResult<Vec<IntegrityFlag>> {
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        lessons::check_id(&content_id, "the course id")?;
+        // Recipients come from the content as installed; if it no longer validates, the check
+        // still runs (sealing off) and restores it.
+        let recipients = state
+            .models
+            .get(state.store_mutex()?, &state.paths, &content_id)
+            .map(|m| m.manifest.trainer_recipients.clone())
+            .unwrap_or_default();
+        local_check(&state, &content_id, &Sealer::new(&recipients))
+    })
+    .await
+    .map_err(|_| AppError::new(ErrorCode::Internal, "the check was interrupted"))?
 }

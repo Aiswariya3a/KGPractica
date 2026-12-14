@@ -484,6 +484,37 @@ Use an OAuth flow suitable for installed desktop apps (for example, GitHub Devic
   - If the app stops after GitHub accepted a push but before recording it, the next check finds that commit in the fork's history and records it, instead of treating it as a foreign change.
   - When offline (network error or timeout), the row is marked failed and the outcome is `pending`. Nothing is lost, and the screen shows the failure until the learner submits again.
 
+### Implementation (v1): consequences and sealed records
+
+- **Triggers** (`services/integrity.rs`, ADR-0014). Only these four create a flag. `apply_flag` in the store refuses any other kind.
+  - External modification or rewritten history: from the pre-submission check.
+  - `local_db_modified`:
+    - an attempt-log hash chain that fails, flagged once per break;
+    - this installation's snapshot in the fork being ahead of the local log, meaning the database was restored from an older copy;
+    - flags present in the fork but missing locally, which are re-imported, and the restore is flagged.
+  - `local_content_modified`: `git status`, or a moved `HEAD`, in the pristine content clone.
+- **When checks run:** the local checks run when the app opens a course (`check_integrity`) and before every submission.
+- **Content restore:** the content clone is put back offline from its own objects (`checkout --force` of the installed commit, then untracked files are removed), and the cached model is dropped.
+- **Consequences:** applied in one transaction, and only add rows.
+  - Window: from the last clean point (the latest confirmed submission, else installation) to detection.
+  - Assessment sessions started or finished in the window go into `assessment_voids`, and their attempts into `attempt_voids`.
+  - XP awarded in the window goes into `xp_freezes`.
+  - Flag ids are deterministic per observation, so a detection is never applied twice.
+- **What the learner sees:**
+  - Home and Submissions show a permanent, factual banner.
+  - XP shows frozen amounts struck through.
+  - `snapshot.json` carries `integrity_flags[]`.
+- **Sealed records** (ADR-0012):
+  - Each observation is encrypted with age to the manifest's `trainer_recipients` when it is detected:
+    - ADR-0009 events;
+    - applied consequences;
+    - a clock set back more than 5 minutes;
+    - accommodation changes.
+  - Only ciphertext is stored (`sealed_records`) and written to `submissions/integrity/<seq>.age`.
+  - `snapshot.json` records `sealed_count` and `sealed_head_sha256`.
+  - Without recipients, sealing is off.
+- **Guides:** for learners and for trainers, in `docs/guides/`.
+
 ### Manual submission
 
 1. Fetch the fork and run the integrity check against the latest `submission_records` row (ADR-0009): compare the `submissions/` tree ID and confirm the recorded commit is still in the remote history.

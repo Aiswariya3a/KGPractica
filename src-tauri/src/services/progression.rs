@@ -70,7 +70,7 @@ pub enum NextStep {
     Done,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[ts(export)]
 pub struct CourseProgress {
     pub content_id: String,
@@ -80,6 +80,11 @@ pub struct CourseProgress {
     pub completed_modules: u32,
     pub achievements: Vec<AchievementView>,
     pub next: NextStep,
+    /// XP excluded from `xp` by ADR-0014 freezes.
+    #[ts(type = "number")]
+    pub frozen_xp: i64,
+    /// Permanent integrity flags (ADR-0014), oldest first.
+    pub integrity_flags: Vec<kgpractica_store::integrity::IntegrityFlag>,
 }
 
 /// What an attempt or assessment just achieved, for the learner to see.
@@ -255,6 +260,8 @@ pub fn course_progress(store: &Store, model: &CourseModel) -> AppResult<CoursePr
         completed_modules: modules.iter().filter(|m| m.complete).count() as u32,
         next: next_step(&modules),
         achievements: achievement_views(store, &content_id)?,
+        frozen_xp: store.frozen_xp(&content_id)?,
+        integrity_flags: store.integrity_flags(&content_id)?,
         modules,
         content_id,
     })

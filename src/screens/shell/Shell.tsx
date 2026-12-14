@@ -15,6 +15,7 @@ import {
   githubStatus,
   linkFork,
   openExternalUrl,
+  checkIntegrity,
   submissionPreview,
   submissionStatus,
   submitWork,
@@ -37,6 +38,7 @@ const GITHUB_SERVICES: GitHubServices = {
 import { AchievementsScreen } from "../progress/AchievementsScreen";
 import { AssessmentScreen } from "../assessment/AssessmentScreen";
 import { SettingsScreen } from "./SettingsScreen";
+import { IntegrityCheck } from "../progress/IntegrityNotices";
 
 const SECTIONS = [
   { path: "/home", label: "Home" },
@@ -71,6 +73,7 @@ export function Shell({
         </ul>
       </nav>
       <main className="shell-main">
+        <IntegrityCheck contentId={course.content_id} check={checkIntegrity} />
         <Routes>
           <Route path="/home" element={<HomeScreen course={course} />} />
           <Route path="/path" element={<LearningPathScreen contentId={course.content_id} />} />

@@ -51,6 +51,7 @@ pub const REGISTERED_COMMANDS: &[&str] = &[
     "submission_status",
     "submission_preview",
     "submit_work",
+    "check_integrity",
 ];
 
 #[cfg(test)]

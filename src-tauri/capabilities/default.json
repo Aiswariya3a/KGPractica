@@ -43,6 +43,7 @@
     "allow-link-fork",
     "allow-submission-status",
     "allow-submission-preview",
-    "allow-submit-work"
+    "allow-submit-work",
+    "allow-check-integrity"
   ]
 }

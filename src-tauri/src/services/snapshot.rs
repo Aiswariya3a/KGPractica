@@ -29,7 +29,7 @@ pub struct Snapshot {
     pub snapshot_id: String,
     pub log_head_seq: u64,
     pub log_head_hash: String,
-    /// `snapshot.json`, `attempts.jsonl`, then `work/…` files in path order.
+    /// `snapshot.json`, `attempts.jsonl`, `work/…` files in path order, then `integrity/…`.
     pub files: Vec<SnapshotFile>,
 }
 
@@ -119,6 +119,21 @@ pub fn build(store: &Store, request: &SnapshotRequest<'_>) -> AppResult<Snapshot
     }
     work.sort_by(|a, b| a.path.cmp(&b.path));
 
+    // Sealed trainer records (ADR-0012): ciphertext only, listed publicly by count and head.
+    let sealed = store.sealed_records(request.content_id)?;
+    let sealed_files: Vec<SnapshotFile> = sealed
+        .iter()
+        .map(|r| SnapshotFile {
+            path: format!("integrity/{:06}.age", r.seq),
+            bytes: r.ciphertext.clone(),
+        })
+        .collect();
+    let flags: Vec<Value> = store
+        .integrity_flags(request.content_id)?
+        .iter()
+        .map(crate::services::integrity::public_flag)
+        .collect();
+
     let snapshot_id = uuid::Uuid::new_v4().to_string();
     let mut doc = json!({
         "snapshot_schema_version": SNAPSHOT_SCHEMA_VERSION,
@@ -134,6 +149,9 @@ pub fn build(store: &Store, request: &SnapshotRequest<'_>) -> AppResult<Snapshot
         "previous_snapshot_hash": request.previous_snapshot.map(|s| sha256_hex(s.as_bytes())),
         "previous_commit": request.previous_commit,
         "work_files": work.iter().map(|f| f.path.as_str()).collect::<Vec<_>>(),
+        "integrity_flags": flags,
+        "sealed_count": sealed.len(),
+        "sealed_head_sha256": sealed.last().map(|r| r.sha256.clone()),
         "summary": store.snapshot_summary(request.content_id, &Params::default())?,
     });
     if let (Some(sha), Value::Object(map)) = (request.restore_of, &mut doc) {
@@ -154,6 +172,7 @@ pub fn build(store: &Store, request: &SnapshotRequest<'_>) -> AppResult<Snapshot
         },
     ];
     files.extend(work);
+    files.extend(sealed_files);
     Ok(Snapshot {
         snapshot_id,
         log_head_seq,

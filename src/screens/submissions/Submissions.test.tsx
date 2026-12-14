@@ -25,6 +25,7 @@ const PREVIEW = {
     { path: "submissions/snapshot.json", bytes: 900 },
     { path: "submissions/attempts.jsonl", bytes: 4096 },
     { path: "submissions/work/basics/sum.py", bytes: 40 },
+    { path: "submissions/integrity/000001.age", bytes: 300 },
   ],
   destination: "ada/python-basics",
   html_url: "https://github.com/ada/python-basics",
@@ -61,7 +62,7 @@ function services(extra: Partial<GitHubServices> = {}): GitHubServices {
     linkFork: () => Promise.resolve(FORK),
     openUrl: vi.fn(() => Promise.resolve()),
     copy: vi.fn(() => Promise.resolve()),
-    submissionStatus: () => Promise.resolve({ fork: null, last: null, pending: null }),
+    submissionStatus: () => Promise.resolve({ fork: null, last: null, pending: null, flags: [] }),
     submissionPreview: () => Promise.resolve(PREVIEW),
     submitWork: () => Promise.reject(new Error("not scripted")),
     ...extra,
@@ -233,13 +234,19 @@ describe("Submissions", () => {
           record: RECORD,
           commit_url: `${RECORD.remote_url}/commit/${RECORD.commit_sha}`,
           notice: null,
+          new_flags: [],
         });
       });
       const s = services({
         status: () => Promise.resolve(LINKED),
         getFork: () => Promise.resolve(FORK),
         submissionStatus: () =>
-          Promise.resolve({ fork: FORK, last: submitted ? RECORD : null, pending: null }),
+          Promise.resolve({
+            fork: FORK,
+            last: submitted ? RECORD : null,
+            pending: null,
+            flags: [],
+          }),
         submitWork,
       });
       const { container } = setup(s);
@@ -255,6 +262,7 @@ describe("Submissions", () => {
         "submissions/snapshot.json (900 bytes)",
         "submissions/attempts.jsonl (4.0 KB)",
         "submissions/work/basics/sum.py (40 bytes)",
+        "submissions/integrity/000001.age (300 bytes) Integrity record, encrypted, readable only by your trainer.",
       ]);
       expect(card).toHaveTextContent("ada/python-basics");
       expect(card).toHaveTextContent("Public");
@@ -282,13 +290,15 @@ describe("Submissions", () => {
         services({
           status: () => Promise.resolve(LINKED),
           getFork: () => Promise.resolve(FORK),
-          submissionStatus: () => Promise.resolve({ fork: FORK, last: RECORD, pending: null }),
+          submissionStatus: () =>
+            Promise.resolve({ fork: FORK, last: RECORD, pending: null, flags: [] }),
           submitWork: () =>
             Promise.resolve<SubmitOutcome>({
               status: "submitted",
               record: RECORD,
               commit_url: `${RECORD.remote_url}/commit/${RECORD.commit_sha}`,
               notice: notice as IntegrityNotice,
+              new_flags: [],
             }),
         }),
       );
@@ -318,6 +328,7 @@ describe("Submissions", () => {
                     updated_at: "2026-12-14T10:00:00Z",
                   }
                 : null,
+              flags: [],
             }),
           submitWork: () => {
             pending = true;
@@ -353,6 +364,7 @@ describe("Submissions", () => {
                 created_at: "2026-12-14T10:00:00Z",
                 updated_at: "2026-12-14T10:00:00Z",
               },
+              flags: [],
             }),
         }),
       );

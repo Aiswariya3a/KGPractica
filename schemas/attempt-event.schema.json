@@ -26,7 +26,8 @@
         "module_complete",
         "external_modification_detected",
         "history_rewritten",
-        "installation_changed"
+        "installation_changed",
+        "local_db_modified"
       ]
     },
     "at": { "type": "string", "format": "date-time" },

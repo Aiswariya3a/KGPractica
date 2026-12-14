@@ -3,4 +3,4 @@
 /**
  * Shown to the learner after a submission that found changes it did not make.
  */
-export type IntegrityNotice = { "kind": "restored", foreign_commits: Array<string>, } | { "kind": "history_rewritten" } | { "kind": "installation_changed" };
+export type IntegrityNotice = { "kind": "restored", foreign_commits: Array<string>, } | { "kind": "history_rewritten" } | { "kind": "database_restored" } | { "kind": "installation_changed" };

@@ -17,7 +17,9 @@ use kgpractica_store::submissions::{SubmissionRecord, SyncOperation, SyncState};
 
 use crate::clock;
 use crate::error::{AppError, AppResult, ErrorCode};
+use crate::services::integrity::{self, Confirmation, Sealer};
 use crate::services::snapshot::{self, SnapshotRequest, WorkExtensions};
+use kgpractica_store::integrity::IntegrityFlag;
 
 pub const SUBMIT: &str = "submit";
 /// Pushes retried when the fork moves between our fetch and our push.
@@ -37,6 +39,11 @@ pub enum RemoteState {
     InstallationChanged {
         other_installation_id: String,
     },
+    /// The fork holds a snapshot from this installation that is ahead of the local attempt
+    /// log: the database was restored from an older copy (ADR-0014 `local_db_modified`).
+    DatabaseRolledBack {
+        fork_snapshot_id: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,8 +61,12 @@ pub struct Check {
 #[serde(tag = "kind", rename_all = "snake_case")]
 #[ts(export)]
 pub enum IntegrityNotice {
-    Restored { foreign_commits: Vec<String> },
+    Restored {
+        foreign_commits: Vec<String>,
+    },
     HistoryRewritten,
+    /// This computer's progress is older than what it already submitted.
+    DatabaseRestored,
     InstallationChanged,
 }
 
@@ -69,7 +80,7 @@ pub enum SubmitProgress {
     Done,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(tag = "status", rename_all = "snake_case")]
 #[ts(export)]
 pub enum SubmitOutcome {
@@ -77,6 +88,8 @@ pub enum SubmitOutcome {
         record: Box<SubmissionRecord>,
         commit_url: String,
         notice: Option<IntegrityNotice>,
+        /// Flags raised by this submission's check (ADR-0014), with their consequences.
+        new_flags: Vec<IntegrityFlag>,
     },
     /// GitHub could not be reached; nothing is lost, and submitting again retries.
     Pending { reason: String },
@@ -92,6 +105,8 @@ pub struct SubmitEnv<'a> {
     pub identity: Identity,
     pub extensions: WorkExtensions,
     pub app_version: &'a str,
+    /// Seals observations for the trainer (ADR-0012); disabled without recipients.
+    pub sealer: &'a Sealer,
 }
 
 fn lock(store: &Mutex<Store>) -> AppResult<MutexGuard<'_, Store>> {
@@ -109,15 +124,25 @@ fn branch(fork: &ForkRecord) -> AppResult<RefName> {
     })
 }
 
-fn installation_of(snapshot_json: &str) -> Option<String> {
+/// The parts of a well-formed fork `snapshot.json` the check needs.
+struct ForkSnapshot {
+    installation_id: String,
+    snapshot_id: String,
+    log_head_seq: u64,
+}
+
+fn fork_snapshot(snapshot_json: &str) -> Option<ForkSnapshot> {
     let doc: Value = serde_json::from_str(snapshot_json).ok()?;
     if doc.get("snapshot_schema_version")?.as_str()? != snapshot::SNAPSHOT_SCHEMA_VERSION {
         return None;
     }
     doc.get("log_head_hash")?.as_str()?;
-    doc.get("snapshot_id")?.as_str()?;
     let id = doc.get("installation_id")?.as_str()?;
-    uuid::Uuid::parse_str(id).ok().map(|u| u.to_string())
+    Some(ForkSnapshot {
+        installation_id: uuid::Uuid::parse_str(id).ok()?.to_string(),
+        snapshot_id: doc.get("snapshot_id")?.as_str()?.chars().take(64).collect(),
+        log_head_seq: doc.get("log_head_seq")?.as_u64()?,
+    })
 }
 
 /// Compares the fetched fork with the latest confirmed submission (ADR-0009 §4).
@@ -129,6 +154,7 @@ pub fn classify(
     record: Option<SubmissionRecord>,
     unconfirmed: &[SubmissionRecord],
     installation_id: &str,
+    local_log_seq: u64,
 ) -> AppResult<(Check, Option<SubmissionRecord>)> {
     let remote = tracking(branch);
     let head = git.resolve(repo, &remote, None)?.ok_or_else(|| {
@@ -160,11 +186,20 @@ pub fn classify(
     }
     let record = recovered.clone().or(record);
 
-    let other = remote_snapshot
-        .as_deref()
-        .and_then(installation_of)
+    let parsed = remote_snapshot.as_deref().and_then(fork_snapshot);
+    let other = parsed
+        .as_ref()
+        .map(|p| p.installation_id.clone())
         .filter(|other| other != installation_id);
+    // Our own installation's snapshot, ahead of our own log: the database went back in time.
+    let rolled_back = parsed
+        .as_ref()
+        .filter(|p| p.installation_id == installation_id && p.log_head_seq > local_log_seq)
+        .map(|p| p.snapshot_id.clone());
     let state = match &record {
+        _ if rolled_back.is_some() => RemoteState::DatabaseRolledBack {
+            fork_snapshot_id: rolled_back.unwrap_or_default(),
+        },
         None => match other {
             Some(other_installation_id) => RemoteState::InstallationChanged {
                 other_installation_id,
@@ -213,13 +248,14 @@ fn unconfirmed(ops: &[SyncOperation]) -> Vec<(i64, SubmissionRecord)> {
 /// meets the same state does not log it again).
 fn log_observation(
     store: &mut Store,
+    sealer: &Sealer,
     content_id: &str,
     check: &Check,
     at: &str,
-) -> AppResult<Option<IntegrityNotice>> {
+) -> AppResult<(Option<IntegrityNotice>, Vec<IntegrityFlag>)> {
     let expected = check.record.as_ref();
     let (event_type, payload, notice) = match &check.state {
-        RemoteState::Clean => return Ok(None),
+        RemoteState::Clean => return Ok((None, Vec::new())),
         RemoteState::ExternalModification { foreign_commits } => (
             "external_modification_detected",
             json!({
@@ -241,6 +277,15 @@ fn log_observation(
             }),
             IntegrityNotice::HistoryRewritten,
         ),
+        RemoteState::DatabaseRolledBack { fork_snapshot_id } => (
+            "local_db_modified",
+            json!({
+                "reason": "database_older_than_fork",
+                "fork_snapshot_id": fork_snapshot_id,
+                "remote_head": check.head,
+            }),
+            IntegrityNotice::DatabaseRestored,
+        ),
         RemoteState::InstallationChanged {
             other_installation_id,
         } => (
@@ -254,9 +299,41 @@ fn log_observation(
         e.event_type == event_type && e.payload.get("remote_head") == Some(&json!(check.head))
     });
     if !repeated {
-        store.append_log_event(content_id, event_type, at, payload)?;
+        store.append_log_event(content_id, event_type, at, payload.clone())?;
+        let mut sealed = payload;
+        if let Value::Object(map) = &mut sealed {
+            map.insert("type".into(), json!(event_type));
+        }
+        sealer.seal(store, content_id, sealed, at)?;
     }
-    Ok(Some(notice))
+    // ADR-0014: only these two of the ADR-0009 states are confirmed tampering.
+    let uid = match &check.state {
+        RemoteState::ExternalModification { .. } => format!("ext-{}", check.head),
+        RemoteState::HistoryRewritten => format!("hist-{}", check.head),
+        // Same id as `integrity::reimport` uses, so one restore is flagged once.
+        RemoteState::DatabaseRolledBack { fork_snapshot_id } => {
+            format!("db-restore-{fork_snapshot_id}")
+        }
+        _ => return Ok((Some(notice), Vec::new())),
+    };
+    let start = match expected {
+        Some(r) => r.confirmed_at.clone(),
+        None => store.installed_at()?,
+    };
+    let flag = integrity::confirm(
+        store,
+        sealer,
+        content_id,
+        Confirmation {
+            kind: event_type,
+            flag_uid: &uid,
+            details: json!({"remote_head": check.head}),
+            window_start: &start,
+            detected_at: at,
+            imported_from_fork: false,
+        },
+    )?;
+    Ok((Some(notice), flag.into_iter().collect()))
 }
 
 fn pending(store: &Store, op: i64, e: &AppError) -> AppResult<SubmitOutcome> {
@@ -304,7 +381,7 @@ pub fn submit(
             };
         }
 
-        let (check, notice) = {
+        let (check, (notice, new_flags)) = {
             let mut store = lock(env.store)?;
             let ops = unconfirmed(&store.unconfirmed_syncs(env.content_id, SUBMIT)?);
             let candidates: Vec<SubmissionRecord> = ops.iter().map(|(_, r)| r.clone()).collect();
@@ -315,6 +392,10 @@ pub fn submit(
                 store.latest_submission(env.content_id)?,
                 &candidates,
                 &store.installation_id()?,
+                store
+                    .attempt_log(env.content_id)?
+                    .last()
+                    .map_or(0, |e| e.seq),
             )?;
             if let Some(found) = recovered {
                 let now = clock::now_rfc3339();
@@ -329,14 +410,25 @@ pub fn submit(
                     store.update_sync(*id, SyncState::Pushed, None, None, &now)?;
                 }
             }
-            let notice =
-                log_observation(&mut store, env.content_id, &check, &clock::now_rfc3339())?;
-            (check, notice)
+            let now = clock::now_rfc3339();
+            let mut flags = integrity::reimport(
+                &mut store,
+                env.sealer,
+                env.content_id,
+                check.remote_snapshot.as_deref(),
+                &now,
+            )?;
+            let (notice, raised) =
+                log_observation(&mut store, env.sealer, env.content_id, &check, &now)?;
+            flags.extend(raised);
+            (check, (notice, flags))
         };
 
         progress(SubmitProgress::Preparing);
         let restore_of = match check.state {
-            RemoteState::ExternalModification { .. } | RemoteState::HistoryRewritten => {
+            RemoteState::ExternalModification { .. }
+            | RemoteState::HistoryRewritten
+            | RemoteState::DatabaseRolledBack { .. } => {
                 check.record.as_ref().map(|r| r.commit_sha.clone())
             }
             _ => None,
@@ -418,6 +510,7 @@ pub fn submit(
             commit_url: format!("{}/commit/{}", env.fork.html_url, commit_sha),
             record: Box::new(confirmed),
             notice,
+            new_flags,
         });
     }
     let e = AppError::new(

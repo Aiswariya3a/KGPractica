@@ -27,8 +27,15 @@ export function AchievementsScreen({ contentId }: { contentId: string }) {
     <>
       <h1>Achievements</h1>
       <p className="muted">
-        {progress.data.xp} XP · {earned.length} of {progress.data.achievements.length} badges.
-        Badges are never taken away, and taking a break never resets anything.
+        {progress.data.xp} XP
+        {progress.data.frozen_xp > 0 && (
+          <>
+            {" "}
+            (<s>{progress.data.frozen_xp} XP</s> frozen)
+          </>
+        )}{" "}
+        · {earned.length} of {progress.data.achievements.length} badges. Badges are never taken
+        away, and taking a break never resets anything.
       </p>
       <section aria-labelledby="earned-title">
         <h2 id="earned-title">Earned</h2>
