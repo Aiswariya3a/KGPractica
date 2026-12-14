@@ -29,6 +29,8 @@ pub enum ErrorCode {
     Unsupported,
     /// A download failed its signature or hash check and was discarded.
     VerificationFailed,
+    /// GitHub is not connected, or the sign-in is no longer valid.
+    NotConnected,
 }
 
 /// Every code, for the frontend parity test.
@@ -47,6 +49,7 @@ pub const ALL_ERROR_CODES: &[ErrorCode] = &[
     ErrorCode::ContentInvalid,
     ErrorCode::Unsupported,
     ErrorCode::VerificationFailed,
+    ErrorCode::NotConnected,
 ];
 
 /// The error shape the webview receives.
@@ -129,10 +132,11 @@ mod tests {
                 | ErrorCode::StorageUnavailable
                 | ErrorCode::ContentInvalid
                 | ErrorCode::Unsupported
-                | ErrorCode::VerificationFailed => {}
+                | ErrorCode::VerificationFailed
+                | ErrorCode::NotConnected => {}
             }
         }
-        assert_eq!(ALL_ERROR_CODES.len(), 14);
+        assert_eq!(ALL_ERROR_CODES.len(), 15);
     }
 
     #[test]

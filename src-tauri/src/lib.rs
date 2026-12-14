@@ -59,6 +59,12 @@ pub fn run() {
             commands::progress::finish_assessment,
             commands::progress::get_accommodation,
             commands::progress::set_accommodation,
+            commands::github::github_status,
+            commands::github::github_sign_in_start,
+            commands::github::github_sign_in_poll,
+            commands::github::github_disconnect,
+            commands::github::get_fork,
+            commands::github::link_fork,
         ])
         .run(tauri::generate_context!())
         .expect("error while running KGPractica");

@@ -1,11 +1,33 @@
 import { NavLink, Navigate, Route, Routes } from "react-router";
 import type { CourseList } from "../../ipc/bindings/CourseList";
 import type { InstalledCourse } from "../../ipc/bindings/InstalledCourse";
-import { StateView } from "../../ui/components/StateView";
 import { LearningPathScreen } from "../lesson/LearningPathScreen";
 import { LessonScreen } from "../lesson/LessonScreen";
 import { PracticeScreen } from "../practice/PracticeScreen";
 import { HomeScreen } from "./HomeScreen";
+import { SubmissionsScreen } from "../submissions/SubmissionsScreen";
+import type { GitHubServices } from "../submissions/SubmissionsScreen";
+import {
+  getFork,
+  githubDisconnect,
+  githubSignInPoll,
+  githubSignInStart,
+  githubStatus,
+  linkFork,
+  openExternalUrl,
+} from "../../ipc/commands";
+
+const GITHUB_SERVICES: GitHubServices = {
+  status: githubStatus,
+  start: githubSignInStart,
+  poll: githubSignInPoll,
+  disconnect: githubDisconnect,
+  getFork,
+  linkFork,
+  // Rust checks every address before opening the system browser.
+  openUrl: openExternalUrl,
+  copy: (text) => navigator.clipboard.writeText(text),
+};
 import { AchievementsScreen } from "../progress/AchievementsScreen";
 import { AssessmentScreen } from "../assessment/AssessmentScreen";
 import { SettingsScreen } from "./SettingsScreen";
@@ -17,14 +39,6 @@ const SECTIONS = [
   { path: "/submissions", label: "Submissions" },
   { path: "/settings", label: "Settings" },
 ] as const;
-
-function NotYet({ title }: { title: string }) {
-  return (
-    <StateView kind="empty" title={title}>
-      <p>This part of the app is still being built. Your course is installed and ready for it.</p>
-    </StateView>
-  );
-}
 
 /** Primary navigation (DESIGN §3). */
 export function Shell({
@@ -70,7 +84,10 @@ export function Shell({
             path="/assessment/:moduleId"
             element={<AssessmentScreen key={course.content_id} contentId={course.content_id} />}
           />
-          <Route path="/submissions" element={<NotYet title="Submissions" />} />
+          <Route
+            path="/submissions"
+            element={<SubmissionsScreen contentId={course.content_id} services={GITHUB_SERVICES} />}
+          />
           <Route
             path="/settings"
             element={

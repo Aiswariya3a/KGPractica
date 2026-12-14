@@ -41,6 +41,8 @@ ruzstd = "0.9.1"
 sha2 = "0.11.3"
 base64 = "0.23.1"
 semver = "1.0.28"
+# GitHub token in the platform credential store (ARCHITECTURE §9).
+keyring = "4.2.0"
 tauri = { version = "2.13.1", features = [] }
 serde.workspace = true
 serde_json.workspace = true

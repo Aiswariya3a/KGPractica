@@ -1155,3 +1155,18 @@ tr.changed,
 .module-state p {
   margin: var(--space-1) 0;
 }
+
+/* GitHub sign-in */
+.device-code {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  background: var(--color-surface);
+}
+.code-big {
+  font-family: var(--font-mono);
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  margin-left: var(--space-2);
+}

@@ -279,6 +279,31 @@ impl Git {
         self.run(Subcommand::Clone, cmd, CLONE_TIMEOUT).map(|_| ())
     }
 
+    /// Full clone of one branch (the learner's fork, ADR-0011) into `dest`, which must not exist.
+    /// History is kept so submissions can be checked against earlier commits (ADR-0009).
+    pub fn clone_branch(
+        &self,
+        remote: &Remote,
+        branch: &RefName,
+        dest: &Path,
+    ) -> Result<(), GitError> {
+        if dest.exists() {
+            return Err(GitError::Io("the destination already exists".into()));
+        }
+        let mut cmd = self.command(Subcommand::Clone, None, remote.is_local());
+        cmd.args([
+            "--single-branch",
+            "--no-tags",
+            "--no-recurse-submodules",
+            "--branch",
+        ])
+        .arg(branch.as_str())
+        .arg("--")
+        .arg(remote.url())
+        .arg(dest);
+        self.run(Subcommand::Clone, cmd, CLONE_TIMEOUT).map(|_| ())
+    }
+
     /// Full commit ID of `HEAD` in `repo`.
     pub fn head_commit(&self, repo: &Path) -> Result<String, GitError> {
         let mut cmd = self.command(Subcommand::RevParse, Some(repo), false);

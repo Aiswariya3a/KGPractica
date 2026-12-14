@@ -1,0 +1,189 @@
+//! GitHub commands (ARCHITECTURE §9). The token never leaves Rust.
+
+use serde::Serialize;
+use tauri::State;
+use tauri::ipc::Channel;
+use ts_rs::TS;
+
+use kgpractica_store::forks::ForkRecord;
+
+use crate::error::{AppError, AppResult, ErrorCode};
+use crate::services::fork::{self, LinkProgress, LinkRequest};
+use crate::services::github::{
+    self, Account, DeviceStart, GitHubConfig, HttpGitHub, Poll, not_configured, not_connected,
+};
+use crate::state::AppState;
+
+const LOGIN_KEY: &str = "github_login";
+const ID_KEY: &str = "github_id";
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct GitHubStatus {
+    /// Whether this build can sign in to GitHub.
+    pub configured: bool,
+    /// False when the sign-in only lasts for this session (no credential store).
+    pub persistent: bool,
+    pub account: Option<Account>,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(tag = "status", rename_all = "snake_case")]
+#[ts(export)]
+pub enum SignInPoll {
+    Pending { interval: u32 },
+    Connected { account: Account },
+    Expired,
+    Denied,
+}
+
+async fn blocking<T: Send + 'static>(
+    f: impl FnOnce() -> AppResult<T> + Send + 'static,
+) -> AppResult<T> {
+    tauri::async_runtime::spawn_blocking(f)
+        .await
+        .map_err(|_| AppError::new(ErrorCode::Internal, "the operation was interrupted"))?
+}
+
+fn account(state: &AppState) -> AppResult<Option<Account>> {
+    if state.github.tokens.get().is_none() {
+        return Ok(None);
+    }
+    let store = state.store()?;
+    let login = store.setting(LOGIN_KEY)?.filter(|l| !l.is_empty());
+    let id = store.setting(ID_KEY)?.and_then(|i| i.parse().ok());
+    Ok(login.zip(id).map(|(login, id)| Account { login, id }))
+}
+
+/// Offline: whether GitHub is set up and who is signed in.
+#[tauri::command]
+pub fn github_status(state: State<'_, AppState>) -> AppResult<GitHubStatus> {
+    Ok(GitHubStatus {
+        configured: GitHubConfig::from_build().is_some(),
+        persistent: state.github.tokens.persistent(),
+        account: account(state.inner())?,
+    })
+}
+
+/// Starts the device flow; the learner approves the code on github.com.
+#[tauri::command]
+pub async fn github_sign_in_start(state: State<'_, AppState>) -> AppResult<DeviceStart> {
+    let state = state.inner().clone();
+    blocking(move || {
+        let config = GitHubConfig::from_build().ok_or_else(not_configured)?;
+        let (start, pending) = github::start_sign_in(&HttpGitHub::new()?, &config)?;
+        if let Ok(mut slot) = state.github.pending.lock() {
+            *slot = Some(pending);
+        }
+        Ok(start)
+    })
+    .await
+}
+
+/// Checks once whether the learner approved the sign-in.
+#[tauri::command]
+pub async fn github_sign_in_poll(state: State<'_, AppState>) -> AppResult<SignInPoll> {
+    let state = state.inner().clone();
+    blocking(move || {
+        let config = GitHubConfig::from_build().ok_or_else(not_configured)?;
+        let pending = state
+            .github
+            .pending
+            .lock()
+            .ok()
+            .and_then(|p| p.clone())
+            .ok_or_else(|| {
+                AppError::new(ErrorCode::InvalidArgument, "no sign-in is in progress")
+            })?;
+        let http = HttpGitHub::new()?;
+        let clear = || {
+            if let Ok(mut slot) = state.github.pending.lock() {
+                *slot = None;
+            }
+        };
+        Ok(match github::poll_sign_in(&http, &config, &pending)? {
+            Poll::Pending => SignInPoll::Pending {
+                interval: pending.interval,
+            },
+            Poll::SlowDown(interval) => {
+                if let Ok(mut slot) = state.github.pending.lock()
+                    && let Some(p) = slot.as_mut()
+                {
+                    p.interval = interval;
+                }
+                SignInPoll::Pending { interval }
+            }
+            Poll::Expired => {
+                clear();
+                SignInPoll::Expired
+            }
+            Poll::Denied => {
+                clear();
+                SignInPoll::Denied
+            }
+            Poll::Token(token) => {
+                clear();
+                let account = github::current_user(&http, &token)?;
+                state.github.tokens.set(&token)?;
+                let store = state.store()?;
+                store.set_setting(LOGIN_KEY, &account.login)?;
+                store.set_setting(ID_KEY, &account.id.to_string())?;
+                SignInPoll::Connected { account }
+            }
+        })
+    })
+    .await
+}
+
+/// Forgets the token on this computer. Revoking the app's access is done on github.com.
+#[tauri::command]
+pub fn github_disconnect(state: State<'_, AppState>) -> AppResult<()> {
+    state.github.tokens.delete()?;
+    let store = state.store()?;
+    store.set_setting(LOGIN_KEY, "")?;
+    store.set_setting(ID_KEY, "")?;
+    Ok(())
+}
+
+/// The course's linked fork, offline.
+#[tauri::command]
+pub fn get_fork(state: State<'_, AppState>, content_id: String) -> AppResult<Option<ForkRecord>> {
+    Ok(state.store()?.fork(&content_id)?)
+}
+
+/// Finds or creates the learner's fork and clones it (network).
+#[tauri::command]
+pub async fn link_fork(
+    state: State<'_, AppState>,
+    content_id: String,
+    on_progress: Channel<LinkProgress>,
+) -> AppResult<ForkRecord> {
+    let state = state.inner().clone();
+    blocking(move || {
+        let token = state.github.tokens.get().ok_or_else(not_connected)?;
+        let account = account(&state)?.ok_or_else(not_connected)?;
+        let result = fork::link_fork(
+            &HttpGitHub::new()?,
+            &*state.store()?,
+            &state.git,
+            (&state.paths.courses_dir, &state.paths.staging_dir),
+            LinkRequest {
+                content_id: &content_id,
+                token: &token,
+                account: &account,
+                clone_from: None,
+            },
+            &mut |p| {
+                let _ = on_progress.send(p);
+            },
+        );
+        // A revoked token is forgotten so the learner is asked to connect again.
+        if let Err(e) = &result
+            && e.code == ErrorCode::NotConnected
+        {
+            let _ = state.github.tokens.delete();
+        }
+        result
+    })
+    .await
+}

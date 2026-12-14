@@ -4,6 +4,7 @@
 
 pub mod activities;
 pub mod app;
+pub mod github;
 pub mod lessons;
 pub mod progress;
 pub mod runtimes;
@@ -40,6 +41,12 @@ pub const REGISTERED_COMMANDS: &[&str] = &[
     "finish_assessment",
     "get_accommodation",
     "set_accommodation",
+    "github_status",
+    "github_sign_in_start",
+    "github_sign_in_poll",
+    "github_disconnect",
+    "get_fork",
+    "link_fork",
 ];
 
 #[cfg(test)]

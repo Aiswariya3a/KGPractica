@@ -34,6 +34,12 @@
     "allow-review-assessment-answer",
     "allow-finish-assessment",
     "allow-get-accommodation",
-    "allow-set-accommodation"
+    "allow-set-accommodation",
+    "allow-github-status",
+    "allow-github-sign-in-start",
+    "allow-github-sign-in-poll",
+    "allow-github-disconnect",
+    "allow-get-fork",
+    "allow-link-fork"
   ]
 }

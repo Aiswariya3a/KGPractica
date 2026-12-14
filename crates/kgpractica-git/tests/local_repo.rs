@@ -151,3 +151,26 @@ fn repository_config_cannot_run_commands() {
         "core.fsmonitor from the repository config was executed"
     );
 }
+
+#[test]
+fn clone_branch_keeps_full_history() {
+    let tmp = tempfile::tempdir().unwrap();
+    let src = source_repo(tmp.path());
+    let g = git(tmp.path());
+    let remote = Remote::parse(&format!("local:{}", src.display())).unwrap();
+    let dest = tmp.path().join("fork");
+    g.clone_branch(&remote, &RefName::parse("main").unwrap(), &dest)
+        .unwrap();
+    assert!(dest.join("lesson.md").is_file());
+    // Both commits are present (not shallow).
+    let out = Command::new("git")
+        .args(["rev-list", "--count", "HEAD"])
+        .current_dir(&dest)
+        .output()
+        .unwrap();
+    assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "2");
+    assert!(matches!(
+        g.clone_branch(&remote, &RefName::parse("main").unwrap(), &dest),
+        Err(GitError::Io(_))
+    ));
+}

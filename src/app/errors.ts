@@ -15,6 +15,8 @@ export function describeError(error: AppError): string {
       return "Git isn't installed. Install Git, then check again.";
     case "git_too_old":
       return "Your Git is too old. Update Git, then check again.";
+    case "not_connected":
+      return `${error.message} Use “Connect GitHub” on the Submissions page.`;
     case "verification_failed":
       return `${error.message} Nothing was installed. Try again later; if it keeps failing, tell your trainer.`;
     case "unsupported":

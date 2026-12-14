@@ -51,6 +51,7 @@ These are set as environment variables when building a release. None of them is 
 |---|---|
 | `KGPRACTICA_RUNTIME_PACK_INDEX_URL` | The signed index of on-demand runtime packs, e.g. `https://github.com/<owner>/<repo>/releases/download/runtime-packs/runtime-packs.json`. |
 | `KGPRACTICA_RUNTIME_PACK_PUBLIC_KEY` | Base64 Ed25519 public key that signs that index. |
+| `KGPRACTICA_GITHUB_CLIENT_ID` | The public client id of KGPractica's GitHub OAuth App, with the device flow enabled. The device flow needs no client secret, and none is ever included in the app. Without it, GitHub sign-in shows as not set up. |
 
 Without both, the app works but shows "C runtime downloads are not set up in this build".
 

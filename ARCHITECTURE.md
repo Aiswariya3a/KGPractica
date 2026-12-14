@@ -436,6 +436,26 @@ Use an OAuth flow suitable for installed desktop apps (for example, GitHub Devic
 5. App configures `origin` and `upstream`.
 6. App records the local installation and initial commit.
 
+### Implementation (v1): sign-in and fork
+
+- **Device flow** (`src-tauri/src/services/github.rs`):
+  - Uses the OAuth App's public client id, a build setting (`KGPRACTICA_GITHUB_CLIENT_ID`). There is no client secret. Without the setting, the app says sign-in is not set up and still works offline.
+  - The learner gets a code; Copy and "Open GitHub" help them enter it. The app checks at GitHub's interval, slowing down when asked. Expired and denied sign-ins are explained.
+  - GitHub's verification page must be on `https://github.com/`.
+  - Scope is `public_repo` only.
+- **Token:**
+  - Stored with `keyring` in Windows Credential Manager, macOS Keychain or Secret Service. Without a store it is kept in memory for the session, and the UI says so.
+  - It never leaves Rust: commands return only the account (login and id, kept in settings). It is never written to SQLite, logs or any repository.
+  - Disconnect forgets it on this computer and explains how to revoke access on github.com.
+  - A token GitHub rejects (401) is forgotten, and the learner is asked to connect again.
+- **Requests** go over HTTPS to `github.com` and `api.github.com` only, without following redirects, with a 1 MiB response cap and a generic user agent.
+- **Fork** (`services/fork.rs`, ADR-0004, ADR-0011):
+  - Before creating anything, the Submissions screen shows the destination `github.com/<login>/<repo>`, branch `main`, **public** visibility, and that only `submissions/` is ever written.
+  - The app reuses `<login>/<repo>` if it is a fork of the course. It refuses a same-named repository that isn't, explaining what to do. Otherwise it creates the fork with `default_branch_only` and waits until GitHub reports it.
+  - It clones the default branch with full history into `courses/<id>/fork` through the allowlisted runner's `clone_branch`.
+  - An existing clone is never replaced, because it may hold unpushed submission commits.
+  - The link is recorded in `forks` (migration 0003; updated, never deleted).
+
 ### Manual submission
 
 1. Fetch the fork and run the integrity check against the latest `submission_records` row (ADR-0009): compare the `submissions/` tree ID and confirm the recorded commit is still in the remote history.

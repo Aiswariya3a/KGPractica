@@ -25,6 +25,11 @@ import type { AssessmentView } from "./bindings/AssessmentView";
 import type { CourseProgress } from "./bindings/CourseProgress";
 import type { SavedAnswer } from "./bindings/SavedAnswer";
 import type { SessionView } from "./bindings/SessionView";
+import type { DeviceStart } from "./bindings/DeviceStart";
+import type { ForkRecord } from "./bindings/ForkRecord";
+import type { GitHubStatus } from "./bindings/GitHubStatus";
+import type { LinkProgress } from "./bindings/LinkProgress";
+import type { SignInPoll } from "./bindings/SignInPoll";
 
 export const COMMAND_NAMES = [
   "get_app_info",
@@ -56,6 +61,12 @@ export const COMMAND_NAMES = [
   "finish_assessment",
   "get_accommodation",
   "set_accommodation",
+  "github_status",
+  "github_sign_in_start",
+  "github_sign_in_poll",
+  "github_disconnect",
+  "get_fork",
+  "link_fork",
 ] as const;
 export type CommandName = (typeof COMMAND_NAMES)[number];
 
@@ -76,6 +87,7 @@ const ERROR_CODES: Record<ErrorCode, true> = {
   content_invalid: true,
   unsupported: true,
   verification_failed: true,
+  not_connected: true,
 };
 
 function isErrorCode(value: string): value is ErrorCode {
@@ -315,4 +327,36 @@ export function getAccommodation(): Promise<Accommodation> {
 
 export async function setAccommodation(value: Accommodation): Promise<void> {
   await call<unknown>("set_accommodation", { value });
+}
+
+/** Offline: whether GitHub sign-in is set up and who is signed in. Never returns the token. */
+export function githubStatus(): Promise<GitHubStatus> {
+  return call<GitHubStatus>("github_status");
+}
+
+/** Starts GitHub's device sign-in: the learner enters the code on github.com. */
+export function githubSignInStart(): Promise<DeviceStart> {
+  return call<DeviceStart>("github_sign_in_start");
+}
+
+export function githubSignInPoll(): Promise<SignInPoll> {
+  return call<SignInPoll>("github_sign_in_poll");
+}
+
+export async function githubDisconnect(): Promise<void> {
+  await call<unknown>("github_disconnect");
+}
+
+export function getFork(contentId: string): Promise<ForkRecord | null> {
+  return call<ForkRecord | null>("get_fork", { contentId });
+}
+
+/** Finds or creates the learner's public fork of the course and clones it. */
+export function linkFork(
+  contentId: string,
+  onProgress: (p: LinkProgress) => void,
+): Promise<ForkRecord> {
+  const channel = new Channel<LinkProgress>();
+  channel.onmessage = onProgress;
+  return call<ForkRecord>("link_fork", { contentId, onProgress: channel });
 }
