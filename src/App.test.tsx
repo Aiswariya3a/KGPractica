@@ -88,7 +88,7 @@ describe("Welcome", () => {
     await userEvent.click(screen.getByRole("button", { name: "Download and open" }));
 
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Python Basics" }),
+      await screen.findByRole("heading", { level: 2, name: "Python Basics" }),
     ).toBeInTheDocument();
     expect(seen[0]).toEqual({ url: PREVIEW.url });
     expect(seen[1]).toMatchObject({ url: PREVIEW.url, refName: "v1.0.0" });
@@ -177,11 +177,12 @@ describe("Shell", () => {
       get_app_info: () => APP_INFO,
     });
     const { container } = renderApp();
-    expect(await screen.findByRole("heading", { level: 1, name: "SQL Intro" })).toBeInTheDocument();
+    // Home: the active course is the one to continue.
+    expect(await screen.findByRole("heading", { level: 2, name: "SQL Intro" })).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "Main" });
     expect(within(nav).getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
 
-    within(nav).getByRole("link", { name: "Settings" }).focus();
+    screen.getByRole("link", { name: "Settings" }).focus();
     await userEvent.keyboard("{Enter}");
     expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Switch to Python Basics" })).toBeInTheDocument();
@@ -205,7 +206,7 @@ describe("Shell", () => {
     expect(await screen.findByText("Current")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("link", { name: "Home" }));
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Python Basics" }),
+      await screen.findByRole("heading", { level: 2, name: "Python Basics" }),
     ).toBeInTheDocument();
   });
 
@@ -227,7 +228,7 @@ describe("Shell", () => {
     broken = false;
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Python Basics" }),
+      await screen.findByRole("heading", { level: 2, name: "Python Basics" }),
     ).toBeInTheDocument();
   });
 });

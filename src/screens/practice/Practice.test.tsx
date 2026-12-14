@@ -128,8 +128,8 @@ function setup(overrides: Record<string, Handler> = {}) {
 describe("Practice", () => {
   it("opens from the lesson at the first unpassed activity and tracks progress", async () => {
     const { calls, container } = setup();
-    await userEvent.click(await screen.findByRole("link", { name: "Learning path" }));
-    await userEvent.click(await screen.findByRole("link", { name: "Open lesson: Values" }));
+    await userEvent.click(await screen.findByRole("link", { name: "Course" }));
+    await userEvent.click(await screen.findByRole("link", { name: /^Lesson: Values/ }));
     await userEvent.click(await screen.findByRole("link", { name: "Start practice" }));
 
     expect(await screen.findByRole("heading", { name: "Types" })).toBeInTheDocument();
@@ -168,8 +168,8 @@ describe("Practice", () => {
         };
       },
     });
-    await userEvent.click(await screen.findByRole("link", { name: "Learning path" }));
-    await userEvent.click(await screen.findByRole("link", { name: "Practice: Values" }));
+    await userEvent.click(await screen.findByRole("link", { name: "Course" }));
+    await userEvent.click(await screen.findByRole("link", { name: /^Practice: Values/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent("no longer pass validation");
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });

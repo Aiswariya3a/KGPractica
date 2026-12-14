@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { activityRegistry } from "../../activities";
 import { ActivityHost } from "../../activities/ActivityHost";
 import { describeError } from "../../app/errors";
+import { routes } from "../../app/routes";
 import type { ActivityProgress } from "../../ipc/bindings/ActivityProgress";
 import type { ActivityView } from "../../ipc/bindings/ActivityView";
 import type { AppError } from "../../ipc/bindings/AppError";
@@ -89,7 +90,7 @@ export function PracticeScreen({ contentId }: { contentId: string }) {
       lessonFiles: Object.fromEntries(
         (outline.data?.modules ?? []).map((m) => [m.id, m.lesson_file]),
       ),
-      onOpenModule: (id: string) => void navigate(`/lesson/${id}`),
+      onOpenModule: (id: string) => void navigate(routes.lesson(id)),
     }),
     [contentId, moduleId, outline.data, navigate],
   );
@@ -115,8 +116,8 @@ export function PracticeScreen({ contentId }: { contentId: string }) {
         actions={
           <>
             <Button onClick={() => void activities.refetch()}>Try again</Button>
-            <Link className="btn btn-ghost" to="/path">
-              Back to the learning path
+            <Link className="btn btn-ghost" to={routes.course}>
+              Back to the course
             </Link>
           </>
         }
@@ -197,7 +198,7 @@ function PracticeView({
       </nav>
       <div className="practice-main">
         <p className="muted">
-          <Link to={`/lesson/${moduleId}`}>{data.module_title}</Link> / Activity {index + 1} of{" "}
+          <Link to={routes.lesson(moduleId)}>{data.module_title}</Link> / Activity {index + 1} of{" "}
           {list.length}
         </p>
         <LessonContext.Provider value={context}>

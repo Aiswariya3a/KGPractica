@@ -64,20 +64,21 @@ function setup(overrides: Record<string, (args: Record<string, unknown>) => unkn
   return render(<App client={client} />);
 }
 
-describe("Learning path and lessons", () => {
+describe("Course overview and lessons", () => {
   it("lists modules in order and opens a lesson", async () => {
     const { container } = setup();
-    await userEvent.click(await screen.findByRole("link", { name: "Learning path" }));
+    await userEvent.click(await screen.findByRole("link", { name: "Course" }));
     const items = await screen.findAllByRole("listitem");
-    const modules = items.filter((li) => li.classList.contains("card"));
+    const modules = items.filter((li) => li.classList.contains("module-card"));
     expect(modules.map((li) => within(li).getByRole("heading").textContent)).toEqual([
-      "Module 1: Values",
-      "Module 2: Loops",
+      "Values",
+      "Loops",
     ]);
+    expect(modules[0]).toHaveTextContent("Module 1");
     expect(modules[1]).toHaveTextContent("Builds on: Values");
     expect((await axe(container)).violations).toEqual([]);
 
-    await userEvent.click(screen.getByRole("link", { name: "Open lesson: Values" }));
+    await userEvent.click(screen.getByRole("link", { name: /^Lesson: Values/ }));
     expect(await screen.findByRole("heading", { level: 1, name: "Values" })).toBeInTheDocument();
     const toc = screen.getByRole("navigation", { name: "On this page" });
     const tocLinks = within(toc).getAllByRole("link");
@@ -107,13 +108,13 @@ describe("Learning path and lessons", () => {
         };
       },
     });
-    await userEvent.click(await screen.findByRole("link", { name: "Learning path" }));
-    await userEvent.click(await screen.findByRole("link", { name: "Open lesson: Loops" }));
+    await userEvent.click(await screen.findByRole("link", { name: "Course" }));
+    await userEvent.click(await screen.findByRole("link", { name: /^Lesson: Loops/ }));
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("no longer pass validation");
-    await userEvent.click(within(alert).getByRole("link", { name: "Back to the learning path" }));
+    await userEvent.click(within(alert).getByRole("link", { name: "Back to the course" }));
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Learning path" }),
+      await screen.findByRole("heading", { level: 1, name: "Python Basics" }),
     ).toBeInTheDocument();
   });
 
@@ -125,12 +126,12 @@ describe("Learning path and lessons", () => {
         return OUTLINE;
       },
     });
-    await userEvent.click(await screen.findByRole("link", { name: "Learning path" }));
+    await userEvent.click(await screen.findByRole("link", { name: "Course" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("disk error");
     fail = false;
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Learning path" }),
+      await screen.findByRole("heading", { level: 1, name: "Python Basics" }),
     ).toBeInTheDocument();
   });
 });

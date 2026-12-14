@@ -8,7 +8,7 @@ import { axe } from "vitest-axe";
 import type { CourseProgress } from "../../ipc/bindings/CourseProgress";
 import type { ModuleProgress } from "../../ipc/bindings/ModuleProgress";
 import { course, mockCommands } from "../../test/ipc";
-import { LearningPathScreen } from "../lesson/LearningPathScreen";
+import { CourseScreen } from "../course/CourseScreen";
 import { AccommodationSetting } from "../shell/AccommodationSetting";
 import { HomeScreen } from "../shell/HomeScreen";
 import { AchievementsScreen } from "./AchievementsScreen";
@@ -79,6 +79,24 @@ function progress(extra: Partial<CourseProgress> = {}): CourseProgress {
   };
 }
 
+const OUTLINE = {
+  content_id: "python-basics",
+  title: "Python Basics",
+  description: "Learn Python from zero.",
+  modules: ["m1", "m2", "m3"].map((id, i) => ({
+    id,
+    title: ["Values", "Loops", "Functions"][i] ?? id,
+    description: "",
+    order: i + 1,
+    estimated_minutes: 20,
+    difficulty: "beginner",
+    learning_objectives: [],
+    prerequisites: i === 2 ? ["m2"] : [],
+    activity_count: 3,
+    lesson_file: `modules/${id}/lesson.md`,
+  })),
+};
+
 function wrap(children: ReactNode) {
   return render(
     <QueryClientProvider
@@ -91,14 +109,22 @@ function wrap(children: ReactNode) {
 
 describe("Home", () => {
   it("suggests the next step and summarizes progress", async () => {
-    mockCommands({ get_course_progress: () => progress() });
+    mockCommands({
+      get_course_progress: () => progress(),
+      get_course_outline: () => OUTLINE,
+    });
     const { container } = wrap(<HomeScreen course={course()} />);
     expect(await screen.findByText(/required activity left/)).toHaveTextContent(
       "Next: practise Loops (1 required activity left).",
     );
     expect(screen.getByRole("link", { name: "Continue practice" })).toHaveAttribute(
       "href",
-      "/practice/m2",
+      "/learn/m2/practice",
+    );
+    // m1: 3 activities + checkpoint, complete; m2: 0 of 4; m3: 0 of 4 → 4 of 12.
+    expect(screen.getAllByRole("progressbar", { name: "Course progress" })[0]).toHaveAttribute(
+      "aria-valuenow",
+      "33",
     );
     expect(screen.getByText("1 of 3")).toBeInTheDocument();
     expect(screen.getByText("120")).toBeInTheDocument();
@@ -110,20 +136,26 @@ describe("Home", () => {
   });
 
   it.each([
-    [{ kind: "lesson", module_id: "m1", title: "Values" }, "Open the lesson", "/lesson/m1"],
+    [{ kind: "lesson", module_id: "m1", title: "Values" }, "Open the lesson", "/learn/m1"],
     [
       { kind: "assessment", module_id: "m2", title: "Loops" },
-      "Go to the assessment",
-      "/assessment/m2",
+      "Go to the checkpoint",
+      "/learn/m2/quiz",
     ],
   ] as const)("links the %o step", async (next, label, href) => {
-    mockCommands({ get_course_progress: () => progress({ next }) });
+    mockCommands({
+      get_course_progress: () => progress({ next }),
+      get_course_outline: () => OUTLINE,
+    });
     wrap(<HomeScreen course={course()} />);
     expect(await screen.findByRole("link", { name: label })).toHaveAttribute("href", href);
   });
 
   it("celebrates a finished course and explains failures", async () => {
-    mockCommands({ get_course_progress: () => progress({ next: { kind: "done" } }) });
+    mockCommands({
+      get_course_progress: () => progress({ next: { kind: "done" } }),
+      get_course_outline: () => OUTLINE,
+    });
     const { unmount } = wrap(<HomeScreen course={course()} />);
     expect(await screen.findByText(/completed every module/)).toBeInTheDocument();
     unmount();
@@ -131,6 +163,7 @@ describe("Home", () => {
       get_course_progress: () => {
         throw { code: "storage_unavailable", message: "The progress database could not be opened" };
       },
+      get_course_outline: () => OUTLINE,
     });
     wrap(<HomeScreen course={course()} />);
     expect(await screen.findByRole("alert")).toHaveTextContent("could not be opened");
@@ -140,6 +173,7 @@ describe("Home", () => {
 describe("Home integrity record", () => {
   it("shows a permanent banner and frozen XP struck through", async () => {
     mockCommands({
+      get_course_outline: () => OUTLINE,
       get_course_progress: () =>
         progress({
           xp: 80,
@@ -170,7 +204,7 @@ describe("Home integrity record", () => {
   });
 
   it("shows no banner for a clean course", async () => {
-    mockCommands({ get_course_progress: () => progress() });
+    mockCommands({ get_course_progress: () => progress(), get_course_outline: () => OUTLINE });
     wrap(<HomeScreen course={course()} />);
     await screen.findByText("Your progress");
     expect(screen.queryByRole("region", { name: "Integrity record" })).toBeNull();
@@ -191,47 +225,82 @@ describe("Achievements", () => {
   });
 });
 
-describe("Learning path states", () => {
-  it("shows each module's state in words and what a locked module waits for", async () => {
-    const outline = {
-      content_id: "python-basics",
-      title: "Python Basics",
-      description: "",
-      modules: ["m1", "m2", "m3"].map((id, i) => ({
-        id,
-        title: ["Values", "Loops", "Functions"][i] ?? id,
-        description: "",
-        order: i + 1,
-        estimated_minutes: 20,
-        difficulty: "beginner",
-        learning_objectives: [],
-        prerequisites: i === 2 ? ["m2"] : [],
-        activity_count: 3,
-        lesson_file: `modules/${id}/lesson.md`,
-      })),
-    };
-    mockCommands({ get_course_outline: () => outline, get_course_progress: () => progress() });
-    const { container } = wrap(<LearningPathScreen contentId="python-basics" />);
-    const cards = await screen.findAllByRole("listitem");
+describe("Home course grid", () => {
+  it("shows every course as a card and switches or adds courses", async () => {
+    mockCommands({
+      get_course_progress: () => progress(),
+      get_course_outline: () => OUTLINE,
+      github_status: () => ({
+        configured: true,
+        persistent: true,
+        account: { login: "asha", id: 7 },
+      }),
+    });
+    const onSelect = vi.fn();
+    const onAdd = vi.fn();
+    const { container } = wrap(
+      <HomeScreen
+        course={course()}
+        courses={{
+          courses: [course(), course("sql-basics", "SQL Basics")],
+          active: "python-basics",
+        }}
+        onSelectCourse={onSelect}
+        onAddCourse={onAdd}
+      />,
+    );
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Welcome back, asha" }),
+    ).toBeInTheDocument();
+    const grid = screen.getByRole("region", { name: "My courses" });
+    expect(within(grid).getByRole("button", { name: "Python Basics" })).toBeInTheDocument();
+    expect(await within(grid).findAllByText(/3 modules/)).toHaveLength(2);
+    expect(within(grid).getByText("Current course")).toBeInTheDocument();
+    await userEvent.click(within(grid).getByRole("button", { name: "SQL Basics" }));
+    expect(onSelect).toHaveBeenCalledWith("sql-basics");
+    await userEvent.click(within(grid).getByRole("button", { name: /Add a course/ }));
+    expect(onAdd).toHaveBeenCalled();
+    expect((await axe(container)).violations).toEqual([]);
+  });
+});
+
+describe("Course overview", () => {
+  it("shows each module's state in words, its steps, and what a locked module waits for", async () => {
+    mockCommands({ get_course_outline: () => OUTLINE, get_course_progress: () => progress() });
+    const { container } = wrap(<CourseScreen course={course()} />);
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Python Basics" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Learn Python from zero.")).toBeInTheDocument();
+    const cards = (await screen.findAllByRole("listitem")).filter((li) =>
+      li.classList.contains("module-card"),
+    );
     const card = (title: string) =>
-      cards.find((c) =>
-        within(c).queryByRole("heading", { name: new RegExp(title) }),
-      ) as HTMLElement;
+      cards.find((c) => within(c).queryByRole("heading", { name: title })) as HTMLElement;
     await waitFor(() => expect(within(card("Values")).getByText("Mastered")).toBeInTheDocument());
-    expect(card("Values")).toHaveTextContent("Assessment: best 95% (needs 70%)");
+    expect(card("Values")).toHaveTextContent("Best 95% · pass mark 70%");
     expect(within(card("Loops")).getByText("In progress")).toBeInTheDocument();
     expect(card("Loops")).toHaveTextContent("0 of 1 required activity passed");
-    expect(within(card("Loops")).getByRole("link", { name: "Assessment: Loops" })).toHaveAttribute(
+    expect(within(card("Loops")).getByRole("link", { name: /^Checkpoint: Loops/ })).toHaveAttribute(
       "href",
-      "/assessment/m2",
+      "/learn/m2/quiz",
+    );
+    expect(within(card("Loops")).getByRole("link", { name: /^Practice: Loops/ })).toHaveAttribute(
+      "href",
+      "/learn/m2/practice",
     );
     const locked = card("Functions");
     expect(within(locked).getByText("Locked")).toBeInTheDocument();
     expect(locked).toHaveTextContent("Unlocks when you complete: Loops.");
+    expect(locked).toHaveTextContent("Builds on: Loops");
     expect(
-      within(locked).getByRole("link", { name: "Preview lesson: Functions" }),
-    ).toBeInTheDocument();
+      within(locked).getByRole("link", { name: /^Preview lesson: Functions/ }),
+    ).toHaveAttribute("href", "/learn/m3");
     expect(within(locked).queryByRole("link", { name: /Practice/ })).toBeNull();
+    expect(screen.getByRole("link", { name: "Resume" })).toHaveAttribute(
+      "href",
+      "/learn/m2/practice",
+    );
     expect((await axe(container)).violations).toEqual([]);
   });
 });

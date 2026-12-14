@@ -6,6 +6,7 @@ import { CoderServicesContext } from "../../activities/coder/services";
 import type { CoderServices } from "../../activities/coder/services";
 import { common, isObj, rubric } from "../../activities/guards";
 import { describeError } from "../../app/errors";
+import { routes } from "../../app/routes";
 import type { AppError } from "../../ipc/bindings/AppError";
 import type { AssessmentResult } from "../../ipc/bindings/AssessmentResult";
 import type { AssessmentView } from "../../ipc/bindings/AssessmentView";
@@ -507,7 +508,7 @@ function LessonContextFor({
       contentId,
       moduleId,
       lessonFiles: {},
-      onOpenModule: (id) => void navigate(`/lesson/${id}`),
+      onOpenModule: (id) => void navigate(routes.lesson(id)),
     }),
     [contentId, moduleId, navigate],
   );
@@ -589,8 +590,8 @@ function Result({
         </>
       )}
       <div className="btn-row">
-        <Link className="btn btn-primary" to="/path">
-          Back to the learning path
+        <Link className="btn btn-primary" to={routes.course}>
+          Back to the course
         </Link>
         {canRetake && <Button onClick={onRetake}>Try the assessment again</Button>}
       </div>
@@ -632,8 +633,8 @@ export function AssessmentScreen({ contentId }: { contentId: string }) {
         kind="error"
         title="The assessment could not be opened"
         actions={
-          <Link className="btn btn-ghost" to="/path">
-            Back to the learning path
+          <Link className="btn btn-ghost" to={routes.course}>
+            Back to the course
           </Link>
         }
       >
@@ -662,7 +663,7 @@ export function AssessmentScreen({ contentId }: { contentId: string }) {
   return (
     <>
       <p className="muted">
-        <Link to="/path">Learning path</Link> / Assessment
+        <Link to={routes.course}>Course</Link> / Assessment
       </p>
       <h1>{view.data.title}</h1>
       {error && (

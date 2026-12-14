@@ -6,6 +6,7 @@ import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 import { describeError } from "../../app/errors";
+import { routes } from "../../app/routes";
 import type { AppError } from "../../ipc/bindings/AppError";
 import type { Lesson } from "../../ipc/bindings/Lesson";
 import { getLesson } from "../../ipc/commands";
@@ -23,7 +24,7 @@ function scrollKey(contentId: string, moduleId: string) {
 
 /** The scrolling container of the shell, where the lesson's scroll position lives. */
 function scroller(el: HTMLElement | null): HTMLElement | null {
-  return el?.closest<HTMLElement>(".shell-main") ?? null;
+  return el?.closest<HTMLElement>(".app-main") ?? null;
 }
 
 export function LessonScreen({ contentId }: { contentId: string }) {
@@ -56,7 +57,7 @@ export function LessonScreen({ contentId }: { contentId: string }) {
       contentId,
       moduleId,
       lessonFiles,
-      onOpenModule: (id: string) => void navigate(`/lesson/${id}`),
+      onOpenModule: (id: string) => void navigate(routes.lesson(id)),
     };
   }, [lesson.data, outline.data, contentId, moduleId, navigate]);
 
@@ -83,8 +84,8 @@ export function LessonScreen({ contentId }: { contentId: string }) {
         actions={
           <>
             <Button onClick={() => void lesson.refetch()}>Try again</Button>
-            <Link className="btn btn-ghost" to="/path">
-              Back to the learning path
+            <Link className="btn btn-ghost" to={routes.course}>
+              Back to the course
             </Link>
           </>
         }
@@ -123,7 +124,7 @@ export function LessonScreen({ contentId }: { contentId: string }) {
       )}
       <article ref={articleRef} className="lesson" aria-labelledby="lesson-title">
         <p className="muted">
-          <Link to="/path">Learning path</Link> / Module {index + 1}
+          <Link to={routes.course}>Course</Link> / Module {index + 1}
         </p>
         <h1 id="lesson-title">{lesson.data.title}</h1>
         {context && (
@@ -134,21 +135,21 @@ export function LessonScreen({ contentId }: { contentId: string }) {
         {(modules[index]?.activity_count ?? 0) > 0 && (
           <section className="card practice-cta" aria-label="Practice">
             <p>Ready to practise what this lesson covered?</p>
-            <Link className="btn btn-primary" to={`/practice/${moduleId}`}>
+            <Link className="btn btn-primary" to={routes.practice(moduleId)}>
               Start practice
             </Link>
           </section>
         )}
         <nav className="lesson-pager" aria-label="Lessons">
           {previous ? (
-            <Link className="btn btn-secondary" to={`/lesson/${previous.id}`}>
+            <Link className="btn btn-secondary" to={routes.lesson(previous.id)}>
               ← Previous: {previous.title}
             </Link>
           ) : (
             <span />
           )}
           {next && (
-            <Link className="btn btn-primary" to={`/lesson/${next.id}`}>
+            <Link className="btn btn-primary" to={routes.lesson(next.id)}>
               Next: {next.title} →
             </Link>
           )}

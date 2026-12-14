@@ -4,8 +4,8 @@ const ICONS: Record<Tone, string> = {
   success: "✓",
   warning: "!",
   danger: "✕",
-  info: "i",
-  neutral: "•",
+  info: "●",
+  neutral: "○",
 };
 
 /** Status with an icon and text, never color alone (DESIGN §2). */

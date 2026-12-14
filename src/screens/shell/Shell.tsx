@@ -1,7 +1,9 @@
-import { NavLink, Navigate, Route, Routes } from "react-router";
+import { NavLink, Navigate, Route, Routes, useParams } from "react-router";
+import { routes } from "../../app/routes";
+import { BookIcon, HomeIcon, SaveIcon, SettingsIcon, TrophyIcon, UploadIcon } from "../../ui/icons";
+import { CourseScreen } from "../course/CourseScreen";
 import type { CourseList } from "../../ipc/bindings/CourseList";
 import type { InstalledCourse } from "../../ipc/bindings/InstalledCourse";
-import { LearningPathScreen } from "../lesson/LearningPathScreen";
 import { LessonScreen } from "../lesson/LessonScreen";
 import { PracticeScreen } from "../practice/PracticeScreen";
 import { HomeScreen } from "./HomeScreen";
@@ -43,14 +45,19 @@ import { useStartupUpdateCheck } from "./AppUpdates";
 import { APP_UPDATE_SERVICES } from "./appUpdateServices";
 
 const SECTIONS = [
-  { path: "/home", label: "Home" },
-  { path: "/path", label: "Learning path" },
-  { path: "/achievements", label: "Achievements" },
-  { path: "/submissions", label: "Submissions" },
-  { path: "/settings", label: "Settings" },
+  { path: routes.home, label: "Home", Icon: HomeIcon },
+  { path: routes.course, label: "Course", Icon: BookIcon },
+  { path: routes.achievements, label: "Achievements", Icon: TrophyIcon },
+  { path: routes.submissions, label: "Submissions", Icon: UploadIcon },
 ] as const;
 
-/** Primary navigation (DESIGN §3). */
+/** Old addresses (0.1.0) still work: they forward to the new ones. */
+function Forward({ to }: { to: (moduleId: string) => string }) {
+  const { moduleId = "" } = useParams();
+  return <Navigate to={to(moduleId)} replace />;
+}
+
+/** Primary navigation (DESIGN §3): a top bar, with the page below it. */
 export function Shell({
   course,
   courses,
@@ -63,45 +70,85 @@ export function Shell({
   onAddCourse: () => void;
 }) {
   useStartupUpdateCheck(APP_UPDATE_SERVICES);
+  const id = course.content_id;
   return (
-    <div className="shell">
-      <nav className="shell-nav" aria-label="Main">
-        <div className="brand">KGPractica</div>
-        <ul>
-          {SECTIONS.map((s) => (
-            <li key={s.path}>
-              <NavLink to={s.path}>{s.label}</NavLink>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      <main className="shell-main">
-        <IntegrityCheck contentId={course.content_id} check={checkIntegrity} />
+    <div className="app">
+      <header className="topbar">
+        <NavLink to={routes.home} className="brand" aria-label="KGPractica home">
+          <span className="brand-mark" aria-hidden="true">
+            K
+          </span>
+          <span className="brand-name">KGPractica</span>
+        </NavLink>
+        <nav className="topnav" aria-label="Main">
+          <ul>
+            {SECTIONS.map(({ path, label, Icon }) => (
+              <li key={path}>
+                <NavLink to={path}>
+                  <Icon />
+                  {label}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div className="topbar-end">
+          <span className="saved-pill" title="Your progress is saved on this computer">
+            <SaveIcon />
+            Saved on this computer
+          </span>
+          <NavLink to={routes.settings} className="topbar-settings">
+            <SettingsIcon />
+            Settings
+          </NavLink>
+        </div>
+      </header>
+      <main className="app-main">
+        <IntegrityCheck contentId={id} check={checkIntegrity} />
         <Routes>
-          <Route path="/home" element={<HomeScreen course={course} />} />
-          <Route path="/path" element={<LearningPathScreen contentId={course.content_id} />} />
           <Route
-            path="/practice/:moduleId"
-            element={<PracticeScreen key={course.content_id} contentId={course.content_id} />}
+            path={routes.home}
+            element={
+              <HomeScreen
+                course={course}
+                courses={courses}
+                onSelectCourse={onSelectCourse}
+                onAddCourse={onAddCourse}
+              />
+            }
+          />
+          <Route path={routes.course} element={<CourseScreen course={course} />} />
+          <Route
+            path="/learn/:moduleId"
+            element={
+              <div className="page">
+                <LessonScreen key={id} contentId={id} />
+              </div>
+            }
           />
           <Route
-            path="/lesson/:moduleId"
-            element={<LessonScreen key={course.content_id} contentId={course.content_id} />}
+            path="/learn/:moduleId/practice"
+            element={
+              <div className="page">
+                <PracticeScreen key={id} contentId={id} />
+              </div>
+            }
           />
           <Route
-            path="/achievements"
-            element={<AchievementsScreen contentId={course.content_id} />}
+            path="/learn/:moduleId/quiz"
+            element={
+              <div className="page">
+                <AssessmentScreen key={id} contentId={id} />
+              </div>
+            }
+          />
+          <Route path={routes.achievements} element={<AchievementsScreen contentId={id} />} />
+          <Route
+            path={routes.submissions}
+            element={<SubmissionsScreen contentId={id} services={GITHUB_SERVICES} />}
           />
           <Route
-            path="/assessment/:moduleId"
-            element={<AssessmentScreen key={course.content_id} contentId={course.content_id} />}
-          />
-          <Route
-            path="/submissions"
-            element={<SubmissionsScreen contentId={course.content_id} services={GITHUB_SERVICES} />}
-          />
-          <Route
-            path="/settings"
+            path={routes.settings}
             element={
               <SettingsScreen
                 courses={courses}
@@ -110,7 +157,11 @@ export function Shell({
               />
             }
           />
-          <Route path="*" element={<Navigate to="/home" replace />} />
+          <Route path="/path" element={<Navigate to={routes.course} replace />} />
+          <Route path="/lesson/:moduleId" element={<Forward to={routes.lesson} />} />
+          <Route path="/practice/:moduleId" element={<Forward to={routes.practice} />} />
+          <Route path="/assessment/:moduleId" element={<Forward to={routes.quiz} />} />
+          <Route path="*" element={<Navigate to={routes.home} replace />} />
         </Routes>
       </main>
     </div>

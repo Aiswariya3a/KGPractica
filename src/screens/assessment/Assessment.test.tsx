@@ -133,7 +133,7 @@ function setup(handlers: Record<string, Handler>) {
       <MemoryRouter initialEntries={["/assessment/m1"]}>
         <Routes>
           <Route path="/assessment/:moduleId" element={<AssessmentScreen contentId="py" />} />
-          <Route path="/path" element={<p>Learning path page</p>} />
+          <Route path="/course" element={<p>Course page</p>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
