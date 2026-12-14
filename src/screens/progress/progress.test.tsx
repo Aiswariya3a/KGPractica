@@ -194,8 +194,8 @@ describe("Home integrity record", () => {
         }),
     });
     const { container } = wrap(<HomeScreen course={course()} />);
-    const banner = await screen.findByRole("region", { name: "Integrity record" });
-    expect(banner).toHaveTextContent("was rewritten");
+    const banner = await screen.findByRole("region", { name: "A note about your work" });
+    expect(banner).toHaveTextContent("were changed or removed");
     expect(container.querySelector("s")).toHaveTextContent("40 XP");
     expect(screen.getByRole("link", { name: "Submissions" })).toHaveAttribute(
       "href",
@@ -207,7 +207,7 @@ describe("Home integrity record", () => {
     mockCommands({ get_course_progress: () => progress(), get_course_outline: () => OUTLINE });
     wrap(<HomeScreen course={course()} />);
     await screen.findByText("Your progress");
-    expect(screen.queryByRole("region", { name: "Integrity record" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "A note about your work" })).toBeNull();
   });
 });
 

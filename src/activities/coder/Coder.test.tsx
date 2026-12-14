@@ -186,8 +186,7 @@ function setup(
     },
   });
   const value: CoderServices = {
-    runtimeLabel: (kind) =>
-      kind === "python" ? "Python in WebAssembly (Pyodide)" : "SQLite in WebAssembly (sql.js)",
+    runtimeLabel: (kind) => (kind === "python" ? "Python" : "SQL"),
     loadDataset: () => Promise.resolve("CREATE TABLE t (x);"),
     saveDraft: (id, code) => {
       drafts.push([id, code]);
@@ -236,9 +235,7 @@ describe("Coder workspace", () => {
   it("runs code with the given input and shows the output", async () => {
     const { client, runs } = fakeClient(sumEngine);
     const { container } = setup(PY_ACTIVITY, { runtime: () => client });
-    expect(
-      screen.getByText("Python in WebAssembly (Pyodide)", { exact: false }),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Python", { selector: ".coder-bar span" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Check answer" })).toBeNull();
     expect((await axe(container)).violations).toEqual([]);
 
@@ -484,8 +481,8 @@ describe("Coder workspace", () => {
     const { client } = fakeClient(sumEngine);
     const data = { ...(PY_ACTIVITY.data as Record<string, unknown>), language: "c" };
     setup({ ...PY_ACTIVITY, data }, { runtime: () => client });
-    expect(await screen.findByRole("note", { name: "Runtime not available" })).toHaveTextContent(
-      "can't be downloaded in this build",
+    expect(await screen.findByRole("note", { name: "Language not available" })).toHaveTextContent(
+      "can't be downloaded in this version",
     );
     expect(screen.queryByRole("button", { name: "Run" })).toBeNull();
   });

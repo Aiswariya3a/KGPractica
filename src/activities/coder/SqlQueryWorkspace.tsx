@@ -119,7 +119,9 @@ export function SqlQueryWorkspace({
         );
       }
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "The SQL runtime stopped unexpectedly.");
+      setError(
+        e instanceof Error ? e.message : "Your query stopped unexpectedly. Press Run to try again.",
+      );
     } finally {
       setBusy(false);
     }
@@ -174,7 +176,7 @@ export function SqlQueryWorkspace({
       {result?.error && (
         <div className="unsupported" role="note" aria-label="SQL error">
           <strong>
-            <span aria-hidden="true">⚠ </span>SQLite reported an error.
+            <span aria-hidden="true">⚠ </span>Your query has an error.
           </strong>
           <pre className="console console-error">{result.error}</pre>
         </div>

@@ -28,7 +28,9 @@ export function SourceStep({
     event.preventDefault();
     const trimmed = url.trim();
     if (!GITHUB_URL.test(trimmed)) {
-      setLocalError("Enter a GitHub repository address like https://github.com/owner/repository.");
+      setLocalError(
+        "Enter the course address your trainer gave you, like https://github.com/trainer/course.",
+      );
       return;
     }
     setLocalError(null);
@@ -39,20 +41,20 @@ export function SourceStep({
     <form className="card" onSubmit={submit} noValidate>
       <h2>Open a course</h2>
       <div className="field">
-        <label htmlFor={inputId}>Course repository address</label>
+        <label htmlFor={inputId}>Course address</label>
         <input
           id={inputId}
           type="url"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
-          placeholder="https://github.com/owner/repository"
+          placeholder="https://github.com/trainer/course"
           aria-describedby={shown ? `${hintId} ${errorId}` : hintId}
           aria-invalid={shown ? true : undefined}
           autoComplete="off"
           spellCheck={false}
         />
         <span id={hintId} className="muted">
-          Your trainer gives you this address. Only public repositories can be used.
+          Your trainer gives you this address.
         </span>
         {shown && (
           <span id={errorId} className="field-error" role="alert">
@@ -61,7 +63,7 @@ export function SourceStep({
         )}
       </div>
       <Button type="submit" variant="primary" disabled={busy}>
-        {busy ? "Checking the repository…" : "Continue"}
+        {busy ? "Finding the course…" : "Continue"}
       </Button>
     </form>
   );

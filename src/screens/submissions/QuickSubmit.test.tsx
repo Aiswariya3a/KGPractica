@@ -34,7 +34,7 @@ function show() {
 }
 
 describe("Submit to GitHub where the learner finishes something", () => {
-  it("sends nothing until pressed, then shows the commit", async () => {
+  it("sends nothing until pressed, then says when it was sent", async () => {
     const calls = mockCommands({
       github_status: SIGNED_IN,
       submit_work: () => ({
@@ -48,8 +48,9 @@ describe("Submit to GitHub where the learner finishes something", () => {
     const { container } = show();
     const bar = await screen.findByRole("region", { name: "Submit to GitHub" });
     expect(bar).toHaveTextContent("Finished this lesson?");
-    // Where it goes, and that it is public, before anything is sent.
-    expect(bar).toHaveTextContent("public fork learner/python-basics");
+    // Who gets it, and that it is public, before anything is sent; no address or Git words.
+    expect(bar).toHaveTextContent("Submissions are public on GitHub.");
+    expect(bar).not.toHaveTextContent("learner/python-basics");
     expect(within(bar).getByRole("link", { name: "What is sent" })).toHaveAttribute(
       "href",
       "/submissions",
@@ -58,8 +59,8 @@ describe("Submit to GitHub where the learner finishes something", () => {
     expect((await axe(container)).violations).toEqual([]);
 
     await userEvent.click(within(bar).getByRole("button", { name: "Submit to GitHub" }));
-    expect(await within(bar).findByText(/Submitted to GitHub as commit/)).toBeInTheDocument();
-    expect(within(bar).getByRole("link", { name: "abcdef1" })).toBeInTheDocument();
+    expect(await within(bar).findByText(/Sent to your trainer at/)).toBeInTheDocument();
+    expect(bar).not.toHaveTextContent("abcdef1");
     expect(calls.filter((c) => c === "submit_work")).toHaveLength(1);
   });
 
@@ -77,7 +78,7 @@ describe("Submit to GitHub where the learner finishes something", () => {
     show();
     await userEvent.click(await screen.findByRole("button", { name: "Submit to GitHub" }));
     expect(await screen.findByRole("note")).toHaveTextContent(
-      "KGPractica put your saved work back with a new commit",
+      "KGPractica put your saved work back",
     );
   });
 

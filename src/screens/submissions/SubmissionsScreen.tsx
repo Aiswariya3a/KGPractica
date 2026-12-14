@@ -10,7 +10,8 @@ import { errorText, GitHubConnect } from "../github/GitHubConnect";
 import { GITHUB_STATUS_KEY, LINK_STAGES } from "../github/services";
 import type { GitHubServices } from "../github/services";
 import { IntegrityBanner } from "../progress/IntegrityNotices";
-import { noticeText, shortSha, SUBMIT_STAGES } from "./submitText";
+import { SubmissionDetails } from "./SubmissionDetails";
+import { noticeText, sentAt, SUBMIT_STAGES } from "./submitText";
 
 export type { GitHubServices } from "../github/services";
 
@@ -45,8 +46,8 @@ function GitHubCard({ services }: { services: GitHubServices }) {
           </p>
           {!s.persistent && (
             <p className="muted">
-              This computer has no credential store, so you will need to connect again next time you
-              open KGPractica.
+              This computer has no secure password store, so you will need to connect again next
+              time you open KGPractica.
             </p>
           )}
           <Button onClick={() => setConfirmDisconnect(true)}>Disconnect</Button>
@@ -54,9 +55,8 @@ function GitHubCard({ services }: { services: GitHubServices }) {
       ) : (
         <>
           <p>
-            Connect your GitHub account to send your work to your trainer. KGPractica asks only for
-            access to public repositories, and keeps the sign-in in your computer&apos;s credential
-            store, never in your files.
+            Connect your GitHub account to send your work to your trainer. KGPractica keeps the
+            sign-in in your computer&apos;s secure password store, never in your files.
           </p>
           <GitHubConnect services={services} />
         </>
@@ -75,9 +75,9 @@ function GitHubCard({ services }: { services: GitHubServices }) {
           }
         >
           <p>
-            KGPractica forgets the sign-in on this computer. Your fork and anything you already
-            submitted stay on GitHub. To remove KGPractica&apos;s access completely, revoke it in
-            your GitHub settings under Applications.
+            KGPractica forgets the sign-in on this computer. Anything you already submitted stays on
+            GitHub. To remove KGPractica&apos;s access completely, revoke it in your GitHub settings
+            under Applications.
           </p>
         </Dialog>
       )}
@@ -116,46 +116,27 @@ function ForkCard({
     }
   }
 
-  if (fork.isPending) return <p role="status">Checking your submission repository…</p>;
+  if (fork.isPending) return <p role="status">Checking your submission space…</p>;
   return (
     <section className="card" aria-labelledby="fork-title">
-      <h2 id="fork-title">Submission repository</h2>
+      <h2 id="fork-title">Your submission space</h2>
       {fork.data ? (
         <>
           <p>
-            <StatusBadge tone="success">Ready</StatusBadge> Your work is submitted to your fork of
-            this course.
+            <StatusBadge tone="success">Ready</StatusBadge> Your work goes to your own copy of this
+            course on GitHub, where your trainer can see it.
           </p>
-          <dl className="dl-grid">
-            <dt>Repository</dt>
-            <dd>
-              <a
-                href={fork.data.html_url}
-                onClick={(e) => {
-                  e.preventDefault();
-                  void services.openUrl(fork.data?.html_url ?? "");
-                }}
-              >
-                {fork.data.owner}/{fork.data.repo}
-              </a>
-            </dd>
-            <dt>Branch</dt>
-            <dd>{fork.data.default_branch}</dd>
-            <dt>Visibility</dt>
-            <dd>Public: anyone, including your trainer, can see what you submit.</dd>
-          </dl>
+          <SubmissionDetails fork={fork.data} openUrl={services.openUrl} />
         </>
       ) : (
         <>
           <p>
-            KGPractica submits your work to your own <strong>public</strong> copy (fork) of the
-            course on GitHub, at <code>github.com/{login}/…</code>, branch <code>main</code>. It
-            only ever writes to the <code>submissions/</code> folder, and only when you choose to
-            submit.
+            KGPractica makes your own <strong>public</strong> copy of this course on your GitHub
+            account (@{login}). It only adds your submissions, and only when you choose to submit.
           </p>
           <div className="btn-row">
             <Button variant="primary" onClick={() => void link()} disabled={working}>
-              {working ? "Setting up…" : "Create my submission repository"}
+              {working ? "Setting up…" : "Set up my submission space"}
             </Button>
           </div>
         </>
@@ -169,18 +150,6 @@ function ForkCard({
     </section>
   );
 }
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} bytes`;
-  return `${(bytes / 1024).toFixed(1)} KB`;
-}
-
-function formatTime(rfc3339: string): string {
-  const d = new Date(rfc3339);
-  return Number.isNaN(d.getTime()) ? rfc3339 : d.toLocaleString();
-}
-
-/** Plain, non-blaming wording for what the check before submitting found (ADR-0009). */
 
 function SubmitCard({ contentId, services }: { contentId: string; services: GitHubServices }) {
   const queryClient = useQueryClient();
@@ -226,20 +195,8 @@ function SubmitCard({ contentId, services }: { contentId: string; services: GitH
         <h2 id="submit-title">Submit your work</h2>
         {s.last ? (
           <p>
-            <StatusBadge tone="success">Submitted</StatusBadge> Last submitted{" "}
-            {formatTime(s.last.confirmed_at)}, commit{" "}
-            <a
-              href={`${s.last.remote_url}/commit/${s.last.commit_sha}`}
-              onClick={(e) => {
-                e.preventDefault();
-                void services.openUrl(
-                  `${s.last?.remote_url ?? ""}/commit/${s.last?.commit_sha ?? ""}`,
-                );
-              }}
-            >
-              {shortSha(s.last.commit_sha)}
-            </a>
-            .
+            <StatusBadge tone="success">Submitted</StatusBadge> Last sent to your trainer{" "}
+            {sentAt(s.last.confirmed_at)}.
           </p>
         ) : (
           <p>You haven&apos;t submitted yet.</p>
@@ -247,9 +204,7 @@ function SubmitCard({ contentId, services }: { contentId: string; services: GitH
         {s.pending && !outcome && (
           <p role="note">
             <StatusBadge tone="warning">Not sent</StatusBadge> Your last submission didn&apos;t
-            reach GitHub
-            {s.pending.last_error ? ` (${s.pending.last_error})` : ""}. Your work is saved on this
-            computer. Submit again to retry.
+            reach GitHub. Your work is saved on this computer. Submit again to retry.
           </p>
         )}
         {preview.isError && <p role="alert">{errorText(preview.error)}</p>}
@@ -257,33 +212,26 @@ function SubmitCard({ contentId, services }: { contentId: string; services: GitH
           <>
             <h3>What will be sent</h3>
             <p>
-              To <strong>{p.destination}</strong>, branch <code>{p.branch}</code>.{" "}
-              <strong>Public:</strong> anyone, including your trainer, can see it.
+              Your answers, your code, and your progress and attempt history, not just scores.
+              {p.files.some((f) => f.path.startsWith("submissions/integrity/")) &&
+                " It also includes a private note that only your trainer can read."}{" "}
+              Submissions are <strong>public</strong> on GitHub: your trainer, and anyone with the
+              link, can see them.
               {s.last &&
                 (p.new_events > 0
                   ? ` ${p.new_events} new ${p.new_events === 1 ? "record" : "records"} since your last submission.`
                   : " Nothing new since your last submission, apart from saved code.")}
             </p>
-            <ul className="file-list" aria-label="Files to submit">
-              {p.files.map((f) => (
-                <li key={f.path}>
-                  <code>{f.path}</code> <span className="muted">({formatBytes(f.bytes)})</span>
-                  {f.path.startsWith("submissions/integrity/") && (
-                    <span className="muted">
-                      {" "}
-                      Integrity record, encrypted, readable only by your trainer.
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
-            <p className="muted">
-              Your trainer receives your answers, code and attempt history, not just scores. The
-              record is tamper-evident, not tamper-proof: changes to it can be noticed, but not
-              prevented. Nothing outside the <code>submissions/</code> folder is changed, and
-              nothing is ever deleted.
-            </p>
           </>
+        )}
+        {s.fork && (
+          <SubmissionDetails
+            fork={s.fork}
+            preview={p}
+            last={s.last}
+            pending={s.pending}
+            openUrl={services.openUrl}
+          />
         )}
         <div className="btn-row">
           <Button
@@ -302,17 +250,8 @@ function SubmitCard({ contentId, services }: { contentId: string; services: GitH
         {outcome?.status === "submitted" && (
           <div role="status">
             <p>
-              <StatusBadge tone="success">Submitted</StatusBadge> Your work is on GitHub as commit{" "}
-              <a
-                href={outcome.commit_url}
-                onClick={(e) => {
-                  e.preventDefault();
-                  void services.openUrl(outcome.commit_url);
-                }}
-              >
-                {shortSha(outcome.record.commit_sha)}
-              </a>
-              .
+              <StatusBadge tone="success">Submitted</StatusBadge> Sent to your trainer at{" "}
+              {sentAt(outcome.record.confirmed_at)}.
             </p>
             {outcome.notice && (
               <p role="note">
@@ -333,7 +272,7 @@ function SubmitCard({ contentId, services }: { contentId: string; services: GitH
   );
 }
 
-/** Submissions (ARCHITECTURE §9): GitHub account and the learner's fork. */
+/** Submissions (ARCHITECTURE §9): GitHub account, the learner's fork, and submitting. */
 export function SubmissionsScreen({
   contentId,
   services,
@@ -347,7 +286,7 @@ export function SubmissionsScreen({
       <h1>Submissions</h1>
       <p className="muted">
         Your progress is always saved on this computer first. Submitting sends a copy of your
-        answers and attempt history to GitHub for your trainer.
+        answers and progress to your trainer through GitHub.
       </p>
       <GitHubCard services={services} />
       {status.data?.account && (

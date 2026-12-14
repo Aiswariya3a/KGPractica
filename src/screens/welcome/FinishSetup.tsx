@@ -94,8 +94,8 @@ function FinishSetup({
       </div>
       <h1>Finish setting up {course.title}</h1>
       <p className="welcome-lead">
-        Every course now needs your own fork on GitHub, so your trainer can follow your work without
-        any other server. This needs the internet once; learning stays offline after it.
+        Every course now needs your own copy on GitHub, so your trainer can see your work. This
+        needs the internet once; learning works offline after it.
       </p>
       <Stepper steps={SETUP_STEPS} current={signedIn ? 3 : 1} />
       <section className="card setup-card" aria-label="Finish setup">

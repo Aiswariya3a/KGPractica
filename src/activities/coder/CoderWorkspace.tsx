@@ -49,7 +49,7 @@ function readsInput(language: CodeLanguage): boolean {
 }
 
 function errorText(e: unknown): string {
-  return e instanceof Error ? e.message : "The runtime stopped unexpectedly.";
+  return e instanceof Error ? e.message : "Your code stopped unexpectedly. Press Run to try again.";
 }
 
 /** Plain status of one run, never color alone. */
@@ -148,14 +148,13 @@ function CoderBody({
 
   if (!kind) {
     return (
-      <div className="unsupported" role="note" aria-label="Runtime not available">
+      <div className="unsupported" role="note" aria-label="Language not available">
         <strong>
-          <span aria-hidden="true">⚠ </span>This activity needs the {data.language.toUpperCase()}{" "}
-          runtime.
+          <span aria-hidden="true">⚠ </span>This activity uses {data.language.toUpperCase()}, which
+          this version of KGPractica can&apos;t run yet.
         </strong>
         <p className="muted">
-          It needs <code>runtime:{data.language}@1</code>, which arrives in a later version of
-          KGPractica. Your other activities still work.
+          A later version of KGPractica adds it. Your other activities still work.
         </p>
       </div>
     );
@@ -282,10 +281,7 @@ function CoderBody({
         onRunTests={() => void doTests(false)}
       />
       <div className="coder-bar">
-        <span className="muted">
-          {services.runtimeLabel(kind)}
-          {client.runtimeMeta() ? ` ${client.runtimeMeta()?.version ?? ""}` : ""}
-        </span>
+        <span className="muted">{services.runtimeLabel(kind)}</span>
         <span className="muted" aria-live="polite">
           {saving.status === "saving" && "Saving…"}
           {saving.status === "saved" && "Saved on this computer"}
@@ -330,7 +326,7 @@ function CoderBody({
               client.reset();
               setWaiting(false);
               setBusy(null);
-              setStatus("The runtime was reset.");
+              setStatus("Stopped.");
             }}
           >
             Stop
@@ -344,7 +340,7 @@ function CoderBody({
         <p role="alert" className="form-error">
           {error}{" "}
           <Button variant="ghost" onClick={() => client.reset()}>
-            Reset runtime
+            Restart
           </Button>
         </p>
       )}

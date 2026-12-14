@@ -116,7 +116,7 @@ describe("Submissions", () => {
     });
     const { container } = setup(s);
     expect(
-      await screen.findByText(/asks only for access to public repositories/),
+      await screen.findByText(/secure password store, never in your files/),
     ).toBeInTheDocument();
     expect((await axe(container)).violations).toEqual([]);
     await userEvent.click(screen.getByRole("button", { name: "Connect GitHub" }));
@@ -135,7 +135,7 @@ describe("Submissions", () => {
       await vi.advanceTimersByTimeAsync(5000);
     });
     expect(await screen.findByText("@ada")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Submission repository" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Your submission space" })).toBeInTheDocument();
   });
 
   it.each([
@@ -169,13 +169,13 @@ describe("Submissions", () => {
     expect(await screen.findByText(/connect again next time/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Disconnect" }));
     const dialog = screen.getByRole("dialog", { name: "Disconnect GitHub?" });
-    expect(dialog).toHaveTextContent("stay on GitHub");
+    expect(dialog).toHaveTextContent("stays on GitHub");
     await userEvent.click(within(dialog).getByRole("button", { name: "Disconnect" }));
     expect(disconnect).toHaveBeenCalled();
     expect(await screen.findByRole("button", { name: "Connect GitHub" })).toBeInTheDocument();
   });
 
-  it("explains the public fork before creating it, then shows it", async () => {
+  it("explains the public copy before creating it, then shows it under Details", async () => {
     const stages: string[] = [];
     const linkFork = vi.fn((_id: string, onProgress: (p: { stage: "cloning" }) => void) => {
       onProgress({ stage: "cloning" });
@@ -187,22 +187,24 @@ describe("Submissions", () => {
       linkFork,
     });
     const { container } = setup(s);
-    const card = (await screen.findByRole("heading", { name: "Submission repository" })).closest(
+    const card = (await screen.findByRole("heading", { name: "Your submission space" })).closest(
       "section",
     ) as HTMLElement;
     expect(card).toHaveTextContent("public");
-    expect(card).toHaveTextContent("github.com/ada/…");
-    expect(card).toHaveTextContent("submissions/");
+    expect(card).toHaveTextContent("@ada");
+    expect(card).toHaveTextContent("only adds your submissions");
     expect((await axe(container)).violations).toEqual([]);
-    await userEvent.click(
-      within(card).getByRole("button", { name: "Create my submission repository" }),
-    );
+    await userEvent.click(within(card).getByRole("button", { name: "Set up my submission space" }));
     await waitFor(() => expect(within(card).getByText("Ready")).toBeInTheDocument());
     expect(linkFork).toHaveBeenCalledWith("python-basics", expect.any(Function));
-    const link = within(card).getByRole("link", { name: "ada/python-basics" });
+    // The address is only inside the closed Details section.
+    const details = within(card).getByText("Details").closest("details") as HTMLDetailsElement;
+    expect(details.open).toBe(false);
+    await userEvent.click(within(card).getByText("Details"));
+    const link = within(details).getByRole("link", { name: "ada/python-basics" });
     await userEvent.click(link);
     expect(s.openUrl).toHaveBeenCalledWith("https://github.com/ada/python-basics");
-    expect(card).toHaveTextContent("Public: anyone, including your trainer");
+    expect(details).toHaveTextContent("Public fork of the course");
   });
 
   it("reports why the fork could not be set up", async () => {
@@ -218,13 +220,13 @@ describe("Submissions", () => {
       }),
     );
     await userEvent.click(
-      await screen.findByRole("button", { name: "Create my submission repository" }),
+      await screen.findByRole("button", { name: "Set up my submission space" }),
     );
     expect(await screen.findByRole("alert")).toHaveTextContent("not a fork of this course");
   });
 
   describe("submitting", () => {
-    it("shows exactly what will be sent before submitting, then the commit", async () => {
+    it("says what will be sent in plain words, with exact files under Details", async () => {
       let submitted = false;
       const submitWork = vi.fn((_id: string, onProgress: (p: SubmitProgress) => void) => {
         onProgress({ stage: "pushing" });
@@ -262,18 +264,23 @@ describe("Submissions", () => {
         "submissions/snapshot.json (900 bytes)",
         "submissions/attempts.jsonl (4.0 KB)",
         "submissions/work/basics/sum.py (40 bytes)",
-        "submissions/integrity/000001.age (300 bytes) Integrity record, encrypted, readable only by your trainer.",
+        "submissions/integrity/000001.age (300 bytes) Encrypted, readable only by your trainer.",
       ]);
+      expect(files.closest("details")?.open).toBe(false);
+      expect(card).toHaveTextContent("Your answers, your code, and your progress");
+      expect(card).toHaveTextContent("a private note that only your trainer can read");
+      expect(card).toHaveTextContent("public on GitHub");
       expect(card).toHaveTextContent("ada/python-basics");
-      expect(card).toHaveTextContent("Public");
       expect(card).toHaveTextContent("tamper-evident, not tamper-proof");
       expect(submitWork).not.toHaveBeenCalled();
       expect((await axe(container)).violations).toEqual([]);
 
       await userEvent.click(within(card).getByRole("button", { name: "Submit to GitHub" }));
       expect(submitWork).toHaveBeenCalledWith("python-basics", expect.any(Function));
-      const link = await within(card).findAllByRole("link", { name: "abcdef1" });
-      await userEvent.click(link[link.length - 1] as HTMLElement);
+      expect(await within(card).findByText(/Sent to your trainer at/)).toBeInTheDocument();
+      const link = await within(card).findByRole("link", { name: "abcdef1" });
+      expect(link.closest("details")).not.toBeNull();
+      await userEvent.click(link);
       expect(s.openUrl).toHaveBeenCalledWith(`${RECORD.remote_url}/commit/${RECORD.commit_sha}`);
       expect(within(card).queryByRole("note")).toBeNull();
     });
@@ -281,10 +288,10 @@ describe("Submissions", () => {
     it.each([
       [
         { kind: "restored", foreign_commits: ["1234567890abcdef"] },
-        /Changes not made by KGPractica.*1234567.*progress here is unchanged/,
+        /changed outside KGPractica.*put your saved work back.*progress here is unchanged/,
       ],
-      [{ kind: "history_rewritten" }, /history changed since your last submission/],
-      [{ kind: "installation_changed" }, /another computer or installation/],
+      [{ kind: "history_rewritten" }, /changed or removed outside KGPractica/],
+      [{ kind: "installation_changed" }, /also submitted from another computer/],
     ] as const)("explains what the check found (%o) without blame", async (notice, text) => {
       setup(
         services({
@@ -368,17 +375,18 @@ describe("Submissions", () => {
             }),
         }),
       );
-      expect(await screen.findByRole("note")).toHaveTextContent(
-        "didn't reach GitHub (GitHub could not be reached)",
+      expect(await screen.findByRole("note")).toHaveTextContent("didn't reach GitHub.");
+      expect(screen.getByText("Last error").closest("details")).toHaveTextContent(
+        "GitHub could not be reached",
       );
       expect(
         await screen.findByText(/3 new records since your last submission/),
       ).toBeInTheDocument();
     });
 
-    it("is not offered before the submission repository exists", async () => {
+    it("is not offered before the submission space exists", async () => {
       setup(services({ status: () => Promise.resolve(LINKED) }));
-      await screen.findByRole("heading", { name: "Submission repository" });
+      await screen.findByRole("heading", { name: "Your submission space" });
       expect(screen.queryByRole("heading", { name: "Submit your work" })).toBeNull();
     });
   });

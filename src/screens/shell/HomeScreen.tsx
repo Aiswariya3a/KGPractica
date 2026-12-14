@@ -215,7 +215,7 @@ export function HomeScreen({
                 {progress.data.frozen_xp > 0 && (
                   <span className="muted">
                     {" "}
-                    (<s>{progress.data.frozen_xp} XP</s> frozen, see the integrity record)
+                    (<s>{progress.data.frozen_xp} XP</s> frozen, see the note about your work)
                   </span>
                 )}
               </span>

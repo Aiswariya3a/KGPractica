@@ -43,7 +43,7 @@ async function checkRuntime(client: RuntimeClient, kind: ProgramKind): Promise<C
   } catch (e: unknown) {
     return {
       state: "failed",
-      detail: e instanceof Error ? e.message : "The runtime could not start.",
+      detail: e instanceof Error ? e.message : "It could not start.",
     };
   }
 }
@@ -77,10 +77,9 @@ export function RuntimeCheck({
 
   return (
     <section className="card" aria-labelledby="runtimes-title">
-      <h2 id="runtimes-title">Code runtimes</h2>
+      <h2 id="runtimes-title">Check that code runs</h2>
       <p className="muted">
-        Code runs inside the app in WebAssembly, offline, with no access to your files or the
-        network.
+        Code runs inside KGPractica, offline, and can&apos;t reach your files or the internet.
       </p>
       <ul className="steps">
         {kinds.map((kind) => {

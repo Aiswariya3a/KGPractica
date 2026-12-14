@@ -20,13 +20,13 @@ const FLAG: IntegrityFlag = {
 describe("IntegrityBanner", () => {
   it("states what was detected, when, and what is void, with no dismiss control", async () => {
     const { container } = render(<IntegrityBanner flags={[FLAG]} />);
-    const banner = screen.getByRole("region", { name: "Integrity record" });
+    const banner = screen.getByRole("region", { name: "A note about your work" });
     expect(banner).toHaveTextContent(
       "Changes not made by KGPractica were found in your submissions on GitHub.",
     );
-    expect(banner).toHaveTextContent(/2 assessment results from .* are void and must be retaken/);
+    expect(banner).toHaveTextContent(/2 checkpoint results from .* are void and must be retaken/);
     expect(banner).toHaveTextContent("45 XP earned in that period is frozen");
-    expect(banner).toHaveTextContent("This record is permanent");
+    expect(banner).toHaveTextContent("This note is permanent");
     expect(screen.queryByRole("button")).toBeNull();
     expect(banner.textContent).not.toMatch(/cheat|dishonest|fraud/i);
     expect((await axe(container)).violations).toEqual([]);
@@ -54,9 +54,9 @@ describe("IntegrityBanner", () => {
       />,
     );
     expect(screen.getByText(/put the original files back/)).toBeInTheDocument();
-    expect(screen.getByText("No assessment results or XP were affected.")).toBeInTheDocument();
+    expect(screen.getByText("No checkpoint results or XP were affected.")).toBeInTheDocument();
     expect(screen.getByText(/recorded in your submissions on GitHub/)).toBeInTheDocument();
-    expect(screen.getByText(/1 assessment result from .* is void/)).toBeInTheDocument();
+    expect(screen.getByText(/1 checkpoint result from .* is void/)).toBeInTheDocument();
   });
 
   it("renders nothing without flags", () => {

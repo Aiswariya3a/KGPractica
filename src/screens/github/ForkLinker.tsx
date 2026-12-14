@@ -60,7 +60,7 @@ export function ForkLinker({
       ) : (
         <div className="btn-row">
           <Button variant="primary" onClick={() => void link()}>
-            {error ? "Try again" : "Create my fork"}
+            {error ? "Try again" : "Set up my GitHub copy"}
           </Button>
         </div>
       )}

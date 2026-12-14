@@ -117,7 +117,7 @@ export function SettingsScreen({
               : ` (KGPractica needs Git ${git.data.minimum} or newer)`}
           </p>
         )}
-        <p className="muted">GitHub sign-in and your fork are in Submissions.</p>
+        <p className="muted">GitHub sign-in is on the Submissions page.</p>
       </section>
     </>
   );

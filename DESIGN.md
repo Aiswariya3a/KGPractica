@@ -241,3 +241,20 @@ and visualization (ADR-0016, ADR-0017, ADR-0018).
     also serves screen-reader users.
 11. **Limits are explained.** When a trace or output is cut short, say why and what to try
     (for example, "Showing the first 1,000 steps. Try a smaller input.").
+12. **Plain words for learners.** Students start from zero, so student screens never use the
+    app's technical vocabulary. Say what happens, in the learner's terms:
+
+    | Instead of | Say |
+    |---|---|
+    | WebAssembly, Pyodide, sql.js, SQLite, Clang, runtime | the language name (Python, SQL, C), or "code" |
+    | repository, fork | "course", "course address", "your copy on GitHub", "your submission space" |
+    | commit, SHA | "Sent to your trainer at 3:40 pm" |
+    | snapshot, attempt log | "your work", "your progress and attempt history" |
+    | integrity record | "a note about your work" |
+    | credential store | "secure password store" |
+
+    The technical side (GitHub address, branch, commit, file list, the tamper-evident wording)
+    is still available, closed by default under **Details** (`SubmissionDetails.tsx`). Settings
+    keeps its support cards for trainers. `src/test/plainLanguage.test.ts` reads every student
+    screen and fails when one of these words appears in visible text outside Details. Honesty
+    rules are unchanged: nothing claims the work is tamper-proof.

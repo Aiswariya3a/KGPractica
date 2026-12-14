@@ -49,20 +49,20 @@ export function RuntimePackGate({
   const packs = useQuery({ queryKey: ["runtime-packs"], queryFn: () => services.packs.list() });
   const [step, setStep] = useState<Step>({ kind: "idle" });
 
-  if (packs.isPending) return <p role="status">Checking the {label} runtime…</p>;
+  if (packs.isPending) return <p role="status">Checking for {label} on this computer…</p>;
   if (packs.isError) return <p role="alert">{message(packs.error)}</p>;
   if (packs.data.installed.some((p) => p.name === name && p.version === version))
     return <>{children}</>;
 
   if (!packs.data.configured) {
     return (
-      <div className="unsupported" role="note" aria-label="Runtime not available">
+      <div className="unsupported" role="note" aria-label="Language not available">
         <strong>
-          <span aria-hidden="true">⚠ </span>This activity needs the {label} runtime, which
-          can&apos;t be downloaded in this build of KGPractica.
+          <span aria-hidden="true">⚠ </span>This activity needs {label}, which can&apos;t be
+          downloaded in this version of KGPractica.
         </strong>
         <p className="muted">
-          Your other activities still work. Ask your trainer for a release build.
+          Your other activities still work. Ask your trainer for the full version.
         </p>
       </div>
     );
@@ -98,10 +98,10 @@ export function RuntimePackGate({
 
   return (
     <section className="card runtime-gate" aria-labelledby={`pack-${name}`}>
-      <h3 id={`pack-${name}`}>This activity needs the {label} runtime</h3>
+      <h3 id={`pack-${name}`}>This activity needs {label} on this computer</h3>
       <p>
-        It is downloaded once from KGPractica&apos;s GitHub releases, checked against
-        KGPractica&apos;s signature, and then works offline. Nothing is downloaded until you agree.
+        It is a one-time download. KGPractica checks it is genuine, and then it works offline.
+        Nothing is downloaded until you agree.
       </p>
       {step.kind === "error" && (
         <p role="alert" className="form-error">
@@ -130,13 +130,13 @@ export function RuntimePackGate({
             onClick={() => void check()}
             disabled={step.kind === "checking"}
           >
-            {step.kind === "checking" ? "Checking the download…" : `Get the ${label} runtime`}
+            {step.kind === "checking" ? "Checking the download…" : `Get ${label}`}
           </Button>
         </div>
       )}
       {step.kind === "confirm" && (
         <Dialog
-          title={`Download the ${label} runtime?`}
+          title={`Download ${label}?`}
           onCancel={() => setStep({ kind: "idle" })}
           actions={
             <>
@@ -148,8 +148,8 @@ export function RuntimePackGate({
           }
         >
           <p>
-            KGPractica downloads {mib(step.pack.download_size)} from GitHub (version{" "}
-            {step.pack.version}). It is installed only if its signature and checksums are correct.
+            KGPractica downloads {mib(step.pack.download_size)} once. It is installed only if
+            KGPractica confirms it is genuine and complete.
           </p>
         </Dialog>
       )}

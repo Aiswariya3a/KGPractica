@@ -24,15 +24,27 @@ export function PreviewStep({
   const [refName, setRefName] = useState(() => defaultRef(preview));
   const name = useId();
   const recommended = preview.tags[0];
+  // Work-in-progress versions. Shown openly only when the course has no tested versions.
+  const branches = preview.branches.map((branch) => (
+    <label key={`branch-${branch}`} className="choice">
+      <input
+        type="radio"
+        name={name}
+        value={branch}
+        checked={refName === branch}
+        onChange={() => setRefName(branch)}
+      />
+      Working version {branch}
+      {branch === preview.default_branch && " (main)"}
+    </label>
+  ));
 
   return (
     <section className="card" aria-labelledby={`${name}-title`}>
-      <h2 id={`${name}-title`}>Check the course source</h2>
+      <h2 id={`${name}-title`}>Course found</h2>
       <dl className="dl-grid">
-        <dt>Owner</dt>
+        <dt>Shared by</dt>
         <dd>{preview.owner}</dd>
-        <dt>Repository</dt>
-        <dd>{preview.repo}</dd>
         <dt>Address</dt>
         <dd className="mono">{preview.url}</dd>
         <dt>Visibility</dt>
@@ -44,7 +56,7 @@ export function PreviewStep({
       <fieldset className="field" style={{ marginTop: "var(--space-6)" }}>
         <legend>Version to download</legend>
         {preview.tags.length > 0 && (
-          <p className="muted">Releases are tested versions. Your trainer may name one.</p>
+          <p className="muted">Choose the newest unless your trainer names another.</p>
         )}
         {preview.tags.map((tag) => (
           <label key={`tag-${tag}`} className="choice">
@@ -55,38 +67,29 @@ export function PreviewStep({
               checked={refName === tag}
               onChange={() => setRefName(tag)}
             />
-            Release {tag}
+            Version {tag}
             {tag === recommended && " (newest)"}
           </label>
         ))}
-        {preview.branches.map((branch) => (
-          <label key={`branch-${branch}`} className="choice">
-            <input
-              type="radio"
-              name={name}
-              value={branch}
-              checked={refName === branch}
-              onChange={() => setRefName(branch)}
-            />
-            Branch {branch}
-            {branch === preview.default_branch && " (default)"}
-          </label>
-        ))}
+        {preview.tags.length > 0
+          ? preview.branches.length > 0 && (
+              <details className="tech-details">
+                <summary>Other versions (only if your trainer asks)</summary>
+                {branches}
+              </details>
+            )
+          : branches}
       </fieldset>
 
       {forkOwner && (
-        <div className="notice" role="note" aria-label="Your fork">
+        <div className="notice" role="note" aria-label="Your copy on GitHub">
           <p>
-            <strong>Your fork:</strong>{" "}
-            <span className="mono">
-              github.com/{forkOwner}/{preview.repo}
-            </span>
-            , branch <span className="mono">main</span>,{" "}
-            <StatusBadge tone="info">Public</StatusBadge>
+            <strong>Your copy on GitHub:</strong> KGPractica makes your own copy of this course on
+            your account, @{forkOwner}. <StatusBadge tone="info">Public</StatusBadge>
           </p>
           <p className="muted">
-            Anyone can see a public fork, including your trainer. KGPractica only ever writes the{" "}
-            <span className="mono">submissions/</span> folder there, and only when you press Submit.
+            Your trainer sees your submissions there, and so can anyone with the link. Only your
+            submissions are added, and only when you press Submit.
           </p>
         </div>
       )}
@@ -98,7 +101,7 @@ export function PreviewStep({
       )}
       <div className="btn-row">
         <Button variant="primary" onClick={() => onInstall(refName)} disabled={refName === ""}>
-          Download and create my fork
+          Download and set up
         </Button>
         <Button variant="ghost" onClick={onBack}>
           Back

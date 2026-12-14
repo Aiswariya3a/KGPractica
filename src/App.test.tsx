@@ -55,7 +55,7 @@ describe("Welcome", () => {
     expect(await screen.findByText(/Git for Windows/)).toBeInTheDocument();
     installed = true;
     await userEvent.click(screen.getByRole("button", { name: "Check again" }));
-    expect(await screen.findByLabelText("Course repository address")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Course address")).toBeInTheDocument();
     expect(calls.filter((c) => c === "check_git")).toHaveLength(2);
   });
 
@@ -67,10 +67,12 @@ describe("Welcome", () => {
       check_git: () => READY,
     });
     renderApp();
-    const input = await screen.findByLabelText("Course repository address");
+    const input = await screen.findByLabelText("Course address");
     await userEvent.type(input, "https://gitlab.com/a/b");
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("Enter a GitHub repository address");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Enter the course address your trainer gave you",
+    );
     expect(input).toHaveAttribute("aria-invalid", "true");
     expect(calls).not.toContain("preview_course_source");
   });
@@ -101,19 +103,19 @@ describe("Welcome", () => {
       },
     });
     renderApp();
-    await userEvent.type(await screen.findByLabelText("Course repository address"), PREVIEW.url);
+    await userEvent.type(await screen.findByLabelText("Course address"), PREVIEW.url);
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
 
     // The course is public, and so will be the fork.
     expect(await screen.findAllByText("Public")).toHaveLength(2);
-    const newest = screen.getByRole("radio", { name: /Release v1\.1\.0 \(newest\)/ });
+    const newest = screen.getByRole("radio", { name: /Version v1\.1\.0 \(newest\)/ });
     expect(newest).toBeChecked();
-    await userEvent.click(screen.getByRole("radio", { name: /Release v1\.0\.0/ }));
-    // Where the fork goes, and that it is public, is shown before anything is created.
-    expect(screen.getByRole("note", { name: "Your fork" })).toHaveTextContent(
-      /github\.com\/asha\/python-basics, branch main, \W*Public/,
+    await userEvent.click(screen.getByRole("radio", { name: /Version v1\.0\.0/ }));
+    // Whose account the copy goes to, and that it is public, is shown before anything is created.
+    expect(screen.getByRole("note", { name: "Your copy on GitHub" })).toHaveTextContent(
+      /your account, @asha\.\W*Public/,
     );
-    await userEvent.click(screen.getByRole("button", { name: "Download and create my fork" }));
+    await userEvent.click(screen.getByRole("button", { name: "Download and set up" }));
 
     expect(
       await screen.findByRole("heading", { level: 2, name: "Python Basics" }),
@@ -139,9 +141,11 @@ describe("Welcome", () => {
       },
     });
     renderApp();
-    await userEvent.type(await screen.findByLabelText("Course repository address"), PREVIEW.url);
+    await userEvent.type(await screen.findByLabelText("Course address"), PREVIEW.url);
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(/couldn't find that repository/);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /couldn't find a course at that address/,
+    );
   });
 
   it("lists validation problems and installs nothing", async () => {
@@ -174,19 +178,15 @@ describe("Welcome", () => {
       }),
     });
     renderApp();
-    await userEvent.type(await screen.findByLabelText("Course repository address"), PREVIEW.url);
+    await userEvent.type(await screen.findByLabelText("Course address"), PREVIEW.url);
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Download and create my fork" }),
-    );
+    await userEvent.click(await screen.findByRole("button", { name: "Download and set up" }));
     const alert = await screen.findByRole("alert");
     expect(within(alert).getByText(/has 1 problem,/)).toBeInTheDocument();
     expect(within(alert).getByText(/activity:hologram@1/)).toBeInTheDocument();
     expect(within(alert).queryByText("long")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Choose another version" }));
-    expect(
-      await screen.findByRole("button", { name: "Download and create my fork" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Download and set up" })).toBeInTheDocument();
   });
 
   it("has no detectable accessibility violations", async () => {
@@ -198,7 +198,7 @@ describe("Welcome", () => {
     });
     const { container } = renderApp();
     await screen.findByRole("button", { name: "Open Python Basics" });
-    await screen.findByLabelText("Course repository address");
+    await screen.findByLabelText("Course address");
     const results = await axe(container);
     expect(results.violations).toEqual([]);
   });
@@ -233,7 +233,7 @@ describe("Welcome", () => {
     expect(items[0]).toHaveTextContent("Git, done");
     expect(items[1]).toHaveAttribute("aria-current", "step");
     expect(items[1]).toHaveTextContent("GitHub account, current step");
-    expect(screen.queryByLabelText("Course repository address")).toBeNull();
+    expect(screen.queryByLabelText("Course address")).toBeNull();
     expect((await axe(container)).violations).toEqual([]);
 
     await userEvent.click(screen.getByRole("button", { name: "Connect GitHub" }));
@@ -241,7 +241,7 @@ describe("Welcome", () => {
     expect(screen.getByText(/Waiting for you to approve/)).toBeInTheDocument();
     approved = true;
     // Approved on GitHub: the next step opens by itself.
-    expect(await screen.findByLabelText("Course repository address")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Course address")).toBeInTheDocument();
     expect(calls).toContain("github_sign_in_poll");
   });
 
@@ -257,7 +257,7 @@ describe("Welcome", () => {
       "GitHub sign-in is not set up in this copy of KGPractica.",
     );
     expect(screen.queryByRole("button", { name: "Connect GitHub" })).toBeNull();
-    expect(screen.queryByLabelText("Course repository address")).toBeNull();
+    expect(screen.queryByLabelText("Course address")).toBeNull();
   });
 
   it("keeps the course installed when the fork fails, and finishes on retry", async () => {
@@ -283,11 +283,9 @@ describe("Welcome", () => {
       },
     });
     renderApp();
-    await userEvent.type(await screen.findByLabelText("Course repository address"), PREVIEW.url);
+    await userEvent.type(await screen.findByLabelText("Course address"), PREVIEW.url);
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Download and create my fork" }),
-    );
+    await userEvent.click(await screen.findByRole("button", { name: "Download and set up" }));
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("The course is installed on this computer.");
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
@@ -318,7 +316,7 @@ describe("Welcome", () => {
     );
     expect((await axe(container)).violations).toEqual([]);
     // Nothing is created on GitHub until the learner asks.
-    await userEvent.click(screen.getByRole("button", { name: "Create my fork" }));
+    await userEvent.click(screen.getByRole("button", { name: "Set up my GitHub copy" }));
     expect(
       await screen.findByRole("heading", { level: 2, name: "Python Basics" }),
     ).toBeInTheDocument();

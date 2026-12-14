@@ -10,10 +10,10 @@ import type { WorkerLike } from "./client";
 import type { RuntimeKind } from "./protocol";
 
 const WORKERS: Record<RuntimeKind, { url: string; dir: string; label: string }> = {
-  python: { url: pythonWorkerUrl, dir: "pyodide", label: "Python in WebAssembly (Pyodide)" },
-  sql: { url: sqlWorkerUrl, dir: "sqljs", label: "SQLite in WebAssembly (sql.js)" },
-  regex: { url: regexWorkerUrl, dir: "regex", label: "JavaScript regular expressions" },
-  c: { url: cWorkerUrl, dir: "clang", label: "C compiled to WebAssembly (Clang)" },
+  python: { url: pythonWorkerUrl, dir: "pyodide", label: "Python" },
+  sql: { url: sqlWorkerUrl, dir: "sqljs", label: "SQL" },
+  regex: { url: regexWorkerUrl, dir: "regex", label: "Regular expressions" },
+  c: { url: cWorkerUrl, dir: "clang", label: "C" },
 };
 
 export function runtimeLabel(kind: RuntimeKind): string {

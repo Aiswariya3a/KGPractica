@@ -63,8 +63,8 @@ export function useGitHubServices(): GitHubServices {
 export const GITHUB_STATUS_KEY = ["github-status"] as const;
 
 export const LINK_STAGES: Record<LinkProgress["stage"], string> = {
-  finding_fork: "Looking for your fork on GitHub…",
-  waiting_for_github: "GitHub is creating your fork…",
-  cloning: "Copying your fork to this computer…",
+  finding_fork: "Looking for your copy on GitHub…",
+  waiting_for_github: "GitHub is making your copy…",
+  cloning: "Getting it ready on this computer…",
   done: "Done.",
 };

@@ -26,7 +26,7 @@ type Step =
   | { kind: "forking"; course: InstalledCourse }
   | { kind: "invalid"; preview: CoursePreview; diagnostics: ContentDiagnostics };
 
-export const SETUP_STEPS = ["Git", "GitHub account", "Choose a course", "Download and fork"];
+export const SETUP_STEPS = ["Git", "GitHub account", "Choose a course", "Download"];
 
 export interface WelcomeScreenProps {
   installed: InstalledCourse[];
@@ -138,14 +138,12 @@ export function WelcomeScreen({
       <section className="card setup-card" aria-labelledby="github-step-title">
         <h2 id="github-step-title">Connect your GitHub account</h2>
         <p>
-          KGPractica makes your own copy (a <strong>fork</strong>) of each course on your GitHub
-          account. Your trainer follows your work there: no other server is involved. Don&apos;t
-          have an account? Create a free one at github.com first.
+          KGPractica makes your own copy of each course on your GitHub account. Your trainer sees
+          your work there. Don&apos;t have an account? Create a free one at github.com first.
         </p>
         <ul className="check-list">
-          <li>KGPractica asks only for access to public repositories.</li>
           <li>
-            The sign-in is kept in your computer&apos;s credential store, never in your files.
+            The sign-in is kept in your computer&apos;s secure password store, never in your files.
           </li>
           <li>Learning works offline. Nothing is sent until you press Submit.</li>
         </ul>
@@ -199,7 +197,7 @@ export function WelcomeScreen({
     const course = step.course;
     body = (
       <section className="card setup-card" aria-labelledby="fork-step-title">
-        <h2 id="fork-step-title">Creating your fork of {course.title}</h2>
+        <h2 id="fork-step-title">Setting up {course.title} on GitHub</h2>
         <p>
           The course is on this computer. Now KGPractica makes your public copy of it on GitHub
           {github.data.account ? ` as @${github.data.account.login}` : ""}, where your trainer can

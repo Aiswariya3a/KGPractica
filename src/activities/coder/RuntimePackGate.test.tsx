@@ -78,15 +78,15 @@ describe("RuntimePackGate", () => {
       },
     });
     const heading = await screen.findByRole("heading", {
-      name: "This activity needs the C runtime",
+      name: "This activity needs C on this computer",
     });
     expect(heading).toBeInTheDocument();
     expect(screen.queryByText("Compiler ready")).toBeNull();
     expect(calls).toEqual([]);
     expect((await axe(container)).violations).toEqual([]);
 
-    await userEvent.click(screen.getByRole("button", { name: "Get the C runtime" }));
-    const dialog = await screen.findByRole("dialog", { name: "Download the C runtime?" });
+    await userEvent.click(screen.getByRole("button", { name: "Get C" }));
+    const dialog = await screen.findByRole("dialog", { name: "Download C?" });
     expect(dialog).toHaveTextContent("30.0 MB");
     expect(calls).toEqual([`check c ${C_PACK_VERSION}`]);
     await userEvent.click(within(dialog).getByRole("button", { name: "Download 30.0 MB" }));
@@ -115,12 +115,12 @@ describe("RuntimePackGate", () => {
         Promise.resolve({ name, version, download_size: 1_048_576, installed_version: null }),
       install,
     });
-    await userEvent.click(await screen.findByRole("button", { name: "Get the C runtime" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Get C" }));
     await userEvent.click(await screen.findByRole("button", { name: "Not now" }));
     expect(install).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("button", { name: "Get the C runtime" }));
+    await userEvent.click(screen.getByRole("button", { name: "Get C" }));
     await userEvent.click(await screen.findByRole("button", { name: "Download 1.0 MB" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("it was discarded");
+    expect(await screen.findByRole("alert")).toHaveTextContent("could not be confirmed as genuine");
     expect(screen.getByRole("alert")).toHaveTextContent("Nothing was installed");
     expect(screen.queryByText("Compiler ready")).toBeNull();
   });
@@ -131,7 +131,7 @@ describe("RuntimePackGate", () => {
       check: () => Promise.reject({ code: "network", message: "the download from GitHub failed" }),
       install: vi.fn(),
     });
-    await userEvent.click(await screen.findByRole("button", { name: "Get the C runtime" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Get C" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("GitHub can't be reached");
   });
 });

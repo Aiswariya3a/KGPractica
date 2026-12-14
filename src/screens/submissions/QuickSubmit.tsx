@@ -8,13 +8,14 @@ import { Button } from "../../ui/components/Button";
 import { CheckCircleIcon, GitHubIcon, UploadIcon } from "../../ui/icons";
 import { errorText } from "../github/GitHubConnect";
 import { GITHUB_STATUS_KEY, useGitHubServices } from "../github/services";
-import { noticeText, shortSha, SUBMIT_STAGES } from "./submitText";
+import { noticeText, sentAt, SUBMIT_STAGES } from "./submitText";
 
 /**
  * "Submit to GitHub" where the learner finishes something: a lesson, a checked practice
  * question, a project's self-review, a checkpoint. Nothing is sent until the button is pressed
  * (AGENTS.md: pushing is an explicit learner action). It runs the same Rust submission as the
- * Submissions screen: fork check (ADR-0009), only `submissions/`, offline-safe.
+ * Submissions screen: fork check (ADR-0009), only `submissions/`, offline-safe. Plain wording
+ * only (DESIGN §11.12): the GitHub address and commit are on the Submissions page under Details.
  */
 export function QuickSubmit({
   contentId,
@@ -52,7 +53,7 @@ export function QuickSubmit({
 
   if (github.isPending || fork.isPending) return null;
   const signedIn = !!github.data?.account;
-  const destination = fork.data ? `${fork.data.owner}/${fork.data.repo}` : null;
+  const ready = signedIn && !!fork.data;
 
   return (
     <section className="quick-submit" aria-label="Submit to GitHub">
@@ -61,10 +62,9 @@ export function QuickSubmit({
       </span>
       <div className="quick-submit-body">
         <p className="quick-submit-title">{prompt}</p>
-        {signedIn && destination ? (
+        {ready ? (
           <p className="muted">
-            Send your saved answers and progress to your public fork{" "}
-            <span className="mono">{destination}</span>, so your trainer can see them.{" "}
+            Send your saved answers and progress to your trainer. Submissions are public on GitHub.{" "}
             <Link to={routes.submissions}>What is sent</Link>
           </p>
         ) : (
@@ -81,17 +81,7 @@ export function QuickSubmit({
         {outcome?.status === "submitted" && (
           <div role="status" className="quick-submit-done">
             <p>
-              <CheckCircleIcon /> Submitted to GitHub as commit{" "}
-              <a
-                href={outcome.commit_url}
-                onClick={(e) => {
-                  e.preventDefault();
-                  void services.openUrl(outcome.commit_url);
-                }}
-              >
-                {shortSha(outcome.record.commit_sha)}
-              </a>
-              .
+              <CheckCircleIcon /> Sent to your trainer at {sentAt(outcome.record.confirmed_at)}.
             </p>
             {outcome.notice && <p role="note">{noticeText(outcome.notice)}</p>}
           </div>
@@ -104,7 +94,7 @@ export function QuickSubmit({
         )}
         {error && <p role="alert">{error}</p>}
       </div>
-      {signedIn && destination && (
+      {ready && (
         <Button variant="secondary" onClick={() => void submit()} disabled={progress !== null}>
           <UploadIcon /> {progress ? "Submitting…" : "Submit to GitHub"}
         </Button>

@@ -78,7 +78,7 @@ try {
   await until("the step after the Git check", () =>
     textOf(
       session,
-      "//h2[contains(., 'Connect your GitHub account')] | //label[contains(., 'Course repository address')]",
+      "//h2[contains(., 'Connect your GitHub account')] | //label[contains(., 'Course address')]",
     ),
   );
   console.log("ok: IPC works (Git check passed, next setup step shown)");

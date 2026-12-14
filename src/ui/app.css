@@ -3071,3 +3071,23 @@ h3[tabindex="-1"]:focus {
     flex-wrap: wrap;
   }
 }
+
+/* Technical detail behind "Details" (DESIGN §11.12): closed by default, quiet when open */
+.tech-details {
+  margin-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-2);
+}
+.tech-details > summary {
+  cursor: pointer;
+  color: var(--color-text-muted);
+  font-size: 0.9375rem;
+  width: fit-content;
+}
+.tech-details > summary:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.tech-details[open] > summary {
+  margin-bottom: var(--space-2);
+}

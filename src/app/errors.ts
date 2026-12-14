@@ -4,7 +4,7 @@ import type { AppError } from "../ipc/bindings/AppError";
 export function describeError(error: AppError): string {
   switch (error.code) {
     case "repository_not_found":
-      return "We couldn't find that repository. Check the address. Private repositories aren't supported for courses.";
+      return "We couldn't find a course at that address. Check it with your trainer.";
     case "ref_not_found":
       return "That release or branch no longer exists. Go back and choose another.";
     case "network":
@@ -18,7 +18,7 @@ export function describeError(error: AppError): string {
     case "not_connected":
       return `${error.message} Use “Connect GitHub” on the Submissions page.`;
     case "verification_failed":
-      return `${error.message} Nothing was installed. Try again later; if it keeps failing, tell your trainer.`;
+      return "The download could not be confirmed as genuine. Nothing was installed. Try again later; if it keeps failing, tell your trainer.";
     case "unsupported":
       return `${error.message}. Update KGPractica to use this part of the course.`;
     case "already_installed":
