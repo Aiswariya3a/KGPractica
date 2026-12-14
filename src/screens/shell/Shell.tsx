@@ -4,6 +4,7 @@ import { BookIcon, HomeIcon, SaveIcon, SettingsIcon, TrophyIcon, UploadIcon } fr
 import { CourseScreen } from "../course/CourseScreen";
 import type { CourseList } from "../../ipc/bindings/CourseList";
 import type { InstalledCourse } from "../../ipc/bindings/InstalledCourse";
+import { CourseLayout } from "../lesson/CourseLayout";
 import { LessonScreen } from "../lesson/LessonScreen";
 import { PracticeScreen } from "../practice/PracticeScreen";
 import { HomeScreen } from "./HomeScreen";
@@ -121,25 +122,25 @@ export function Shell({
           <Route
             path="/learn/:moduleId"
             element={
-              <div className="page">
+              <CourseLayout course={course}>
                 <LessonScreen key={id} contentId={id} />
-              </div>
+              </CourseLayout>
             }
           />
           <Route
             path="/learn/:moduleId/practice"
             element={
-              <div className="page">
+              <CourseLayout course={course}>
                 <PracticeScreen key={id} contentId={id} />
-              </div>
+              </CourseLayout>
             }
           />
           <Route
             path="/learn/:moduleId/quiz"
             element={
-              <div className="page">
+              <CourseLayout course={course}>
                 <AssessmentScreen key={id} contentId={id} />
-              </div>
+              </CourseLayout>
             }
           />
           <Route path={routes.achievements} element={<AchievementsScreen contentId={id} />} />

@@ -6,6 +6,9 @@ import { axe } from "vitest-axe";
 import { mockCommands } from "../test/ipc";
 import { LessonContext } from "./context";
 import { LessonMarkdown } from "./LessonMarkdown";
+import { VizServicesContext } from "../viz/services";
+import type { VizServices } from "../viz/services";
+import type { RuntimeClient } from "../runtime/client";
 
 vi.mock("mermaid", () => ({
   default: {
@@ -51,9 +54,9 @@ afterEach(() => {
   players.length = 0;
 });
 
-function renderLesson(markdown: string, onOpenModule = vi.fn()) {
+function renderLesson(markdown: string, onOpenModule = vi.fn(), viz?: VizServices) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const tree = (
     <QueryClientProvider client={client}>
       <LessonContext.Provider
         value={{
@@ -67,7 +70,10 @@ function renderLesson(markdown: string, onOpenModule = vi.fn()) {
           <LessonMarkdown markdown={markdown} />
         </main>
       </LessonContext.Provider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
+  );
+  return render(
+    viz ? <VizServicesContext.Provider value={viz}>{tree}</VizServicesContext.Provider> : tree,
   );
 }
 
@@ -142,10 +148,65 @@ describe("content blocks", () => {
 
   it("shows code without running it", () => {
     renderLesson("```python trace\nprint(1)\n```\n\n```c\nint main(void) { return 0; }\n```");
-    expect(screen.getByText("print(1)").closest("pre")).not.toBeNull();
+    const code = (text: string) =>
+      screen.getByText((_, el) => el?.tagName === "CODE" && el.textContent === text);
+    expect(code("print(1)").closest("pre")).not.toBeNull();
+    // Highlighted, but the text is unchanged.
+    expect(code("print(1)").querySelector("[class^='tok-']")).not.toBeNull();
+    expect(code("int main(void) { return 0; }")).toBeInTheDocument();
     // Only the `python trace` block offers Visualize, and nothing runs before the click.
     expect(screen.getAllByRole("button", { name: "Visualize" })).toHaveLength(1);
     expect(screen.queryByRole("region", { name: "Python execution" })).toBeNull();
+    // Trace blocks visualize instead of Try it; C has no Try it.
+    expect(screen.queryByRole("button", { name: "Try it" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Copy" })).toHaveLength(2);
+    expect(screen.getByText("Python")).toBeInTheDocument();
+  });
+
+  it("copies an example and opens Try it without running anything", async () => {
+    const run = vi.fn(() =>
+      Promise.resolve({
+        stdout: "Asha\n",
+        stderr: "",
+        exit_code: 0,
+        check_passed: null,
+        timed_out: false,
+        output_limited: false,
+      }),
+    );
+    const start = vi.fn(() => Promise.resolve({ name: "python", version: "3.12" }));
+    const python = { status: "ready", start, run } as unknown as RuntimeClient;
+    const viz = { python: () => python } as unknown as VizServices;
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    renderLesson(
+      "```python\nname = 'Asha'\nprint(name)\n```\n\n```output\nAsha\n```",
+      vi.fn(),
+      viz,
+    );
+    await userEvent.click(screen.getAllByRole("button", { name: "Copy" })[0] as HTMLElement);
+    expect(writeText).toHaveBeenCalledWith("name = 'Asha'\nprint(name)");
+    expect(await screen.findByText("Copied")).toBeInTheDocument();
+
+    // Output blocks are shown, never runnable.
+    expect(screen.getAllByRole("button", { name: "Try it" })).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: "Try it" }));
+    const panel = screen.getByRole("region", { name: "Try it yourself" });
+    expect(within(panel).getByRole("textbox", { name: "Example code" })).toHaveTextContent(
+      "print(name)",
+    );
+    expect(within(panel).getByRole("button", { name: "Run" })).toBeInTheDocument();
+    expect(run).not.toHaveBeenCalled();
+    await userEvent.click(within(panel).getByRole("button", { name: "Run" }));
+    expect(run).toHaveBeenCalledWith({
+      source: "name = 'Asha'\nprint(name)",
+      stdin: "",
+      interactive: false,
+    });
+    expect(await within(panel).findByLabelText("Program output")).toHaveTextContent("Asha");
+    expect(within(panel).getByText("Finished.")).toBeInTheDocument();
+    await userEvent.click(within(panel).getByRole("button", { name: "Close Try it" }));
+    expect(screen.queryByRole("region", { name: "Try it yourself" })).toBeNull();
   });
 
   it("sanitizes Mermaid output", async () => {

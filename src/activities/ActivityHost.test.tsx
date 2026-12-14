@@ -321,7 +321,9 @@ describe("ActivityHost", () => {
         stdin: "7",
       }),
     );
-    expect(screen.getByText("print(2 + 3)")).toBeInTheDocument();
+    expect(
+      screen.getByText((_, el) => el?.tagName === "CODE" && el.textContent === "print(2 + 3)"),
+    ).toBeInTheDocument();
     expect(screen.getByText("7")).toBeInTheDocument();
     await userEvent.type(screen.getByRole("textbox", { name: "What does this print?" }), "5");
     await userEvent.click(screen.getByRole("button", { name: "Check answer" }));

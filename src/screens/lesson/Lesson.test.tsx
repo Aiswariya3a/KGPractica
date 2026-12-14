@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { axe } from "vitest-axe";
 import { App } from "../../App";
+import { withoutRepeatedTitle } from "./LessonScreen";
 import { APP_INFO, course, mockCommands } from "../../test/ipc";
 
 const OUTLINE = {
@@ -65,6 +66,85 @@ function setup(overrides: Record<string, (args: Record<string, unknown>) => unkn
 }
 
 describe("Course overview and lessons", () => {
+  it("shows the course contents beside the lesson, with the current step marked", async () => {
+    const { container } = setup({
+      get_course_progress: () => ({
+        content_id: "python-basics",
+        xp: 0,
+        frozen_xp: 0,
+        integrity_flags: [],
+        completed_modules: 1,
+        achievements: [],
+        next: { kind: "lesson", module_id: "m2", title: "Loops" },
+        modules: [
+          {
+            module_id: "m1",
+            title: "Values",
+            unlocked: true,
+            waiting_for: [],
+            activities_total: 3,
+            activities_passed: 3,
+            activities_mastered: 0,
+            required_total: 1,
+            required_passed: 1,
+            started: true,
+            has_assessment: true,
+            minimum_assessment_percent: 70,
+            best_assessment_percent: 80,
+            complete: true,
+            mastered: false,
+          },
+          {
+            module_id: "m2",
+            title: "Loops",
+            unlocked: false,
+            waiting_for: ["Values"],
+            activities_total: 1,
+            activities_passed: 0,
+            activities_mastered: 0,
+            required_total: 1,
+            required_passed: 0,
+            started: false,
+            has_assessment: true,
+            minimum_assessment_percent: 70,
+            best_assessment_percent: null,
+            complete: false,
+            mastered: false,
+          },
+        ],
+      }),
+    });
+    await userEvent.click(await screen.findByRole("link", { name: "Course" }));
+    await userEvent.click(await screen.findByRole("link", { name: /^Lesson: Values/ }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Values" })).toBeInTheDocument();
+    const side = screen.getByRole("navigation", { name: "Course contents" });
+    // The current module is open; its lesson is the current page.
+    const values = within(side).getByRole("button", { name: /Values/ });
+    expect(values).toHaveAttribute("aria-expanded", "true");
+    expect(await within(side).findByRole("link", { name: /^Lesson, done/ })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(within(side).getByRole("link", { name: /^Practice\s*3\/3, done/ })).toHaveAttribute(
+      "href",
+      "/learn/m1/practice",
+    );
+    expect(within(side).getByRole("link", { name: /^Checkpoint, done/ })).toHaveAttribute(
+      "href",
+      "/learn/m1/quiz",
+    );
+    // Another module opens on request; a locked one shows its lesson but not its practice.
+    const loops = within(side).getByRole("button", { name: /Loops/ });
+    expect(loops).toHaveAttribute("aria-expanded", "false");
+    loops.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(loops).toHaveAttribute("aria-expanded", "true");
+    const loopsList = within(side).getAllByRole("list")[2] as HTMLElement;
+    expect(within(loopsList).getAllByRole("link")).toHaveLength(1);
+    expect(loopsList).toHaveTextContent("Practice, locked");
+    expect((await axe(container)).violations).toEqual([]);
+  });
+
   it("lists modules in order and opens a lesson", async () => {
     const { container } = setup();
     await userEvent.click(await screen.findByRole("link", { name: "Course" }));
@@ -90,9 +170,9 @@ describe("Course overview and lessons", () => {
     expect(container.querySelector("h2#practice")).not.toBeNull();
     expect((await axe(container)).violations).toEqual([]);
 
-    await userEvent.click(screen.getByRole("link", { name: "Next: Loops →" }));
+    await userEvent.click(screen.getByRole("link", { name: "Next: Loops" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Loops" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "← Previous: Values" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Previous: Values" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Next:/ })).toBeNull();
 
     await userEvent.click(screen.getByRole("link", { name: "values" }));
@@ -133,5 +213,15 @@ describe("Course overview and lessons", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Python Basics" }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("lesson title", () => {
+  it("leaves out a first heading that repeats the title, and nothing else", () => {
+    expect(withoutRepeatedTitle("# Values\n\nText", "Values")).toBe("\nText");
+    expect(withoutRepeatedTitle("  # values #\r\nText", "Values")).toBe("Text");
+    expect(withoutRepeatedTitle("# Welcome\n\nText", "Values")).toBe("# Welcome\n\nText");
+    expect(withoutRepeatedTitle("## Values\nText", "Values")).toBe("## Values\nText");
+    expect(withoutRepeatedTitle("Text\n# Values", "Values")).toBe("Text\n# Values");
   });
 });

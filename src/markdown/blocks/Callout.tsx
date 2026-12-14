@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
+import { InfoIcon, LightbulbIcon, StarIcon, WarningIcon } from "../../ui/icons";
 
 const TYPES = {
-  info: { icon: "i", label: "Info" },
-  tip: { icon: "★", label: "Tip" },
-  important: { icon: "!", label: "Important" },
-  warning: { icon: "⚠", label: "Warning" },
+  info: { Icon: InfoIcon, label: "Info" },
+  tip: { Icon: LightbulbIcon, label: "Tip" },
+  important: { Icon: StarIcon, label: "Important" },
+  warning: { Icon: WarningIcon, label: "Warning" },
 } as const;
 
 export function Callout({
@@ -16,15 +17,18 @@ export function Callout({
   title?: string;
   children: ReactNode;
 }) {
-  const kind = type in TYPES ? TYPES[type as keyof typeof TYPES] : TYPES.info;
-  const heading = title ? `${kind.label}: ${title}` : kind.label;
+  const key = type in TYPES ? (type as keyof typeof TYPES) : "info";
+  const { Icon, label } = TYPES[key];
+  const heading = title ? `${label}: ${title}` : label;
   return (
-    <aside className={`callout callout-${type in TYPES ? type : "info"}`} aria-label={heading}>
-      <p className="callout-title">
-        <span aria-hidden="true">{kind.icon} </span>
-        {heading}
-      </p>
-      {children}
+    <aside className={`callout callout-${key}`} aria-label={heading}>
+      <span className="callout-icon">
+        <Icon />
+      </span>
+      <div className="callout-body">
+        <p className="callout-title">{title ?? label}</p>
+        {children}
+      </div>
     </aside>
   );
 }

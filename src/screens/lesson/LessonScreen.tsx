@@ -16,7 +16,20 @@ import { tableOfContents } from "../../markdown/directives";
 import { LessonMarkdown } from "../../markdown/LessonMarkdown";
 import { Button } from "../../ui/components/Button";
 import { StateView } from "../../ui/components/StateView";
+import { ArrowLeftIcon, ArrowRightIcon, ClockIcon, PencilIcon } from "../../ui/icons";
+import { duration } from "../progress/coursePercent";
 import { useOutline } from "./useOutline";
+
+/**
+ * The page already shows the lesson title, so a first heading that repeats it is left out
+ * (lessons are often written with one).
+ */
+export function withoutRepeatedTitle(markdown: string, title: string): string {
+  const match = /^\s*#[ \t]+(.+?)[ \t]*#*[ \t]*(\r?\n|$)/.exec(markdown);
+  if (!match) return markdown;
+  const same = (match[1] ?? "").trim().toLowerCase() === title.trim().toLowerCase();
+  return same ? markdown.slice(match[0].length) : markdown;
+}
 
 function scrollKey(contentId: string, moduleId: string) {
   return `lesson-scroll:${contentId}:${moduleId}`;
@@ -37,15 +50,16 @@ export function LessonScreen({ contentId }: { contentId: string }) {
   });
   const articleRef = useRef<HTMLElement>(null);
 
+  const markdown = useMemo(
+    () => (lesson.data ? withoutRepeatedTitle(lesson.data.markdown, lesson.data.title) : ""),
+    [lesson.data],
+  );
+
   const toc = useMemo(() => {
     if (!lesson.data) return [];
-    const tree = unified()
-      .use(remarkParse)
-      .use(remarkGfm)
-      .use(remarkDirective)
-      .parse(lesson.data.markdown);
+    const tree = unified().use(remarkParse).use(remarkGfm).use(remarkDirective).parse(markdown);
     return tableOfContents(tree);
-  }, [lesson.data]);
+  }, [lesson.data, markdown]);
 
   const context = useMemo<LessonContextValue | null>(() => {
     if (!lesson.data) return null;
@@ -100,8 +114,78 @@ export function LessonScreen({ contentId }: { contentId: string }) {
   const previous = index > 0 ? modules[index - 1] : undefined;
   const next = index >= 0 ? modules[index + 1] : undefined;
 
+  const current = modules[index];
   return (
     <div className="lesson-layout">
+      <article ref={articleRef} className="lesson" aria-labelledby="lesson-title">
+        <nav className="breadcrumbs" aria-label="Breadcrumb">
+          <Link to={routes.course}>Course</Link>
+          <span aria-hidden="true"> / </span>
+          <span>Module {index + 1}</span>
+        </nav>
+        <h1 id="lesson-title">{lesson.data.title}</h1>
+        {current && (
+          <p className="lesson-meta muted">
+            <ClockIcon /> {duration(current.estimated_minutes)}
+            {current.activity_count > 0 && (
+              <>
+                {" · "}
+                <PencilIcon /> {current.activity_count} practice{" "}
+                {current.activity_count === 1 ? "activity" : "activities"}
+              </>
+            )}
+          </p>
+        )}
+        {context && (
+          <LessonContext.Provider value={context}>
+            <LessonMarkdown markdown={markdown} />
+          </LessonContext.Provider>
+        )}
+        {(current?.activity_count ?? 0) > 0 && (
+          <section className="practice-cta" aria-label="Practice">
+            <span className="practice-cta-icon">
+              <PencilIcon />
+            </span>
+            <div>
+              <h2 className="practice-cta-title">Practise what you just read</h2>
+              <p className="muted">
+                {current?.activity_count} short activities. Your answers are saved on this computer.
+              </p>
+            </div>
+            <Link className="btn btn-primary" to={routes.practice(moduleId)}>
+              Start practice <ArrowRightIcon />
+            </Link>
+          </section>
+        )}
+        <nav className="lesson-pager" aria-label="Lessons">
+          {previous ? (
+            <Link
+              className="pager-card"
+              to={routes.lesson(previous.id)}
+              aria-label={`Previous: ${previous.title}`}
+            >
+              <span className="pager-dir">
+                <ArrowLeftIcon /> Previous
+              </span>
+              <span className="pager-title">{previous.title}</span>
+            </Link>
+          ) : (
+            <span />
+          )}
+          {next && (
+            <Link
+              className="pager-card pager-next"
+              to={routes.lesson(next.id)}
+              aria-label={`Next: ${next.title}`}
+            >
+              <span className="pager-dir">
+                Next <ArrowRightIcon />
+              </span>
+              <span className="pager-title">{next.title}</span>
+            </Link>
+          )}
+        </nav>
+      </article>
       {toc.length > 1 && (
         <nav className="toc" aria-label="On this page">
           <p className="toc-title">On this page</p>
@@ -122,39 +206,6 @@ export function LessonScreen({ contentId }: { contentId: string }) {
           </ul>
         </nav>
       )}
-      <article ref={articleRef} className="lesson" aria-labelledby="lesson-title">
-        <p className="muted">
-          <Link to={routes.course}>Course</Link> / Module {index + 1}
-        </p>
-        <h1 id="lesson-title">{lesson.data.title}</h1>
-        {context && (
-          <LessonContext.Provider value={context}>
-            <LessonMarkdown markdown={lesson.data.markdown} />
-          </LessonContext.Provider>
-        )}
-        {(modules[index]?.activity_count ?? 0) > 0 && (
-          <section className="card practice-cta" aria-label="Practice">
-            <p>Ready to practise what this lesson covered?</p>
-            <Link className="btn btn-primary" to={routes.practice(moduleId)}>
-              Start practice
-            </Link>
-          </section>
-        )}
-        <nav className="lesson-pager" aria-label="Lessons">
-          {previous ? (
-            <Link className="btn btn-secondary" to={routes.lesson(previous.id)}>
-              ← Previous: {previous.title}
-            </Link>
-          ) : (
-            <span />
-          )}
-          {next && (
-            <Link className="btn btn-primary" to={routes.lesson(next.id)}>
-              Next: {next.title} →
-            </Link>
-          )}
-        </nav>
-      </article>
     </div>
   );
 }
