@@ -63,6 +63,7 @@ pub mod codes {
     pub const DUPLICATE_ORDER: &str = "duplicate_order";
     pub const UNKNOWN_REFERENCE: &str = "unknown_reference";
     pub const PREREQUISITE_CYCLE: &str = "prerequisite_cycle";
+    pub const SKILL_NOT_TAUGHT: &str = "skill_not_taught";
     pub const INCONSISTENT_ACTIVITY: &str = "inconsistent_activity";
     pub const UNKNOWN_DIRECTIVE: &str = "unknown_directive";
     pub const INVALID_DIRECTIVE: &str = "invalid_directive";

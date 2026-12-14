@@ -104,6 +104,8 @@ pub struct SubmitEnv<'a> {
     pub auth: Option<PushAuth>,
     pub identity: Identity,
     pub extensions: WorkExtensions,
+    /// The installed course, for `outcome.json` (ADR-0020).
+    pub model: Option<&'a kgpractica_content::model::CourseModel>,
     pub app_version: &'a str,
     /// Seals observations for the trainer (ADR-0012); disabled without recipients.
     pub sealer: &'a Sealer,
@@ -445,6 +447,7 @@ pub fn submit(
                 previous_snapshot: check.remote_snapshot.as_deref(),
                 restore_of: restore_of.as_deref(),
                 extensions: &env.extensions,
+                model: env.model,
             },
         )?;
         env.git.checkout_detached(repo, &tracking(&branch))?;
@@ -553,6 +556,7 @@ pub fn preview(
     content_id: &str,
     fork: &ForkRecord,
     extensions: &WorkExtensions,
+    model: Option<&kgpractica_content::model::CourseModel>,
     app_version: &str,
 ) -> AppResult<SubmissionPreview> {
     let last = store.latest_submission(content_id)?;
@@ -566,6 +570,7 @@ pub fn preview(
             previous_snapshot: None,
             restore_of: None,
             extensions,
+            model,
         },
     )?;
     let submitted = last.map(|r| r.log_head_seq.max(0) as u64).unwrap_or(0);

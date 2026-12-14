@@ -79,6 +79,7 @@ pub fn submission_preview(
         &content_id,
         &fork,
         &extensions,
+        Some(&model),
         APP_VERSION,
     )
 }
@@ -117,6 +118,7 @@ pub async fn submit_work(
             auth: Some(PushAuth::new(&token)),
             identity: Identity::github(&account.login, account.id),
             extensions: snapshot::extensions_for(&model),
+            model: Some(&model),
             app_version: APP_VERSION,
             sealer: &sealer,
         };

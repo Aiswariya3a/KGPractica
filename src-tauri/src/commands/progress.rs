@@ -8,7 +8,7 @@ use crate::error::{AppError, AppResult, ErrorCode};
 use crate::services::assessments::{
     self, AnswerRef, AssessmentResult, AssessmentView, SavedAnswer, SessionView,
 };
-use crate::services::progression::{self, CourseProgress};
+use crate::services::progression::{self, CourseOutcome, CourseProgress};
 use crate::state::AppState;
 
 async fn blocking<T: Send + 'static>(
@@ -30,6 +30,22 @@ pub async fn get_course_progress(
             .models
             .get(state.store_mutex()?, &state.paths, &content_id)?;
         progression::course_progress(&*state.store()?, &model)
+    })
+    .await
+}
+
+/// The course outcome and the learner's skills (ADR-0020).
+#[tauri::command]
+pub async fn get_course_outcome(
+    state: State<'_, AppState>,
+    content_id: String,
+) -> AppResult<CourseOutcome> {
+    let state = state.inner().clone();
+    blocking(move || {
+        let model = state
+            .models
+            .get(state.store_mutex()?, &state.paths, &content_id)?;
+        progression::course_outcome(&*state.store()?, &model)
     })
     .await
 }

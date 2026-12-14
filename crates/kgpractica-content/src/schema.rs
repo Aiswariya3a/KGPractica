@@ -36,6 +36,8 @@ pub const BUNDLED: &[(&str, &str)] = bundled![
     "sealed-record.schema.json",
     // The learner's details in the fork (ADR-0021).
     "student.schema.json",
+    // The outcome and skills in the fork (ADR-0020).
+    "outcome.schema.json",
     "activities/multiple-choice.v1.schema.json",
     "activities/multi-select.v1.schema.json",
     "activities/fill-blanks.v1.schema.json",

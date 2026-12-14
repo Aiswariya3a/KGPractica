@@ -357,6 +357,13 @@ fn progression_from_first_lesson_to_the_next_module() {
     assert!(p.modules[0].unlocked && !p.modules[1].unlocked);
     assert_eq!(p.modules[1].waiting_for, [p.modules[0].title.clone()]);
     assert!(p.achievements.iter().all(|a| a.earned_at.is_none()));
+    // Reading or practice alone never makes a skill "Can do".
+    let o = progression::course_outcome(&store, &model).unwrap();
+    assert!(
+        o.skills
+            .iter()
+            .all(|s| s.state == progression::SkillState::NotStarted)
+    );
 
     practise(
         &mut store,
@@ -375,6 +382,13 @@ fn progression_from_first_lesson_to_the_next_module() {
     practise(&mut store, &model, "m1-basics", "mc-1", choose("a"));
     let p = progression::course_progress(&store, &model).unwrap();
     assert!(matches!(p.next, NextStep::Assessment { .. }));
+    let o = progression::course_outcome(&store, &model).unwrap();
+    assert!(
+        o.skills
+            .iter()
+            .all(|s| s.state != progression::SkillState::CanDo),
+        "practice is not enough for Can do"
+    );
     assert!(
         p.achievements
             .iter()
@@ -422,6 +436,25 @@ fn progression_from_first_lesson_to_the_next_module() {
     assert_eq!(p.completed_modules, 1);
     assert_eq!(p.modules[0].best_assessment_percent, Some(100));
     assert!(matches!(&p.next, NextStep::Lesson { module_id, .. } if module_id == "m2-data"));
+
+    // Skills (ADR-0020): m1 teaches variables and loops; m2 also teaches loops. A passed
+    // checkpoint in m1 makes "variables" Can do; "loops" waits for m2's checkpoint too.
+    let o = progression::course_outcome(&store, &model).unwrap();
+    let state = |id: &str| o.skills.iter().find(|s| s.id == id).unwrap().state;
+    assert_eq!(state("variables"), progression::SkillState::CanDo);
+    assert_eq!(state("loops"), progression::SkillState::Practising);
+    assert_eq!(state("queries"), progression::SkillState::NotStarted);
+    assert_eq!(o.skills_can_do, 1);
+    assert_eq!(o.checkpoints[0].best_percent, Some(100));
+    assert!(o.checkpoints[0].passed);
+    assert!(!o.course_complete);
+    assert_eq!((o.modules_complete, o.modules_total), (1, 2));
+    assert!(
+        o.outcome
+            .as_deref()
+            .unwrap()
+            .starts_with("Write, run and explain")
+    );
 
     // Completion XP is awarded once, however often the learner goes on practising.
     practise(&mut store, &model, "m1-basics", "mc-1", choose("a"));

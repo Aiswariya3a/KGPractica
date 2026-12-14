@@ -5,6 +5,21 @@
   "subject": "Computing",
   "language": "en",
   "version": "1.0.0",
+  "outcome": "Write, run and explain a small program that stores, repeats and decides.",
+  "skills": [
+    {
+      "id": "variables",
+      "title": "I can store a value in a variable"
+    },
+    {
+      "id": "loops",
+      "title": "I can repeat steps with a loop"
+    },
+    {
+      "id": "queries",
+      "title": "I can ask a table a question with SQL"
+    }
+  ],
   "modules": [
     {
       "id": "m1-basics",

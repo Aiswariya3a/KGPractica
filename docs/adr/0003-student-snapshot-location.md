@@ -26,6 +26,7 @@ learner files" could not be enforced.
   ├── snapshot.json       # summary + chain fields, validated by snapshot.schema.json
   ├── attempts.jsonl      # append-only, hash-chained attempt events (attempt-event.schema.json)
   ├── student.json        # name and register number, with corrections (ADR-0021)
+  ├── outcome.json        # course goal, skill states, checkpoints (ADR-0020)
   └── work/
       └── <module-id>/<activity-id>.<ext>   # learner-authored code / answers where relevant
   ```

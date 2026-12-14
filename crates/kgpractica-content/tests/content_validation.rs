@@ -147,6 +147,60 @@ fn project_code_is_optional_and_checked() {
 }
 
 #[test]
+fn skills_must_be_known_unique_and_taught() {
+    // ADR-0020: the fixture's three skills are each taught by a module.
+    let model = Course::new().load().model.expect("loads");
+    assert_eq!(model.course.skills.len(), 3);
+    assert_eq!(model.modules[1].descriptor.skills, vec!["loops", "queries"]);
+
+    let c = Course::new();
+    c.edit_json(&format!("{M1}/module.json"), |m| {
+        m["skills"] = json!(["variables", "flying"]);
+    });
+    let diags = assert_rejected(&c, "unknown_reference");
+    assert!(
+        diags
+            .diagnostics
+            .iter()
+            .any(|d| d.message.contains("`flying`"))
+    );
+
+    let c = Course::new();
+    c.edit_json("course.json", |m| {
+        m["skills"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"id": "loops", "title": "Again"}));
+    });
+    assert_rejected(&c, "duplicate_id");
+
+    // A skill no module teaches is a warning; the course still loads.
+    let c = Course::new();
+    c.edit_json("course.json", |m| {
+        m["skills"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"id": "files", "title": "I can read a file"}));
+    });
+    let outcome = c.load();
+    assert!(outcome.model.is_some());
+    assert!(
+        outcome
+            .diagnostics
+            .diagnostics
+            .iter()
+            .any(|d| d.code == "skill_not_taught" && d.severity == Severity::Warning)
+    );
+
+    // Skills need an outcome to belong to.
+    let c = Course::new();
+    c.edit_json("course.json", |m| {
+        m.as_object_mut().unwrap().remove("outcome");
+    });
+    assert_rejected(&c, "schema_violation");
+}
+
+#[test]
 fn missing_root_is_reported() {
     let outcome = load_course(Path::new("definitely/not/here"), &app_version());
     assert_eq!(errors(&outcome.diagnostics), vec!["root_unreadable"]);

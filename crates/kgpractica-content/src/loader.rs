@@ -141,6 +141,7 @@ impl Loader<'_> {
             }
         }
         loader.check_prerequisites(&modules, &module_ids, &manifest.course_file);
+        loader.check_skills(&course, &modules, &manifest.course_file);
 
         // 9: features, all reported together.
         loader
@@ -477,6 +478,48 @@ impl Loader<'_> {
             }
         }
         Some(out)
+    }
+
+    /// ADR-0020: skill ids are unique, modules name only course skills, and every skill is
+    /// taught somewhere (a warning: the course still loads).
+    fn check_skills(&mut self, course: &Course, modules: &[Module], course_file: &str) {
+        let mut ids = HashSet::new();
+        for (i, skill) in course.skills.iter().enumerate() {
+            if !ids.insert(skill.id.as_str()) {
+                self.diags.error_at(
+                    codes::DUPLICATE_ID,
+                    course_file,
+                    format!("/skills/{i}"),
+                    format!("skill `{}` is listed twice", skill.id),
+                );
+            }
+        }
+        let mut taught = HashSet::new();
+        for module in modules {
+            let file = format!("{}/module.json", module.dir);
+            for (i, skill) in module.descriptor.skills.iter().enumerate() {
+                if ids.contains(skill.as_str()) {
+                    taught.insert(skill.as_str());
+                } else {
+                    self.diags.error_at(
+                        codes::UNKNOWN_REFERENCE,
+                        &file,
+                        format!("/skills/{i}"),
+                        format!("skill `{skill}` is not listed in course.json"),
+                    );
+                }
+            }
+        }
+        for (i, skill) in course.skills.iter().enumerate() {
+            if !taught.contains(skill.id.as_str()) {
+                self.diags.warning_at(
+                    codes::SKILL_NOT_TAUGHT,
+                    course_file,
+                    format!("/skills/{i}"),
+                    format!("no module teaches skill `{}`", skill.id),
+                );
+            }
+        }
     }
 
     fn check_prerequisites(

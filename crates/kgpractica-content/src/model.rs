@@ -37,6 +37,18 @@ pub struct Course {
     pub language: String,
     pub version: String,
     pub modules: Vec<ModuleRef>,
+    /// What the learner can do after the course (ADR-0020).
+    #[serde(default)]
+    pub outcome: Option<String>,
+    #[serde(default)]
+    pub skills: Vec<Skill>,
+}
+
+/// One skill of the course outcome, e.g. "I can repeat steps with a loop" (ADR-0020).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Skill {
+    pub id: String,
+    pub title: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -56,6 +68,9 @@ pub struct ModuleDescriptor {
     pub difficulty: String,
     pub learning_objectives: Vec<String>,
     pub prerequisites: Vec<String>,
+    /// Course skills this module teaches (ADR-0020).
+    #[serde(default)]
+    pub skills: Vec<String>,
     pub lesson_file: String,
     pub activities_file: String,
     pub assessment_file: String,

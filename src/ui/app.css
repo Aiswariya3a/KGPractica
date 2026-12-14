@@ -3091,3 +3091,54 @@ h3[tabindex="-1"]:focus {
 .tech-details[open] > summary {
   margin-bottom: var(--space-2);
 }
+
+/* My skills (ADR-0020) */
+.goal-card {
+  border-left: 4px solid var(--color-primary);
+}
+.goal-text {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin: var(--space-2) 0 var(--space-4);
+  max-width: 60ch;
+}
+.skill-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+}
+.skill {
+  margin: 0;
+}
+.skill-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.skill-title {
+  font-weight: 600;
+  margin: 0;
+}
+.skill-can_do {
+  border-left: 4px solid var(--color-success);
+}
+.skill-practising {
+  border-left: 4px solid var(--color-primary);
+}
+.complete-card {
+  border-left: 4px solid var(--color-success);
+}
+.summary-facts {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+.checkpoint-table th[scope="row"] {
+  text-align: left;
+  font-weight: 500;
+}

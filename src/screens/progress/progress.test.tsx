@@ -265,6 +265,37 @@ describe("Home course grid", () => {
 });
 
 describe("Course overview", () => {
+  it("states the course goal and links to My skills (ADR-0020)", async () => {
+    mockCommands({
+      get_course_outline: () => OUTLINE,
+      get_course_progress: () => progress(),
+      get_course_outcome: () => ({
+        content_id: "python-basics",
+        title: "Python Basics",
+        outcome: "Write and explain your own Grade Book program.",
+        skills: [
+          { id: "a", title: "I can a", state: "can_do", modules: [] },
+          { id: "b", title: "I can b", state: "not_started", modules: [] },
+        ],
+        skills_can_do: 1,
+        checkpoints: [],
+        modules_complete: 1,
+        modules_total: 3,
+        course_complete: false,
+      }),
+    });
+    wrap(<CourseScreen course={course()} />);
+    const goal = (await screen.findByText("By the end, you will be able to")).closest(
+      "section",
+    ) as HTMLElement;
+    expect(goal).toHaveTextContent("Write and explain your own Grade Book program.");
+    expect(goal).toHaveTextContent("1 of 2 skills you can do so far.");
+    expect(within(goal).getByRole("link", { name: "See my skills" })).toHaveAttribute(
+      "href",
+      "/skills",
+    );
+  });
+
   it("shows each module's state in words, its steps, and what a locked module waits for", async () => {
     mockCommands({ get_course_outline: () => OUTLINE, get_course_progress: () => progress() });
     const { container } = wrap(<CourseScreen course={course()} />);

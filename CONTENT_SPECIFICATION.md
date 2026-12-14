@@ -77,6 +77,11 @@ Example:
   "subject": "Programming",
   "language": "en",
   "version": "1.0.0",
+  "outcome": "Write, run and explain a small Python program that stores, repeats and decides.",
+  "skills": [
+    { "id": "variables", "title": "I can store a value in a variable" },
+    { "id": "loops", "title": "I can repeat steps with a loop" }
+  ],
   "modules": [
     {
       "id": "01-programming-foundations",
@@ -86,6 +91,8 @@ Example:
   ]
 }
 ```
+
+`outcome` and `skills` are optional, and `skills` needs `outcome` (ADR-0020). State the outcome as what a learner who started from zero can do at the end. Write each skill as the learner would say it ("I can …"). Each skill should be taught by at least one module: validation warns (`skill_not_taught`) otherwise. A skill becomes **Can do** for a learner when every module that teaches it has its checkpoint passed. Courses that use these fields need KGPractica 0.3.0 or newer.
 
 ## 5. Module descriptor
 
@@ -104,6 +111,7 @@ Example:
     "Describe an algorithm",
     "Translate a simple problem into pseudocode"
   ],
+  "skills": ["variables"],
   "prerequisites": [],
   "lesson_file": "lesson.md",
   "activities_file": "activities.json",
@@ -114,6 +122,8 @@ Example:
   }
 }
 ```
+
+Optional `skills` lists the course skills (`course.json` `skills`) this module teaches. An unknown skill id is an error.
 
 Module file paths are relative to the module directory. A module may omit an assessment only if the schema and course policy explicitly permit it; the initial v1 contract requires the file.
 

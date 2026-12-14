@@ -71,6 +71,13 @@ export const CircleIcon = () => (
     <circle cx="12" cy="12" r="8.5" />
   </Icon>
 );
+export const TargetIcon = () => (
+  <Icon>
+    <circle cx="12" cy="12" r="8.5" />
+    <circle cx="12" cy="12" r="4.5" />
+    <circle cx="12" cy="12" r="0.8" />
+  </Icon>
+);
 export const LockIcon = () => (
   <Icon>
     <rect x="5" y="10.5" width="14" height="10" rx="2" />

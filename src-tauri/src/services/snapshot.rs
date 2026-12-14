@@ -30,7 +30,8 @@ pub struct Snapshot {
     pub log_head_seq: u64,
     pub log_head_hash: String,
     /// `snapshot.json`, `attempts.jsonl`, `student.json` (once setup recorded the learner's
-    /// details), `work/…` files in path order, then `integrity/…`.
+    /// details), `outcome.json` (with the course model), `work/…` files in path order, then
+    /// `integrity/…`.
     pub files: Vec<SnapshotFile>,
 }
 
@@ -48,6 +49,8 @@ pub struct SnapshotRequest<'a> {
     /// Set when this snapshot restores `submissions/` (ADR-0009 mismatch flow).
     pub restore_of: Option<&'a str>,
     pub extensions: &'a WorkExtensions,
+    /// The installed course, for `outcome.json` (ADR-0020); `None` leaves it out.
+    pub model: Option<&'a kgpractica_content::model::CourseModel>,
 }
 
 /// The file extension for an activity's saved work, from its type and language.
@@ -192,6 +195,21 @@ pub fn build(store: &Store, request: &SnapshotRequest<'_>) -> AppResult<Snapshot
         files.push(SnapshotFile {
             path: "student.json".into(),
             bytes: student,
+        });
+    }
+    // The outcome and skills, worked out by the app (ADR-0020), for the trainer to read.
+    if let Some(model) = request.model {
+        let outcome = crate::services::progression::course_outcome(store, model)?;
+        let mut bytes = serde_json::to_vec_pretty(&outcome).map_err(|_| {
+            AppError::new(
+                ErrorCode::Internal,
+                "the course outcome could not be written",
+            )
+        })?;
+        bytes.push(b'\n');
+        files.push(SnapshotFile {
+            path: "outcome.json".into(),
+            bytes,
         });
     }
     files.extend(work);

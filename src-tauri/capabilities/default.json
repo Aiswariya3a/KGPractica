@@ -28,6 +28,7 @@
     "allow-check-runtime-pack",
     "allow-install-runtime-pack",
     "allow-get-course-progress",
+    "allow-get-course-outcome",
     "allow-get-assessment",
     "allow-start-assessment",
     "allow-save-assessment-answer",

@@ -9,6 +9,7 @@
   "learning_objectives": [
     "Practice the fixture."
   ],
+  "skills": ["variables", "loops"],
   "prerequisites": [],
   "lesson_file": "lesson.md",
   "activities_file": "activities.json",

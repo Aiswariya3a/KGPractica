@@ -267,6 +267,138 @@ pub fn course_progress(store: &Store, model: &CourseModel) -> AppResult<CoursePr
     })
 }
 
+/// Where a learner stands on one skill of the course outcome (ADR-0020).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum SkillState {
+    NotStarted,
+    /// Work has started in a module that teaches it.
+    Practising,
+    /// Every module that teaches it has its checkpoint passed (or, without a checkpoint, is
+    /// complete). Reading or practice alone never gives "Can do".
+    CanDo,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct SkillProgress {
+    pub id: String,
+    pub title: String,
+    pub state: SkillState,
+    /// Modules that teach it, in course order.
+    pub modules: Vec<SkillModule>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct SkillModule {
+    pub module_id: String,
+    pub title: String,
+    pub done: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct CheckpointResult {
+    pub module_id: String,
+    pub title: String,
+    pub best_percent: Option<u32>,
+    pub needed_percent: u32,
+    pub passed: bool,
+}
+
+/// The course outcome and how far the learner is towards it (ADR-0020). Also written to
+/// `submissions/outcome.json`, so the trainer sees it without the app.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct CourseOutcome {
+    pub content_id: String,
+    pub title: String,
+    /// `None` when the course has not stated an outcome.
+    pub outcome: Option<String>,
+    pub skills: Vec<SkillProgress>,
+    pub skills_can_do: u32,
+    /// Modules with a checkpoint, in course order.
+    pub checkpoints: Vec<CheckpointResult>,
+    pub modules_complete: u32,
+    pub modules_total: u32,
+    pub course_complete: bool,
+}
+
+/// A module counts towards "Can do" once its checkpoint is passed (or it is complete when it
+/// has no checkpoint).
+fn module_proven(m: &ModuleProgress) -> bool {
+    if m.has_assessment {
+        m.best_assessment_percent
+            .is_some_and(|best| best >= m.minimum_assessment_percent)
+    } else {
+        m.complete
+    }
+}
+
+pub fn course_outcome(store: &Store, model: &CourseModel) -> AppResult<CourseOutcome> {
+    let progress = modules(store, model)?;
+    let ordered = modules_in_order(model);
+    let skills: Vec<SkillProgress> = model
+        .course
+        .skills
+        .iter()
+        .map(|skill| {
+            let teaching: Vec<&ModuleProgress> = ordered
+                .iter()
+                .filter(|m| m.descriptor.skills.contains(&skill.id))
+                .filter_map(|m| progress.iter().find(|p| p.module_id == m.descriptor.id))
+                .collect();
+            let state = if !teaching.is_empty() && teaching.iter().all(|m| module_proven(m)) {
+                SkillState::CanDo
+            } else if teaching.iter().any(|m| m.started) {
+                SkillState::Practising
+            } else {
+                SkillState::NotStarted
+            };
+            SkillProgress {
+                id: skill.id.clone(),
+                title: skill.title.clone(),
+                state,
+                modules: teaching
+                    .iter()
+                    .map(|m| SkillModule {
+                        module_id: m.module_id.clone(),
+                        title: m.title.clone(),
+                        done: module_proven(m),
+                    })
+                    .collect(),
+            }
+        })
+        .collect();
+    let modules_complete = progress.iter().filter(|m| m.complete).count() as u32;
+    Ok(CourseOutcome {
+        content_id: model.manifest.content_id.clone(),
+        title: model.course.title.clone(),
+        outcome: model.course.outcome.clone(),
+        skills_can_do: skills
+            .iter()
+            .filter(|s| s.state == SkillState::CanDo)
+            .count() as u32,
+        skills,
+        checkpoints: progress
+            .iter()
+            .filter(|m| m.has_assessment)
+            .map(|m| CheckpointResult {
+                module_id: m.module_id.clone(),
+                title: m.title.clone(),
+                best_percent: m.best_assessment_percent,
+                needed_percent: m.minimum_assessment_percent,
+                passed: module_proven(m),
+            })
+            .collect(),
+        modules_complete,
+        modules_total: progress.len() as u32,
+        course_complete: modules_complete as usize == progress.len(),
+    })
+}
+
 /// Awards module-completion XP (once) and any newly earned achievements after progress changed.
 pub fn after_progress(
     store: &mut Store,

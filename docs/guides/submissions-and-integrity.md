@@ -9,6 +9,8 @@ Submitting is always something you do yourself, from the **Submissions** page. B
 
 - `snapshot.json`: a summary of your progress, plus details that help check it.
 - `attempts.jsonl`: every answer you gave, in order, linked together so that edits can be noticed.
+- `student.json`: your name and register number.
+- `outcome.json`: your course goal and which skills you can do so far.
 - `work/…`: the code you saved for code activities.
 - `integrity/…`: integrity records, encrypted so that only your trainer can read them. These exist only if your course has them switched on.
 

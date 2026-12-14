@@ -1,6 +1,14 @@
 import { NavLink, Navigate, Route, Routes, useParams } from "react-router";
 import { routes } from "../../app/routes";
-import { BookIcon, HomeIcon, SaveIcon, SettingsIcon, TrophyIcon, UploadIcon } from "../../ui/icons";
+import {
+  BookIcon,
+  HomeIcon,
+  SaveIcon,
+  SettingsIcon,
+  TargetIcon,
+  TrophyIcon,
+  UploadIcon,
+} from "../../ui/icons";
 import { CourseScreen } from "../course/CourseScreen";
 import type { CourseList } from "../../ipc/bindings/CourseList";
 import type { InstalledCourse } from "../../ipc/bindings/InstalledCourse";
@@ -13,6 +21,7 @@ import { GITHUB_SERVICES } from "../github/services";
 import { checkIntegrity } from "../../ipc/commands";
 
 import { AchievementsScreen } from "../progress/AchievementsScreen";
+import { SkillsScreen } from "../progress/SkillsScreen";
 import { AssessmentScreen } from "../assessment/AssessmentScreen";
 import { SettingsScreen } from "./SettingsScreen";
 import { IntegrityCheck } from "../progress/IntegrityNotices";
@@ -22,6 +31,7 @@ import { APP_UPDATE_SERVICES } from "./appUpdateServices";
 const SECTIONS = [
   { path: routes.home, label: "Home", Icon: HomeIcon },
   { path: routes.course, label: "Course", Icon: BookIcon },
+  { path: routes.skills, label: "My skills", Icon: TargetIcon },
   { path: routes.achievements, label: "Achievements", Icon: TrophyIcon },
   { path: routes.submissions, label: "Submissions", Icon: UploadIcon },
 ] as const;
@@ -117,6 +127,7 @@ export function Shell({
               </CourseLayout>
             }
           />
+          <Route path={routes.skills} element={<SkillsScreen contentId={id} />} />
           <Route path={routes.achievements} element={<AchievementsScreen contentId={id} />} />
           <Route
             path={routes.submissions}

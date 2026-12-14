@@ -29,6 +29,18 @@ const DEFAULTS: Record<string, Handler> = {
     default_branch: "main",
     linked_at: "2026-01-01T00:00:00Z",
   }),
+  // Courses list no outcome unless a test says otherwise (ADR-0020).
+  get_course_outcome: (args) => ({
+    content_id: String(args.contentId),
+    title: "",
+    outcome: null,
+    skills: [],
+    skills_can_do: 0,
+    checkpoints: [],
+    modules_complete: 0,
+    modules_total: 0,
+    course_complete: false,
+  }),
   get_app_update_status: () => ({
     configured: false,
     auto_check: false,

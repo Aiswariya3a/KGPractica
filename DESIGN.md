@@ -105,6 +105,13 @@ Primary navigation is a top bar (KGPractica mark, then the links below, a "Saved
 - Provide a useful review summary after submission.
 - Make clear whether results are locally recorded or submitted to GitHub.
 
+### My skills
+- The course goal (`outcome`), "N of M skills you can do" as a bar with text, and each skill with its state in words (Can do, Practising, Not started) and the modules that teach it (ADR-0020).
+- "Can do" needs a passed checkpoint in every module that teaches the skill; the page says so.
+- A checkpoint table: best score, pass mark, Passed / Not yet.
+- When the course is complete: a completion summary (skills, checkpoints, modules) with the Submit to GitHub bar.
+- The course overview shows the goal and links here.
+
 ### Achievements
 - Show earned and upcoming achievements.
 - Explain the behavior required to earn each achievement.

@@ -5,6 +5,7 @@
   "type": "object",
   "additionalProperties": false,
   "required": ["id", "title", "description", "subject", "language", "version", "modules"],
+  "dependentRequired": { "skills": ["outcome"] },
   "properties": {
     "id": { "$ref": "common.schema.json#/$defs/id" },
     "title": { "$ref": "common.schema.json#/$defs/title" },
@@ -12,6 +13,32 @@
     "subject": { "$ref": "common.schema.json#/$defs/title" },
     "language": { "$ref": "common.schema.json#/$defs/languageTag" },
     "version": { "$ref": "common.schema.json#/$defs/semver" },
+    "outcome": {
+      "description": "What a learner can do after the whole course, in one or two plain sentences (ADR-0020).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "skills": {
+      "description": "The outcome split into skills, each taught by one or more modules (module.json skills). A skill reaches 'Can do' when every module teaching it has its checkpoint passed.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 30,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title"],
+        "properties": {
+          "id": { "$ref": "common.schema.json#/$defs/id" },
+          "title": {
+            "description": "Written as the learner would say it: 'I can store a value in a variable'.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        }
+      }
+    },
     "modules": {
       "type": "array",
       "minItems": 1,

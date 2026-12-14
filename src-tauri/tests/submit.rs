@@ -213,6 +213,7 @@ fn env<'a>(world: &'a World, computer: &'a Computer) -> SubmitEnv<'a> {
         auth: None,
         identity: Identity::github("ada", 42),
         extensions: extensions(),
+        model: None,
         app_version: "0.1.0",
         sealer: &trainer().1,
     }
@@ -400,6 +401,33 @@ fn student_details_are_submitted_with_every_correction() {
     assert_eq!(student["register_number"], "711726UCS123");
     assert_eq!(student["history"].as_array().unwrap().len(), 2);
     assert_eq!(student["history"][0]["name"], "Asha R");
+}
+
+#[test]
+fn the_outcome_and_skills_are_submitted_for_the_trainer() {
+    let world = World::new();
+    let pc = world.computer("pc");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../test-fixtures/courses/valid-full");
+    let model =
+        kgpractica_content::loader::load_course(&root, &kgpractica_content::loader::app_version())
+            .model
+            .unwrap();
+    let mut with_model = env(&world, &pc);
+    with_model.model = Some(&model);
+    assert!(matches!(
+        submission::submit(&with_model, &mut |_| ()).unwrap(),
+        SubmitOutcome::Submitted { .. }
+    ));
+    let outcome: Value =
+        serde_json::from_str(&world.remote_file("submissions/outcome.json")).unwrap();
+    let errors: Vec<String> = schema_validator("outcome.schema.json")
+        .iter_errors(&outcome)
+        .map(|e| e.to_string())
+        .collect();
+    assert!(errors.is_empty(), "{errors:?}");
+    assert_eq!(outcome["skills"].as_array().unwrap().len(), 3);
+    assert_eq!(outcome["skills"][0]["state"], "not_started");
+    assert_eq!(outcome["course_complete"], false);
 }
 
 #[test]

@@ -9,6 +9,7 @@
   "learning_objectives": [
     "Practice the fixture."
   ],
+  "skills": ["loops", "queries"],
   "prerequisites": [
     "m1-basics"
   ],

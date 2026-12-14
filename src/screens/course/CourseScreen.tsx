@@ -25,6 +25,7 @@ import {
 } from "../../ui/icons";
 import { useOutline } from "../lesson/useOutline";
 import { coursePercent, duration, modulePercent } from "../progress/coursePercent";
+import { useCourseOutcome } from "../progress/SkillsScreen";
 import { useCourseProgress } from "../progress/useCourseProgress";
 
 /** A module's state in words, never colour alone (DESIGN §2). */
@@ -219,6 +220,7 @@ function ModuleCard({
 export function CourseScreen({ course }: { course: InstalledCourse }) {
   const outline = useOutline(course.content_id);
   const progress = useCourseProgress(course.content_id);
+  const goal = useCourseOutcome(course.content_id);
   if (outline.isPending) return <StateView kind="loading" title="Loading the course…" />;
   if (outline.isError) {
     return (
@@ -286,6 +288,18 @@ export function CourseScreen({ course }: { course: InstalledCourse }) {
       <div className="page">
         {progress.isError && (
           <p role="alert">Progress could not be loaded: {describeError(progress.error)}</p>
+        )}
+        {goal.data?.outcome && goal.data.skills.length > 0 && (
+          <section className="card goal-card" aria-labelledby="goal-title">
+            <p className="eyebrow" id="goal-title">
+              By the end, you will be able to
+            </p>
+            <p className="goal-text">{goal.data.outcome}</p>
+            <p className="muted">
+              {goal.data.skills_can_do} of {goal.data.skills.length} skills you can do so far.{" "}
+              <Link to={routes.skills}>See my skills</Link>
+            </p>
+          </section>
         )}
         <h2 className="section-title">Course content</h2>
         <ol className="module-list">

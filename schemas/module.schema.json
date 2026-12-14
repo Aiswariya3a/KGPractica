@@ -33,6 +33,13 @@
       "maxItems": 20,
       "items": { "$ref": "common.schema.json#/$defs/text" }
     },
+    "skills": {
+      "description": "IDs of course skills (course.json skills) this module teaches (ADR-0020).",
+      "type": "array",
+      "maxItems": 30,
+      "uniqueItems": true,
+      "items": { "$ref": "common.schema.json#/$defs/id" }
+    },
     "prerequisites": {
       "description": "IDs of modules that should be completed first.",
       "type": "array",
