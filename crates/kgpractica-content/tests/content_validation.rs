@@ -305,6 +305,25 @@ fn project_steps_are_numbered_ordered_and_belong_to_the_project() {
     });
     assert_rejected(&c, "project_steps");
 
+    // `web_app` names a Python WSGI app (ADR-0024).
+    let c = Course::new();
+    c.edit_json("course.json", |m| m["project"]["web_app"] = json!("app"));
+    assert!(c.load().model.is_some());
+    c.edit_json("course.json", |m| {
+        m["project"]["web_app"] = json!("not valid")
+    });
+    assert_rejected(&c, "schema_violation");
+    let c = Course::new();
+    c.edit_json("course.json", |m| {
+        m["project"]["web_app"] = json!("app");
+        m["project"]["language"] = json!("c");
+        m["project"]["entry"] = json!("main.c");
+    });
+    c.edit_json(ACTS2, |a| {
+        step_mut(a, "gb-1")["files"] = json!({"main.c": ""});
+    });
+    assert_rejected(&c, "project_steps");
+
     // SQL is not a project language.
     let c = Course::new();
     c.edit_json("course.json", |m| m["project"]["language"] = json!("sql"));

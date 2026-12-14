@@ -44,6 +44,7 @@ function parse(data: unknown): ProjectStepData | null {
   const stepFiles = stringMap(c.raw.files);
   const tests = parseTests(c.raw.tests);
   const step = c.raw.step;
+  const webApp = optStr(c.raw, "web_app");
   if (
     (language !== "python" && language !== "c") ||
     entry === null ||
@@ -65,7 +66,12 @@ function parse(data: unknown): ProjectStepData | null {
     tests,
     step,
     learn: optStr(c.raw, "learn") ?? null,
-    project: { entry, files, stepFiles },
+    project: {
+      entry,
+      files,
+      stepFiles,
+      ...(language === "python" && webApp ? { webApp } : {}),
+    },
   };
 }
 

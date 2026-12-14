@@ -119,6 +119,9 @@ pub fn fill_step_view(
         map.insert("entry".into(), json!(project.entry));
         map.insert("language".into(), json!(project.language));
         map.insert("project_files".into(), json!(files));
+        if let Some(app) = &project.web_app {
+            map.insert("web_app".into(), json!(app));
+        }
     }
     Ok(())
 }

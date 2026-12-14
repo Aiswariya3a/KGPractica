@@ -35,11 +35,13 @@ export interface CoderData {
     entry: string;
     files: { path: string; content: string }[];
     stepFiles: Record<string, string>;
+    /** Python web projects: the WSGI app's name, which turns on Preview (ADR-0024). */
+    webApp?: string;
   };
 }
 
 type Busy = null | "starting" | "running" | { testing: number; of: number; submit: boolean };
-type Panel = "output" | "tests" | "visualize";
+type Panel = "output" | "tests" | "visualize" | "preview";
 
 const RUNTIME: Partial<Record<CodeLanguage, RuntimeKind>> = {
   python: "python",
@@ -139,6 +141,9 @@ function CoderBody({
   const [outcomes, setOutcomes] = useState<TestOutcome[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [previewPath, setPreviewPath] = useState("/");
+  const [preview, setPreview] = useState<{ path: string; result: RunResult } | null>(null);
+  const previewId = useId();
   const [status, setStatus] = useState("");
   const [waiting, setWaiting] = useState(false);
   const [line, setLine] = useState("");
@@ -264,6 +269,28 @@ function CoderBody({
         const meta = client.runtimeMeta();
         onSubmit({ kind: "test_run", results: runResult.results }, meta ? { ...meta } : undefined);
       }
+    } catch (e: unknown) {
+      setError(errorText(e));
+      setStatus("");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  /** One page from the learner's web app (ADR-0024), shown in a frame that runs nothing. */
+  async function doPreview() {
+    const app = project?.webApp;
+    if (locked || !app) return;
+    const path = previewPath.trim().startsWith("/") ? previewPath.trim() : `/${previewPath.trim()}`;
+    setError(null);
+    setPanel("preview");
+    try {
+      await start();
+      setBusy("running");
+      setStatus("Opening the page…");
+      const result = await client.run({ ...program(), stdin: "", preview: { path, app } }, {});
+      setPreview({ path, result });
+      setStatus(result.page ? `The page answered ${result.page.status}.` : runSummary(result));
     } catch (e: unknown) {
       setError(errorText(e));
       setStatus("");
@@ -417,9 +444,93 @@ function CoderBody({
           ...((data.language === "python" || data.language === "sql") && !project
             ? [{ key: "visualize" as Panel, label: "Visualize" }]
             : []),
+          ...(project?.webApp ? [{ key: "preview" as Panel, label: "Preview" }] : []),
         ]}
       >
-        {panel === "visualize" ? (
+        {panel === "preview" ? (
+          <div className="output preview-panel">
+            <form
+              className="preview-bar"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void doPreview();
+              }}
+            >
+              <label htmlFor={previewId}>Page address</label>
+              <input
+                id={previewId}
+                className="mono"
+                autoComplete="off"
+                spellCheck={false}
+                value={previewPath}
+                onChange={(e) => setPreviewPath(e.target.value)}
+              />
+              <Button type="submit" variant="primary" disabled={locked}>
+                Show page
+              </Button>
+            </form>
+            {!preview && (
+              <p className="muted">
+                See the pages your app makes. Links and forms inside the page don&apos;t work here:
+                type another address instead.
+              </p>
+            )}
+            {preview?.result.page && (
+              <>
+                <p className="muted">
+                  {preview.path}: {preview.result.page.status}
+                  {preview.result.page.truncated && " (only the first 2 MB are shown)"}
+                </p>
+                {preview.result.page.content_type.startsWith("text/html") ? (
+                  <iframe
+                    className="preview-frame"
+                    // Runs nothing: no scripts, no forms, no navigation, nothing fetched.
+                    sandbox=""
+                    title={`Your app's page ${preview.path}`}
+                    srcDoc={preview.result.page.body}
+                  />
+                ) : preview.result.page.body !== "" ? (
+                  <pre
+                    className="console"
+                    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable output must be keyboard-focusable (WCAG 2.1.1)
+                    tabIndex={0}
+                    aria-label="Page text"
+                  >
+                    {preview.result.page.body}
+                  </pre>
+                ) : (
+                  <p className="muted">
+                    This address sent {preview.result.page.content_type || "something"}, which
+                    Preview doesn&apos;t show.
+                  </p>
+                )}
+              </>
+            )}
+            {preview?.result.stderr && (
+              <>
+                {(() => {
+                  const why = explain(data.language, preview.result.stderr);
+                  return why ? (
+                    <div className="unsupported" role="note" aria-label="Error">
+                      <strong>
+                        <span aria-hidden="true">⚠ </span>
+                        {why.summary}
+                      </strong>
+                    </div>
+                  ) : null;
+                })()}
+                <pre
+                  className="console console-error"
+                  // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable output must be keyboard-focusable (WCAG 2.1.1)
+                  tabIndex={0}
+                  aria-label="Error output"
+                >
+                  {preview.result.stderr}
+                </pre>
+              </>
+            )}
+          </div>
+        ) : panel === "visualize" ? (
           <div className="output">
             {data.language === "sql" ? (
               <>

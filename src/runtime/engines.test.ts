@@ -191,6 +191,74 @@ with zipfile.ZipFile("/tmp/built.whl", "w") as z:
     ).rejects.toThrow("unexpected name");
   }, 120_000);
 
+  it("turns Flask's app.run() into a note instead of a server (ADR-0024)", () => {
+    // A stand-in flask module: the real one would try to open a socket here.
+    const fake =
+      "class Flask:\n    def __init__(self, name):\n        pass\n    def run(self, *a, **k):\n        raise OSError('no server in the sandbox')\n";
+    const out = collect();
+    const r = py.run(
+      {
+        source:
+          "from flask import Flask\napp = Flask(__name__)\nif __name__ == '__main__':\n    app.run(debug=True)\n",
+        stdin: "",
+        entry: "app.py",
+        files: { "flask.py": fake },
+      },
+      out.sink,
+    );
+    expect(out.out.stderr).toBe("");
+    expect(r.exit_code).toBe(0);
+    expect(out.out.stdout).toBe("Your app is ready. Open Preview to see its pages.\n");
+  });
+
+  it("previews a page from a WSGI app, inlining its CSS and images (ADR-0024)", () => {
+    // A plain WSGI app stands in for Flask, which the tests can't download.
+    const app = [
+      "def app(environ, start_response):",
+      "    path = environ['PATH_INFO']",
+      "    if path == '/static/site.css':",
+      "        start_response('200 OK', [('Content-Type', 'text/css')])",
+      "        return [b'h1 { color: red }']",
+      "    if path == '/static/dot.png':",
+      "        start_response('200 OK', [('Content-Type', 'image/png')])",
+      "        return [b'PNG']",
+      "    if path == '/':",
+      "        start_response('200 OK', [('Content-Type', 'text/html; charset=utf-8')])",
+      '        return [b\'<link rel="stylesheet" href="/static/site.css"><h1>Hi \' + environ[\'QUERY_STRING\'].encode() + b\'</h1><img src="/static/dot.png"><img src="https://evil.example/x.png">\']',
+      "    start_response('404 NOT FOUND', [('Content-Type', 'text/plain')])",
+      "    return [b'nothing here']",
+      "print('started')",
+    ].join("\n");
+    const page = collect();
+    const r = py.run(
+      { source: app, stdin: "", entry: "app.py", preview: { path: "/?asha", app: "app" } },
+      page.sink,
+    );
+    expect(r.exit_code).toBe(0);
+    expect(page.out.stdout).toBe("started\n");
+    expect(r.page?.status).toBe("200 OK");
+    expect(r.page?.body).toContain("<style>h1 { color: red }</style>");
+    expect(r.page?.body).toContain("<h1>Hi asha</h1>");
+    expect(r.page?.body).toContain('src="data:image/png;base64,UE5H"');
+    // Nothing outside the app is fetched; the frame can't load it either.
+    expect(r.page?.body).toContain('src="https://evil.example/x.png"');
+
+    const missing = collect();
+    const notFound = py.run(
+      { source: app, stdin: "", preview: { path: "/nope", app: "app" } },
+      missing.sink,
+    );
+    expect(notFound.page).toMatchObject({ status: "404 NOT FOUND", body: "nothing here" });
+
+    const wrong = collect();
+    const noApp = py.run(
+      { source: "x = 1", stdin: "", preview: { path: "/", app: "app" } },
+      wrong.sink,
+    );
+    expect(noApp.exit_code).toBe(1);
+    expect(wrong.out.stderr).toContain("No web app called 'app' was found in your code.");
+  });
+
   it("gives course code no route to JavaScript", () => {
     for (const name of ["js", "pyodide_js", "pyodide.http", "micropip"]) {
       const { out, sink } = collect();

@@ -605,6 +605,14 @@ impl Loader<'_> {
         let Some(project) = &course.project else {
             return;
         };
+        if project.web_app.is_some() && project.language != "python" {
+            self.diags.error_at(
+                codes::PROJECT_STEPS,
+                course_file,
+                "/project/web_app".to_owned(),
+                "`web_app` is for Python projects",
+            );
+        }
         if steps.is_empty() {
             self.diags.error(
                 codes::PROJECT_STEPS,

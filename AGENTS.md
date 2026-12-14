@@ -7,7 +7,7 @@ These instructions apply to the entire `kgpractica-app` repository unless a more
 1. KGPractica is a cross-platform, offline-first desktop application for trainer-led, self-paced learning and assessment.
 2. The application must not require a hosted KGPractica backend, hosted database, or always-running local HTTP server.
 3. Course content is data. Do not hardcode Python-course lessons, module names, examples, or assessment questions in application UI code.
-4. The app must remain useful offline after course content has been downloaded. Network access is limited to explicitly user-authorized GitHub operations, software updates, and optional external resources.
+4. The app must remain useful offline after course content has been downloaded. Network access is limited to explicitly user-authorized GitHub operations, software updates, course Python packages the learner downloads during setup or on request (ADR-0023), and optional external resources.
 5. SQLite is the local source of truth for active progress. Git repositories contain portable content and student-export snapshots; Git is not the transactional database.
 6. Student progression is independent. Do not introduce trainer remote-control or centralized cohort-management assumptions without a separately approved product decision.
 7. Never claim that offline assessments or Git commits are tamper-proof. Students control their machines and local data.

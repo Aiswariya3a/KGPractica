@@ -81,7 +81,11 @@ function fakeClient(engine: Engine, query?: (source: string) => QueryResult) {
             w.emit({
               type: "run-result",
               id: m.id,
-              result: { exit_code: r.exit_code ?? 0, check_passed: r.check_passed ?? null },
+              result: {
+                exit_code: r.exit_code ?? 0,
+                check_passed: r.check_passed ?? null,
+                ...(r.page ? { page: r.page } : {}),
+              },
             });
           }
           if (m.type === "query" && query)
@@ -424,6 +428,79 @@ describe("Coder workspace", () => {
     );
     expect(screen.queryByRole("tab", { name: "Visualize" })).toBeNull();
     expect((await axe(container)).violations).toEqual([]);
+  });
+
+  it("previews a web project's page in a frame that runs nothing (ADR-0024)", async () => {
+    const { client, runs } = fakeClient((request) =>
+      request.preview?.path === "/missing"
+        ? {
+            page: {
+              status: "404 NOT FOUND",
+              content_type: "text/plain",
+              body: "nothing here",
+              truncated: false,
+            },
+          }
+        : {
+            stdout: "Your app is ready. Open Preview to see its pages.\n",
+            page: {
+              status: "200 OK",
+              content_type: "text/html; charset=utf-8",
+              body: "<h1>My blog</h1>",
+              truncated: false,
+            },
+          },
+    );
+    const step: ActivityView = {
+      ...PY_ACTIVITY,
+      id: "blog-1",
+      type: "project-step",
+      data: {
+        id: "blog-1",
+        type: "project-step",
+        version: 1,
+        prompt: "Show a home page.",
+        project: "blog",
+        step: 1,
+        files: { "app.py": "" },
+        tests: (PY_ACTIVITY.data as { tests: unknown }).tests,
+        language: "python",
+        entry: "app.py",
+        web_app: "app",
+        project_files: [
+          { path: "app.py", content: "from flask import Flask\napp = Flask(__name__)\n" },
+          { path: "templates/index.html", content: "<h1>My blog</h1>" },
+        ],
+      },
+    };
+    const { container } = setup(step, { runtime: () => client });
+    await userEvent.click(screen.getByRole("tab", { name: "Preview" }));
+    expect(screen.getByLabelText("Page address")).toHaveValue("/");
+    await userEvent.click(screen.getByRole("button", { name: "Show page" }));
+    const frame = await screen.findByTitle("Your app's page /");
+    expect(frame).toHaveAttribute("sandbox", "");
+    expect(frame).toHaveAttribute("srcdoc", "<h1>My blog</h1>");
+    expect(runs.at(-1)).toMatchObject({
+      source: "from flask import Flask\napp = Flask(__name__)\n",
+      entry: "app.py",
+      files: { "templates/index.html": "<h1>My blog</h1>" },
+      preview: { path: "/", app: "app" },
+    });
+    expect(screen.getByRole("status")).toHaveTextContent("The page answered 200 OK.");
+    // jsdom can't host axe inside a frame; the frame itself is checked from outside (title).
+    expect((await axe(container, { iframes: false })).violations).toEqual([]);
+
+    // Other addresses are typed, not clicked; text answers are shown as text.
+    await userEvent.clear(screen.getByLabelText("Page address"));
+    await userEvent.type(screen.getByLabelText("Page address"), "missing{Enter}");
+    expect(await screen.findByLabelText("Page text")).toHaveTextContent("nothing here");
+    expect(screen.getByText("/missing: 404 NOT FOUND")).toBeInTheDocument();
+  });
+
+  it("offers Preview only for web projects", () => {
+    const { client } = fakeClient(sumEngine);
+    setup(PY_ACTIVITY, { runtime: () => client });
+    expect(screen.queryByRole("tab", { name: "Preview" })).toBeNull();
   });
 
   it("supports the keyboard shortcuts", async () => {

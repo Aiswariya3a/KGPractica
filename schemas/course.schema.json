@@ -42,6 +42,11 @@
         "entry": {
           "description": "The file that runs, for example `app.py` or `main.py`. Step 1 must add it.",
           "$ref": "common.schema.json#/$defs/projectPath"
+        },
+        "web_app": {
+          "description": "Python web projects (ADR-0024): the name of the WSGI app in the entry file, for example `app` for Flask. Turns on Preview.",
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
         }
       }
     },

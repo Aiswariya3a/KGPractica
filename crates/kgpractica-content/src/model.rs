@@ -70,6 +70,9 @@ pub struct Project {
     pub language: String,
     /// The file that runs, relative to the project folder.
     pub entry: String,
+    /// Python web projects: the WSGI app's name in the entry file, which turns on Preview.
+    #[serde(default)]
+    pub web_app: Option<String>,
 }
 
 /// One skill of the course outcome, e.g. "I can repeat steps with a loop" (ADR-0020).

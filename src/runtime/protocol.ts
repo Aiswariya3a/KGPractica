@@ -11,6 +11,11 @@ export interface RunRequest {
   files?: Record<string, string>;
   /** The program's file name, for tracebacks and `__file__` (a project's entry file). */
   entry?: string;
+  /**
+   * Python web projects (ADR-0024): after the program runs, send one GET request for `path`
+   * straight to the WSGI app named `app` and return the page.
+   */
+  preview?: { path: string; app: string };
   /** Python only: assertions run after the program, in its namespace. */
   check?: string;
   /** SQL only: the dataset script loaded into a fresh in-memory database first. */
@@ -35,6 +40,18 @@ export interface RunResult {
   timed_out: boolean;
   /** Output went over the 2 MiB limit and the run was stopped. */
   output_limited: boolean;
+  /** The page a preview request returned (ADR-0024). */
+  page?: PreviewPage;
+}
+
+/** One page from a learner's web app, with its own CSS and images inlined. */
+export interface PreviewPage {
+  /** For example `200 OK`. */
+  status: string;
+  content_type: string;
+  /** HTML or text; empty for other content types. */
+  body: string;
+  truncated: boolean;
 }
 
 export interface QueryRequest {

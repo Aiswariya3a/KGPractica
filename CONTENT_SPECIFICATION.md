@@ -104,6 +104,7 @@ Example:
 - `summary` says in plain words what the learner will build.
 - `language` is `python` or `c`.
 - `entry` is the file that runs, for example `app.py`.
+- `web_app` (optional, Python only, ADR-0024) names the WSGI app in the entry file, for example `"app"` for `app = Flask(__name__)`. It adds a **Preview** tab that shows the page for any address, without a server; `app.run()` prints a note instead of starting one.
 - `result` (Markdown, optional) shows the finished program, for example a sample run.
 
 Its steps are `project-step` activities (§7), and a project needs at least one step.
