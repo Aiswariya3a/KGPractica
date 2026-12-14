@@ -110,6 +110,24 @@ pub async fn save_draft(
     .await
 }
 
+/// Autosaves one file of the learner's guided project (ADR-0022; never deleted).
+#[tauri::command]
+pub async fn save_project_file(
+    state: State<'_, AppState>,
+    content_id: String,
+    path: String,
+    content: String,
+) -> AppResult<()> {
+    let state = state.inner().clone();
+    blocking(move || {
+        let model = state
+            .models
+            .get(state.store_mutex()?, &state.paths, &content_id)?;
+        crate::services::projects::save_file(&*state.store()?, &model, &path, &content)
+    })
+    .await
+}
+
 /// A module's SQL dataset script, for the SQL runtime worker.
 #[tauri::command]
 pub async fn get_dataset(

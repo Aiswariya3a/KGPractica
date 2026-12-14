@@ -3211,3 +3211,33 @@ h3[tabindex="-1"]:focus {
   font-family: var(--font-mono);
   font-size: 0.9rem;
 }
+.project-files ul {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 8px;
+  padding: 0;
+}
+.file-button {
+  padding: 4px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.file-button[aria-current="true"] {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  font-weight: 700;
+}
+.project-file + .project-file {
+  margin-top: 8px;
+}
+.project-file summary {
+  font-family: var(--font-mono);
+  cursor: pointer;
+}

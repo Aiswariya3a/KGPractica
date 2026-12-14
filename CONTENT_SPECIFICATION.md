@@ -92,7 +92,16 @@ Example:
 }
 ```
 
-`project` (optional, ADR-0022) declares the course's guided project: `{ "id", "title", "summary", "result" }`. `summary` says in plain words what the learner will build; `result` (Markdown) shows the finished program, for example a sample run. Its steps are `project-step` activities (§7). A project needs at least one step.
+`project` (optional, ADR-0022) declares the course's guided project: `{ "id", "title", "summary", "language", "entry", "result" }`.
+
+- `summary` says in plain words what the learner will build.
+- `language` is `python` or `c`.
+- `entry` is the file that runs, for example `app.py`.
+- `result` (Markdown, optional) shows the finished program, for example a sample run.
+
+Its steps are `project-step` activities (§7), and a project needs at least one step.
+
+`kind` is `modules` (the default) or `project`. In a `project` course, such as "Flask from zero", the whole course builds the project: the course page leads with it and calls the modules milestones. A `project` course must declare `project`, and every module should have at least one step (validation warns otherwise).
 
 `outcome` and `skills` are optional, and `skills` needs `outcome` (ADR-0020). State the outcome as what a learner who started from zero can do at the end. Write each skill as the learner would say it ("I can …"). Each skill should be taught by at least one module: validation warns (`skill_not_taught`) otherwise. A skill becomes **Can do** for a learner when every module that teaches it has its checkpoint passed. Courses that use these fields need KGPractica 0.3.0 or newer.
 
@@ -197,7 +206,7 @@ Keep lesson sections short (one idea per section) and follow each with a quick c
 | `predict-output` | prompt, code, expected output |
 | `debugging` | prompt, starter code, test cases |
 | `practical-task` | prompt, instructions, deliverable and rubric |
-| `project-step` | prompt, `project`, `step`, language, test cases; optional `learn`; step 1 needs starter code |
+| `project-step` | prompt, `project`, `step`, test cases; optional `learn` and `files`; step 1 adds the entry file |
 | `sql-query` | prompt, dataset, expected result set, `order_matters` |
 | `regex` | prompt, `flavor`, strings that must / must not match, optional expected groups |
 | `tdd` | prompt, specification, reference solution, mutants, hidden tests |
@@ -215,7 +224,13 @@ Keep lesson sections short (one idea per section) and follow each with a quick c
   An error stops the run, writes `Error: <message>` to standard error, and sets exit code 1. `ATTACH` works only with `':memory:'` databases.
 - **`sql-query`.** The last result set the learner's statements produce is compared with `expected`, which is not shown to the learner before checking. At most 10,000 rows are accepted.
 - **`regex`.** A string matches only if the pattern matches all of it (like Python's `re.fullmatch`), for both flavors. `groups[].expected` lists each capture group of that full match, with `null` for a group that didn't take part. JavaScript patterns can't use the `verbose` flag. Checks stop after 3 seconds.
-- **`project-step`** (ADR-0022). One step of the course's guided project (`course.json` `project`). Put each step in the module that teaches its idea, and number the steps 1, 2, 3… in course order. `learn` is a short explanation of the one idea the step needs, shown above the editor. A step without `starter_code` starts from the learner's code for the step before. `language` is `python` or `c`. The course is complete only when every step has passed.
+- **`project-step`** (ADR-0022). One step of the course's guided project (`course.json` `project`).
+  - Put each step in the module that teaches its idea, and number the steps 1, 2, 3… in course order.
+  - `learn` is a short explanation of the one idea the step needs, shown above the editor.
+  - `files` maps paths to contents: the files this step adds to the project folder, for example `{"app.py": "…", "templates/index.html": "…"}`. Paths are relative, up to five levels deep, using letters, digits, `_`, `-` and `.`, with no `..` and no hidden files.
+  - The learner keeps their own version of every file, and later steps build on it. Step 1 must add the entry file.
+  - Tests run the entry file with the other files beside it, and Python files can import each other. The language is the project's.
+  - Project steps can't be checkpoint questions. The course is complete only when every step has passed.
 - **`tdd`.** Python `unittest` only.
   - Learner tests and `hidden_tests` reach the implementation as the module `solution` (`from solution import add`), and its names are also defined directly.
   - Write `hidden_tests` the same way.

@@ -1,4 +1,6 @@
 import { cpp } from "@codemirror/lang-cpp";
+import { css } from "@codemirror/lang-css";
+import { html } from "@codemirror/lang-html";
 import { python } from "@codemirror/lang-python";
 import { SQLite, sql } from "@codemirror/lang-sql";
 import { EditorState, Prec } from "@codemirror/state";
@@ -9,6 +11,8 @@ import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { editorHighlighting } from "../../ui/syntax";
 
 export type CodeLanguage = "python" | "sql" | "c";
+/** What the editor can highlight: the runnable languages, plus project files (ADR-0022). */
+export type EditorLanguage = CodeLanguage | "html" | "css" | "text";
 
 export interface CodeEditorHandle {
   /** Replaces the whole document (reset to starter code). */
@@ -19,7 +23,7 @@ export interface CodeEditorHandle {
 
 export interface CodeEditorProps {
   initialCode: string;
-  language: CodeLanguage;
+  language: EditorLanguage;
   label: string;
   describedBy?: string;
   readOnly?: boolean;
@@ -28,10 +32,13 @@ export interface CodeEditorProps {
   onRunTests: () => void;
 }
 
-function language(lang: CodeLanguage): Extension {
+function language(lang: EditorLanguage): Extension {
   if (lang === "python") return python();
   if (lang === "sql") return sql({ dialect: SQLite });
-  return cpp();
+  if (lang === "c") return cpp();
+  if (lang === "html") return html();
+  if (lang === "css") return css();
+  return [];
 }
 
 const theme = EditorView.theme({

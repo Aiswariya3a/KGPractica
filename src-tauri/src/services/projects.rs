@@ -1,17 +1,21 @@
 //! The course's guided project (ADR-0022). Its steps are `project-step` activities in the
-//! modules that teach their ideas, so they unlock, run, score and save like other code
-//! activities. This module adds what is particular to a project: step order across the course,
-//! code that carries forward from one step to the next, and the project's progress.
+//! modules that teach their ideas, so they unlock and score like other code activities. The
+//! project itself is one folder of files that grows from step to step: each step adds the files
+//! it declares, and the learner's saved version of a file always wins.
+
+use std::collections::BTreeMap;
 
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 use ts_rs::TS;
 
-use kgpractica_content::model::{Activity, CourseModel};
+use kgpractica_content::model::{Activity, CourseKind, CourseModel, Project};
 use kgpractica_domain::params::Params;
 use kgpractica_store::Store;
 
-use crate::error::AppResult;
+use crate::clock;
+use crate::error::{AppError, AppResult, ErrorCode};
+use crate::services::activities::MAX_DRAFT_CHARS;
 use crate::services::progression;
 
 /// One step, where it lives.
@@ -22,12 +26,11 @@ pub struct StepRef<'a> {
     pub step: u64,
 }
 
-/// Every project step in course order (module order, then step number).
+/// Every project step in step order.
 pub fn steps(model: &CourseModel) -> Vec<StepRef<'_>> {
-    let mut modules: Vec<_> = model.modules.iter().collect();
-    modules.sort_by_key(|m| m.descriptor.order);
-    let mut list: Vec<StepRef<'_>> = modules
-        .into_iter()
+    let mut list: Vec<StepRef<'_>> = model
+        .modules
+        .iter()
         .flat_map(|m| {
             m.activities
                 .iter()
@@ -44,56 +47,111 @@ pub fn steps(model: &CourseModel) -> Vec<StepRef<'_>> {
     list
 }
 
-/// The code a step starts from: its own `starter_code`, or else the learner's latest saved code
-/// from the nearest earlier step (falling back to that step's starter code).
-pub fn starting_code(
-    store: &Store,
-    model: &CourseModel,
-    module_id: &str,
-    activity_id: &str,
-) -> AppResult<Option<String>> {
-    let all = steps(model);
-    let Some(index) = all
-        .iter()
-        .position(|s| s.module_id == module_id && s.activity.id == activity_id)
-    else {
-        return Ok(None);
-    };
-    if let Some(own) = all[index].activity.data["starter_code"].as_str() {
-        return Ok(Some(own.to_owned()));
-    }
-    for earlier in all[..index].iter().rev() {
-        if let Some(code) = store.draft(
-            &model.manifest.content_id,
-            earlier.module_id,
-            &earlier.activity.id,
-        )? {
-            return Ok(Some(code));
-        }
-        if let Some(starter) = earlier.activity.data["starter_code"].as_str() {
-            return Ok(Some(starter.to_owned()));
-        }
-    }
-    Ok(Some(String::new()))
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct ProjectFile {
+    pub path: String,
+    pub content: String,
 }
 
-/// Gives a project step without its own `starter_code` the code it continues from, so the
-/// editor (and its Reset) start where the previous step ended.
-pub fn fill_starting_code(
+/// A safe relative path inside the project folder. The schema already checks this; it is
+/// checked again because paths become file names in the sandbox and in `submissions/`.
+pub fn safe_path(path: &str) -> bool {
+    !path.is_empty()
+        && path.len() <= 200
+        && path.split('/').count() <= 5
+        && !path.contains("..")
+        && path.split('/').all(|part| {
+            !part.is_empty()
+                && !part.starts_with('.')
+                && part
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
+        })
+}
+
+/// The project folder as the learner sees it at step `upto`: every file declared by steps
+/// 1..=upto (a later declaration replaces an earlier one), with the learner's saved files on top.
+pub fn workspace(store: &Store, model: &CourseModel, upto: u64) -> AppResult<Vec<ProjectFile>> {
+    let Some(project) = &model.course.project else {
+        return Ok(Vec::new());
+    };
+    let mut files: BTreeMap<String, String> = BTreeMap::new();
+    for s in steps(model).iter().filter(|s| s.step <= upto) {
+        if let Some(declared) = s.activity.data["files"].as_object() {
+            for (path, content) in declared {
+                if safe_path(path) {
+                    files.insert(
+                        path.clone(),
+                        content.as_str().unwrap_or_default().to_owned(),
+                    );
+                }
+            }
+        }
+    }
+    for (path, content) in store.project_files(&model.manifest.content_id, &project.id)? {
+        if safe_path(&path) {
+            files.insert(path, content);
+        }
+    }
+    // The entry file first, then the rest by path.
+    let mut list: Vec<ProjectFile> = files
+        .into_iter()
+        .map(|(path, content)| ProjectFile { path, content })
+        .collect();
+    list.sort_by_key(|f| (f.path != project.entry, f.path.clone()));
+    Ok(list)
+}
+
+/// Adds the project folder, entry and language to a project step's learner view.
+pub fn fill_step_view(
     store: &Store,
     model: &CourseModel,
-    module_id: &str,
     activity: &Activity,
     data: &mut Value,
 ) -> AppResult<()> {
-    if activity.kind != "project-step" || data.get("starter_code").is_some() {
+    let (Some(project), true) = (&model.course.project, activity.kind == "project-step") else {
         return Ok(());
+    };
+    let step = activity.data["step"].as_u64().unwrap_or(0);
+    let files = workspace(store, model, step)?;
+    if let Value::Object(map) = data {
+        map.insert("entry".into(), json!(project.entry));
+        map.insert("language".into(), json!(project.language));
+        map.insert("project_files".into(), json!(files));
     }
-    if let (Some(code), Value::Object(map)) =
-        (starting_code(store, model, module_id, &activity.id)?, data)
-    {
-        map.insert("starter_code".into(), Value::String(code));
+    Ok(())
+}
+
+fn invalid(message: impl Into<String>) -> AppError {
+    AppError::new(ErrorCode::InvalidArgument, message)
+}
+
+/// Saves one project file. Only files some step declares can be saved.
+pub fn save_file(store: &Store, model: &CourseModel, path: &str, content: &str) -> AppResult<()> {
+    let project = model
+        .course
+        .project
+        .as_ref()
+        .ok_or_else(|| invalid("this course has no project"))?;
+    let declared = steps(model)
+        .iter()
+        .any(|s| s.activity.data["files"].get(path).is_some());
+    if !safe_path(path) || !declared {
+        return Err(invalid("that file is not part of the project"));
     }
+    if content.chars().count() > MAX_DRAFT_CHARS {
+        return Err(invalid(format!(
+            "the file is longer than {MAX_DRAFT_CHARS} characters"
+        )));
+    }
+    store.save_project_file(
+        &model.manifest.content_id,
+        &project.id,
+        path,
+        content,
+        &clock::now_rfc3339(),
+    )?;
     Ok(())
 }
 
@@ -118,11 +176,14 @@ pub struct ProjectView {
     pub title: String,
     pub summary: String,
     pub result: Option<String>,
+    /// The whole course is this project (`kind: "project"`).
+    pub is_course: bool,
+    pub language: String,
+    pub entry: String,
     pub steps: Vec<ProjectStepView>,
     pub steps_passed: u32,
-    /// The learner's latest saved project code: the newest step with saved code.
-    pub latest_code: Option<String>,
-    pub language: String,
+    /// The project folder at the learner's current step (the first not yet passed).
+    pub files: Vec<ProjectFile>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -143,7 +204,6 @@ pub fn project(store: &Store, model: &CourseModel) -> AppResult<Option<ProjectVi
     let content_id = &model.manifest.content_id;
     let modules = progression::modules(store, model)?;
     let mut views = Vec::new();
-    let mut latest_code = None;
     for s in steps(model) {
         let progress = store.activity_progress(
             content_id,
@@ -151,10 +211,6 @@ pub fn project(store: &Store, model: &CourseModel) -> AppResult<Option<ProjectVi
             &[s.activity.id.as_str()],
             &Params::default(),
         )?;
-        let passed = progress.first().is_some_and(|p| p.passed);
-        if let Some(code) = store.draft(content_id, s.module_id, &s.activity.id)? {
-            latest_code = Some(code);
-        }
         views.push(ProjectStepView {
             step: s.step as u32,
             module_id: s.module_id.to_owned(),
@@ -172,24 +228,36 @@ pub fn project(store: &Store, model: &CourseModel) -> AppResult<Option<ProjectVi
                 .iter()
                 .find(|m| m.module_id == s.module_id)
                 .is_some_and(|m| m.unlocked),
-            passed,
+            passed: progress.first().is_some_and(|p| p.passed),
         });
     }
-    let language = steps(model)
-        .first()
-        .and_then(|s| s.activity.data["language"].as_str())
-        .unwrap_or("python")
-        .to_owned();
-    Ok(Some(ProjectView {
+    let current = views
+        .iter()
+        .find(|v| !v.passed)
+        .or(views.last())
+        .map_or(0, |v| u64::from(v.step));
+    let files = workspace(store, model, current)?;
+    Ok(Some(view(project, model, views, files)))
+}
+
+fn view(
+    project: &Project,
+    model: &CourseModel,
+    steps: Vec<ProjectStepView>,
+    files: Vec<ProjectFile>,
+) -> ProjectView {
+    ProjectView {
         id: project.id.clone(),
         title: project.title.clone(),
         summary: project.summary.clone(),
         result: project.result.clone(),
-        steps_passed: views.iter().filter(|v| v.passed).count() as u32,
-        steps: views,
-        latest_code,
-        language,
-    }))
+        is_course: model.course.kind == CourseKind::Project,
+        language: project.language.clone(),
+        entry: project.entry.clone(),
+        steps_passed: steps.iter().filter(|v| v.passed).count() as u32,
+        steps,
+        files,
+    }
 }
 
 pub fn summary(view: &ProjectView) -> ProjectSummary {
@@ -208,7 +276,6 @@ mod tests {
     use std::path::Path;
 
     use kgpractica_content::loader::{app_version, load_course};
-    use serde_json::json;
 
     use super::*;
     use crate::services::activities;
@@ -223,10 +290,22 @@ mod tests {
             .expect("fixture is valid")
     }
 
-    fn starter(store: &Store, model: &CourseModel, id: &str) -> Value {
+    fn step_files(store: &Store, model: &CourseModel, id: &str) -> Vec<(String, String)> {
         let view = activities::module_activities(store, model, "m2-data").unwrap();
         let a = view.activities.iter().find(|a| a.id == id).unwrap();
-        a.data["starter_code"].clone()
+        assert_eq!(a.data["entry"], "main.py");
+        assert_eq!(a.data["language"], "python");
+        a.data["project_files"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| {
+                (
+                    f["path"].as_str().unwrap().to_owned(),
+                    f["content"].as_str().unwrap().to_owned(),
+                )
+            })
+            .collect()
     }
 
     fn pass(store: &mut Store, model: &CourseModel, id: &str, stdout: &str) {
@@ -248,33 +327,36 @@ mod tests {
         .unwrap();
     }
 
+    fn owned(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
+        pairs
+            .iter()
+            .map(|(a, b)| ((*a).to_owned(), (*b).to_owned()))
+            .collect()
+    }
+
     #[test]
-    fn code_carries_forward_from_the_step_before() {
+    fn the_project_folder_grows_step_by_step_and_keeps_the_learners_files() {
         let model = fixture();
         let store = Store::open_in_memory(T0).unwrap();
-        // Step 1 has its own starter code; step 2 continues from step 1's.
-        assert_eq!(starter(&store, &model, "gb-1"), json!("# Grade Book\n"));
-        assert_eq!(starter(&store, &model, "gb-2"), json!("# Grade Book\n"));
-
-        activities::save_draft(
-            &store,
-            &model,
-            "m2-data",
-            "gb-1",
-            "mark = input()\nprint(mark)",
-        )
-        .unwrap();
+        // Step 1 adds main.py and marks.txt; step 2 adds report.py. The entry file comes first.
         assert_eq!(
-            starter(&store, &model, "gb-2"),
-            json!("mark = input()\nprint(mark)"),
-            "step 2 starts from the learner's step 1 code"
+            step_files(&store, &model, "gb-1"),
+            owned(&[("main.py", "# Grade Book\n"), ("marks.txt", "90\n80\n")])
         );
-        // Step 1 itself still resets to its own starter code.
-        assert_eq!(starter(&store, &model, "gb-1"), json!("# Grade Book\n"));
-
-        activities::save_draft(&store, &model, "m2-data", "gb-2", "total").unwrap();
-        let view = project(&store, &model).unwrap().unwrap();
-        assert_eq!(view.latest_code.as_deref(), Some("total"));
+        save_file(&store, &model, "main.py", "print(open('marks.txt').read())").unwrap();
+        assert_eq!(
+            step_files(&store, &model, "gb-2"),
+            owned(&[
+                ("main.py", "print(open('marks.txt').read())"),
+                ("marks.txt", "90\n80\n"),
+                ("report.py", "def total(marks):\n    return 0\n"),
+            ]),
+            "step 2 continues from the learner's main.py and adds report.py"
+        );
+        // Only files of the project, inside its folder, can be saved.
+        for bad in ["other.py", "../main.py", "/main.py", "a\\b.py"] {
+            assert!(save_file(&store, &model, bad, "x").is_err(), "{bad}");
+        }
     }
 
     #[test]
@@ -283,6 +365,7 @@ mod tests {
         let mut store = Store::open_in_memory(T0).unwrap();
         let view = project(&store, &model).unwrap().unwrap();
         assert_eq!(view.title, "Grade Book");
+        assert!(!view.is_course);
         assert_eq!(
             view.steps
                 .iter()
@@ -291,18 +374,45 @@ mod tests {
             [(1, "gb-1"), (2, "gb-2")]
         );
         assert!(view.steps.iter().all(|s| !s.unlocked && !s.passed));
+        // Before any step is passed, the folder is step 1's.
+        assert_eq!(view.files.len(), 2);
 
         pass(&mut store, &model, "gb-1", "90");
         let view = project(&store, &model).unwrap().unwrap();
         assert_eq!(view.steps_passed, 1);
+        assert_eq!(view.files.len(), 3, "now at step 2");
         let s = summary(&view);
         assert_eq!((s.steps_passed, s.steps_total, s.finished), (1, 2, false));
 
         pass(&mut store, &model, "gb-2", "170");
         let o = progression::course_outcome(&store, &model).unwrap();
-        let p = o.project.unwrap();
-        assert!(p.finished);
+        assert!(o.project.unwrap().finished);
         // Modules are not complete yet, so neither is the course.
         assert!(!o.course_complete);
+    }
+
+    #[test]
+    fn paths_stay_inside_the_project() {
+        for ok in [
+            "app.py",
+            "templates/index.html",
+            "static/css/site.css",
+            "a_b-c.txt",
+        ] {
+            assert!(safe_path(ok), "{ok}");
+        }
+        for bad in [
+            "",
+            "../x",
+            "a/../b",
+            "/x",
+            ".env",
+            "a/.git/x",
+            "a\\b",
+            "a//b",
+            "a/b/c/d/e/f",
+        ] {
+            assert!(!safe_path(bad), "{bad}");
+        }
     }
 }

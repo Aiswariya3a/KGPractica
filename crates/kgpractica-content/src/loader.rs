@@ -12,7 +12,9 @@ use super::diagnostics::{ContentDiagnostics, codes};
 use super::features::FeatureUsage;
 use super::limits;
 use super::markdown_check::{LessonContext, check_lesson};
-use super::model::{Activity, Assessment, Course, CourseModel, Manifest, Module, ModuleDescriptor};
+use super::model::{
+    Activity, Assessment, Course, CourseKind, CourseModel, Manifest, Module, ModuleDescriptor,
+};
 use super::path_safe;
 use super::schema::schemas;
 use super::semantic::{ActivityContext, check_activity};
@@ -46,6 +48,8 @@ struct Loader<'a> {
     tree: ContentTree,
     diags: &'a mut ContentDiagnostics,
     usage: FeatureUsage,
+    /// The course project's language, for checking project steps (ADR-0022).
+    project_language: Option<String>,
 }
 
 impl Loader<'_> {
@@ -71,6 +75,7 @@ impl Loader<'_> {
             tree,
             diags,
             usage: FeatureUsage::default(),
+            project_language: None,
         };
 
         // 1–4: manifest, schema version, app version.
@@ -108,6 +113,8 @@ impl Loader<'_> {
                 ),
             );
         }
+
+        loader.project_language = course.project.as_ref().map(|p| p.language.clone());
 
         // 6–8: modules.
         let mut module_ids = HashSet::new();
@@ -333,6 +340,22 @@ impl Loader<'_> {
                         format!("activity `{}` does not exist in this module", q.activity_id),
                     );
                 }
+                // A project step works on the learner's project folder, which a timed
+                // checkpoint can't change (ADR-0022).
+                if activities
+                    .iter()
+                    .any(|a| a.id == q.activity_id && a.kind == "project-step")
+                {
+                    self.diags.error_at(
+                        codes::INCONSISTENT_ACTIVITY,
+                        &assessment_path,
+                        pointer.clone(),
+                        format!(
+                            "`{}` is a project step; project steps can't be checkpoint questions",
+                            q.activity_id
+                        ),
+                    );
+                }
                 if !seen.insert(q.activity_id.as_str()) {
                     self.diags.error_at(
                         codes::DUPLICATE_ID,
@@ -445,6 +468,7 @@ impl Loader<'_> {
             file: rel,
             module_dir: dir,
             datasets,
+            project_language: self.project_language.as_deref(),
         };
         let mut seen = HashSet::new();
         let mut out = Vec::new();
@@ -523,18 +547,22 @@ impl Loader<'_> {
         }
     }
 
-    /// ADR-0022: project steps belong to the course project, are numbered 1..N without gaps,
-    /// follow module order, and step 1 has starter code.
+    /// ADR-0022: project steps belong to the course project, are numbered 1..N without gaps in
+    /// course order, and step 1 adds the entry file. In a `project` course every module is a
+    /// milestone, so a module without a step gets a warning.
     fn check_project(&mut self, course: &Course, modules: &[Module], course_file: &str) {
         let mut ordered: Vec<&Module> = modules.iter().collect();
         ordered.sort_by_key(|m| m.descriptor.order);
-        let mut steps: Vec<(String, String, u64, bool)> = Vec::new();
+        // (file, pointer, step number, file paths the step adds)
+        let mut steps: Vec<(String, String, u64, Vec<String>)> = Vec::new();
         for module in ordered {
             let file = format!("{}/{}", module.dir, module.descriptor.activities_file);
+            let mut module_steps = 0;
             for (i, activity) in module.activities.iter().enumerate() {
                 if activity.kind != "project-step" {
                     continue;
                 }
+                module_steps += 1;
                 let project = activity.data["project"].as_str().unwrap_or_default();
                 match &course.project {
                     Some(p) if p.id == project => {}
@@ -551,15 +579,32 @@ impl Loader<'_> {
                         "course.json has no `project` for this step",
                     ),
                 }
+                let paths = activity.data["files"]
+                    .as_object()
+                    .map(|f| f.keys().cloned().collect())
+                    .unwrap_or_default();
                 steps.push((
                     file.clone(),
                     format!("/{i}/step"),
                     activity.data["step"].as_u64().unwrap_or(0),
-                    activity.data.get("starter_code").is_some(),
+                    paths,
                 ));
             }
+            if course.kind == CourseKind::Project && module_steps == 0 {
+                self.diags.warning(
+                    codes::PROJECT_STEPS,
+                    Some(&file),
+                    format!(
+                        "module `{}` has no project step; in a project course every module should move the project on",
+                        module.descriptor.id
+                    ),
+                );
+            }
         }
-        if course.project.is_some() && steps.is_empty() {
+        let Some(project) = &course.project else {
+            return;
+        };
+        if steps.is_empty() {
             self.diags.error(
                 codes::PROJECT_STEPS,
                 Some(course_file),
@@ -568,7 +613,7 @@ impl Loader<'_> {
             return;
         }
         let mut last = 0;
-        for (file, pointer, step, has_starter) in &steps {
+        for (file, pointer, step, paths) in &steps {
             if *step != last + 1 {
                 self.diags.error_at(
                     codes::PROJECT_STEPS,
@@ -580,12 +625,15 @@ impl Loader<'_> {
                     ),
                 );
             }
-            if *step == 1 && !has_starter {
+            if *step == 1 && !paths.contains(&project.entry) {
                 self.diags.error_at(
                     codes::PROJECT_STEPS,
                     file,
                     pointer.clone(),
-                    "step 1 needs `starter_code`",
+                    format!(
+                        "step 1 must add the project's entry file `{}` in `files`",
+                        project.entry
+                    ),
                 );
             }
             last = *step;

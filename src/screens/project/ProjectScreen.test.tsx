@@ -14,7 +14,12 @@ function project(extra: Partial<ProjectView> = {}): ProjectView {
     summary: "A program that reads marks and reports the total.",
     result: "It prints `Total: 170`.",
     language: "python",
-    latest_code: "mark = input()\nprint(mark)",
+    entry: "main.py",
+    is_course: false,
+    files: [
+      { path: "main.py", content: "mark = input()\nprint(mark)" },
+      { path: "marks.txt", content: "90" },
+    ],
     steps_passed: 1,
     steps: [
       {
@@ -87,7 +92,8 @@ describe("My project (ADR-0022)", () => {
     ]);
     // A locked step is not a link.
     expect(within(items[2] as HTMLElement).queryByRole("link")).toBeNull();
-    expect(screen.getByLabelText("Your project code")).toHaveTextContent("print(mark)");
+    expect(screen.getByLabelText("Contents of main.py")).toHaveTextContent("print(mark)");
+    expect(screen.getByText("marks.txt")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "When it's finished" })).toHaveTextContent(
       "Total: 170",
     );

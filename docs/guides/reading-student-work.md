@@ -25,10 +25,11 @@ listed under `history`.
 The file is up to date as of the student's last submission. Its date is in the commit, and in
 `submitted_at` in `snapshot.json`.
 
-## Their project: `submissions/project/<id>.py`
+## Their project: `submissions/project/<id>/`
 
-If your course has a guided project (ADR-0022), this is the student's program as it stood at
-their last submission. You can run it with Python. In `outcome.json`, `project` gives
+If your course has a guided project (ADR-0022), this folder is the student's project as it
+stood at their last submission: every file, with the entry file you named in `course.json`. Clone
+or download the fork and run the entry file with Python. In `outcome.json`, `project` gives
 `steps_passed` of `steps_total` and whether it is `finished`. The course counts as complete
 only when the project is finished.
 

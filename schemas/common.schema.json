@@ -37,6 +37,12 @@
       "maxLength": 20000
     },
     "code": { "type": "string", "maxLength": 100000 },
+    "projectPath": {
+      "description": "A relative path inside a project folder: up to four folders deep, letters, digits, `_`, `-` and `.`, no `..` and no hidden files.",
+      "type": "string",
+      "maxLength": 200,
+      "pattern": "^(?!.*\\.\\.)[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*){0,4}$"
+    },
     "codeLanguage": { "enum": ["python", "c", "sql"] },
     "hints": {
       "type": "array",

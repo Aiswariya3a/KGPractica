@@ -30,6 +30,7 @@
     "allow-get-course-progress",
     "allow-get-course-outcome",
     "allow-get-project",
+    "allow-save-project-file",
     "allow-get-assessment",
     "allow-start-assessment",
     "allow-save-assessment-answer",

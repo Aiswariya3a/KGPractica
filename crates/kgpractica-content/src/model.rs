@@ -45,6 +45,17 @@ pub struct Course {
     /// The guided project (ADR-0022).
     #[serde(default)]
     pub project: Option<Project>,
+    /// A `project` course is built around its project; each module is a milestone (ADR-0022).
+    #[serde(default)]
+    pub kind: CourseKind,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CourseKind {
+    #[default]
+    Modules,
+    Project,
 }
 
 /// The course's guided project. Its steps are `project-step` activities in the modules.
@@ -55,6 +66,10 @@ pub struct Project {
     pub summary: String,
     #[serde(default)]
     pub result: Option<String>,
+    /// `python` or `c`.
+    pub language: String,
+    /// The file that runs, relative to the project folder.
+    pub entry: String,
 }
 
 /// One skill of the course outcome, e.g. "I can repeat steps with a loop" (ADR-0020).

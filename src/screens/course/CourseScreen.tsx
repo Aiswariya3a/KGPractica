@@ -27,6 +27,7 @@ import { useOutline } from "../lesson/useOutline";
 import { coursePercent, duration, modulePercent } from "../progress/coursePercent";
 import { useCourseOutcome } from "../progress/SkillsScreen";
 import { useCourseProgress } from "../progress/useCourseProgress";
+import { useProject } from "../project/ProjectScreen";
 
 /** A module's state in words, never colour alone (DESIGN §2). */
 function ModuleState({ p }: { p: ModuleProgress }) {
@@ -114,7 +115,9 @@ function ModuleCard({
   index,
   progress: p,
   titles,
+  unit = "Module",
 }: {
+  unit?: "Module" | "Milestone";
   module: ModuleSummary;
   index: number;
   progress: ModuleProgress | undefined;
@@ -129,7 +132,9 @@ function ModuleCard({
           {p?.complete ? <CheckIcon /> : index + 1}
         </span>
         <div className="module-card-title">
-          <p className="eyebrow">Module {index + 1}</p>
+          <p className="eyebrow">
+            {unit} {index + 1}
+          </p>
           <h3>{m.title}</h3>
           <p className="module-meta muted">
             <ClockIcon /> {duration(m.estimated_minutes)}
@@ -221,6 +226,10 @@ export function CourseScreen({ course }: { course: InstalledCourse }) {
   const outline = useOutline(course.content_id);
   const progress = useCourseProgress(course.content_id);
   const goal = useCourseOutcome(course.content_id);
+  const project = useProject(course.content_id);
+  // A project course (ADR-0022) leads with what the learner is building.
+  const building = project.data?.is_course ? project.data : null;
+  const nextStep = building?.steps.find((s) => !s.passed);
   if (outline.isPending) return <StateView kind="loading" title="Loading the course…" />;
   if (outline.isError) {
     return (
@@ -289,6 +298,38 @@ export function CourseScreen({ course }: { course: InstalledCourse }) {
         {progress.isError && (
           <p role="alert">Progress could not be loaded: {describeError(progress.error)}</p>
         )}
+        {building && (
+          <section className="card goal-card" aria-labelledby="building-title">
+            <p className="eyebrow" id="building-title">
+              You are building
+            </p>
+            <h2 className="goal-text">{building.title}</h2>
+            <p>{building.summary}</p>
+            <ProgressBar
+              label="Project steps done"
+              percent={
+                building.steps.length === 0
+                  ? 0
+                  : (100 * building.steps_passed) / building.steps.length
+              }
+              text={`${String(building.steps_passed)} of ${String(building.steps.length)} steps done`}
+            />
+            <p className="btn-row">
+              {nextStep?.unlocked && (
+                <Link
+                  className="btn btn-primary"
+                  to={routes.practice(nextStep.module_id, nextStep.activity_id)}
+                >
+                  {nextStep.step === 1
+                    ? "Start step 1"
+                    : `Continue with step ${String(nextStep.step)}`}
+                  <ArrowRightIcon />
+                </Link>
+              )}
+              <Link to={routes.project}>See all steps and your files</Link>
+            </p>
+          </section>
+        )}
         {goal.data?.outcome && goal.data.skills.length > 0 && (
           <section className="card goal-card" aria-labelledby="goal-title">
             <p className="eyebrow" id="goal-title">
@@ -301,10 +342,17 @@ export function CourseScreen({ course }: { course: InstalledCourse }) {
             </p>
           </section>
         )}
-        <h2 className="section-title">Course content</h2>
+        <h2 className="section-title">{building ? "Milestones" : "Course content"}</h2>
         <ol className="module-list">
           {modules.map((m, i) => (
-            <ModuleCard key={m.id} module={m} index={i} progress={byId.get(m.id)} titles={titles} />
+            <ModuleCard
+              key={m.id}
+              module={m}
+              index={i}
+              progress={byId.get(m.id)}
+              titles={titles}
+              unit={building ? "Milestone" : "Module"}
+            />
           ))}
         </ol>
       </div>

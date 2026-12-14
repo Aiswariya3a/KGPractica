@@ -352,40 +352,77 @@ describe("Coder workspace", () => {
     expect(editor).toHaveValue("a = int(input())\nb = int(input())\n");
   });
 
-  it("shows a project step with Learn, then Build, continuing from the step before (ADR-0022)", async () => {
-    const { client } = fakeClient(sumEngine);
+  it("works on the project folder: Learn, then Build, file by file (ADR-0022)", async () => {
+    const { client, runs } = fakeClient(sumEngine);
+    const saved: [string, string][] = [];
     const step: ActivityView = {
       ...PY_ACTIVITY,
       id: "gb-2",
       type: "project-step",
       data: {
-        ...(PY_ACTIVITY.data as Record<string, unknown>),
         id: "gb-2",
         type: "project-step",
+        version: 1,
         title: "Add two marks",
         prompt: "Print the total of the two marks.",
         learn: "Use `+` to add two numbers.",
         project: "grade-book",
         step: 2,
-        // Filled in by the app from the learner's step 1 code.
-        starter_code: "a = int(input())\nb = int(input())\n",
+        files: { "report.py": "def total(a, b):\n    return 0\n" },
+        tests: (PY_ACTIVITY.data as { tests: unknown }).tests,
+        // Added by the app: the project and its folder at this step.
+        language: "python",
+        entry: "main.py",
+        project_files: [
+          { path: "main.py", content: "a = int(input())\nb = int(input())\n" },
+          { path: "report.py", content: "def total(a, b):\n    return 0\n" },
+        ],
       },
     };
-    const { submits, container } = setup(step, { runtime: () => client });
+    const { submits, container } = setup(step, {
+      runtime: () => client,
+      saveProjectFile: (path, code) => {
+        saved.push([path, code]);
+        return Promise.resolve();
+      },
+    });
     expect(screen.getByText("Project step")).toBeInTheDocument();
     expect(
-      screen.getByText(/Step 2 of your project\. Your code from the step before is already here/),
+      screen.getByText(/Step 2 of your project\..*This step adds: report\.py\./),
     ).toBeInTheDocument();
-    const learn = screen.getByRole("region", { name: "Learn" });
-    expect(learn).toHaveTextContent("Use + to add two numbers.");
-    expect(screen.getByRole("heading", { name: "Build" })).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Python code" })).toHaveValue(
-      "a = int(input())\nb = int(input())\n",
+    expect(screen.getByRole("region", { name: "Learn" })).toHaveTextContent(
+      "Use + to add two numbers.",
     );
-    await typeCode("print(a + b)");
+    expect(screen.getByRole("heading", { name: "Build" })).toBeInTheDocument();
+    const files = screen.getByRole("navigation", { name: "Project files" });
+    expect(within(files).getByRole("button", { name: /^main\.py/ })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    // main.py came from step 1 and can't be reset here; report.py is this step's.
+    expect(screen.queryByRole("button", { name: "Reset this file" })).toBeNull();
+    await userEvent.type(screen.getByRole("textbox", { name: "File main.py" }), "print(a + b)");
+    await userEvent.click(within(files).getByRole("button", { name: "report.py" }));
+    const report = screen.getByRole("textbox", { name: "File report.py" });
+    expect(report).toHaveValue("def total(a, b):\n    return 0\n");
+    await userEvent.type(report, "#");
+    expect(screen.getByRole("button", { name: "Reset this file" })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(saved).toContainEqual(["main.py", "a = int(input())\nb = int(input())\nprint(a + b)"]),
+    );
     await userEvent.click(screen.getByRole("button", { name: "Submit for checking" }));
     await waitFor(() => expect(submits).toHaveLength(1));
+    // Tests run the entry file, with the other project files beside it.
+    expect(runs[0]).toMatchObject({
+      source: "a = int(input())\nb = int(input())\nprint(a + b)",
+      entry: "main.py",
+      files: { "report.py": "def total(a, b):\n    return 0\n#" },
+    });
     expect(submits[0]).toMatchObject({ activityId: "gb-2" });
+    await waitFor(() =>
+      expect(saved).toContainEqual(["report.py", "def total(a, b):\n    return 0\n#"]),
+    );
+    expect(screen.queryByRole("tab", { name: "Visualize" })).toBeNull();
     expect((await axe(container)).violations).toEqual([]);
   });
 

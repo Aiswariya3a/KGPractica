@@ -7,8 +7,10 @@ export interface RunRequest {
   source: string;
   /** Standard input; reading past its end gets end-of-file. */
   stdin: string;
-  /** Small read-only input files by name, placed in the in-memory filesystem. */
+  /** Small input files by relative path (folders allowed), placed in the in-memory filesystem. */
   files?: Record<string, string>;
+  /** The program's file name, for tracebacks and `__file__` (a project's entry file). */
+  entry?: string;
   /** Python only: assertions run after the program, in its namespace. */
   check?: string;
   /** SQL only: the dataset script loaded into a fresh in-memory database first. */

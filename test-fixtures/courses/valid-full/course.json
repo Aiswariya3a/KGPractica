@@ -24,7 +24,9 @@
     "id": "grade-book",
     "title": "Grade Book",
     "summary": "A program that reads marks and reports the total.",
-    "result": "```text\nMark 1: 90\nMark 2: 80\nTotal: 170\n```"
+    "result": "```text\nMark 1: 90\nMark 2: 80\nTotal: 170\n```",
+    "language": "python",
+    "entry": "main.py"
   },
   "modules": [
     {

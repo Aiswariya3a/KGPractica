@@ -122,6 +122,36 @@ describe("Python engine (real Pyodide)", () => {
     expect(second.out.stdout).toBe("hello\nFalse\n");
   });
 
+  it("runs a project: folders, imports between files, and fresh imports each run (ADR-0022)", () => {
+    const project = (helper: string) => ({
+      source: "from report import total\nprint(total())\nprint(open('templates/page.html').read())",
+      stdin: "",
+      entry: "app.py",
+      files: { "report.py": helper, "templates/page.html": "<h1>Hi</h1>" },
+    });
+    const first = collect();
+    expect(py.run(project("def total():\n    return 1\n"), first.sink).exit_code).toBe(0);
+    expect(first.out.stdout).toBe("1\n<h1>Hi</h1>\n");
+    // The learner edits report.py: the next run must not reuse the old module.
+    const second = collect();
+    py.run(project("def total():\n    return 2\n"), second.sink);
+    expect(second.out.stdout).toBe("2\n<h1>Hi</h1>\n");
+    // Tracebacks name the entry file; files never land outside the run folder.
+    const third = collect();
+    const r = py.run(
+      {
+        source: "import os\nprint(os.path.exists('/home/pyodide/escape.txt'))\nboom",
+        stdin: "",
+        entry: "app.py",
+        files: { "../escape.txt": "x" },
+      },
+      third.sink,
+    );
+    expect(r.exit_code).toBe(1);
+    expect(third.out.stdout).toBe("False\n");
+    expect(third.out.stderr).toContain('File "app.py", line 3');
+  });
+
   it("gives course code no route to JavaScript", () => {
     for (const name of ["js", "pyodide_js", "pyodide.http", "micropip"]) {
       const { out, sink } = collect();

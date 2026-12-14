@@ -124,7 +124,14 @@ export async function runTests(
   client: RuntimeClient,
   source: string,
   tests: TestCase[],
-  options: { dataset?: string; onTest?: (index: number) => void } = {},
+  options: {
+    dataset?: string;
+    onTest?: (index: number) => void;
+    /** A project's other files (ADR-0022); a test's own files are added on top. */
+    files?: Record<string, string>;
+    /** A project's entry file name. */
+    entry?: string;
+  } = {},
 ): Promise<TestRun> {
   const outcomes: TestOutcome[] = [];
   for (const [index, test] of tests.entries()) {
@@ -133,7 +140,8 @@ export async function runTests(
       {
         source,
         stdin: test.stdin,
-        ...(test.files ? { files: test.files } : {}),
+        ...(test.files || options.files ? { files: { ...options.files, ...test.files } } : {}),
+        ...(options.entry !== undefined ? { entry: options.entry } : {}),
         ...(test.args ? { args: test.args } : {}),
         ...(test.check !== undefined ? { check: test.check } : {}),
         ...(options.dataset !== undefined ? { dataset: options.dataset } : {}),

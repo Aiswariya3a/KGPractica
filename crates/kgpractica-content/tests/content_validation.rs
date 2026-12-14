@@ -221,20 +221,64 @@ fn project_steps_are_numbered_ordered_and_belong_to_the_project() {
     c.edit_json(ACTS2, |a| step_mut(a, "gb-2")["step"] = json!(3));
     assert_rejected(&c, "project_steps");
 
-    // Step 1 needs starter code.
+    // Step 1 must add the entry file.
     let c = Course::new();
     c.edit_json(ACTS2, |a| {
-        step_mut(a, "gb-1")
-            .as_object_mut()
-            .unwrap()
-            .remove("starter_code");
+        step_mut(a, "gb-1")["files"] = json!({"other.py": ""});
     });
     assert_rejected(&c, "project_steps");
+
+    // Project files stay inside the project folder.
+    for bad in [
+        "../evil.py",
+        "/abs.py",
+        ".hidden",
+        "a/../../b.py",
+        "a\\b.py",
+    ] {
+        let c = Course::new();
+        c.edit_json(ACTS2, |a| {
+            step_mut(a, "gb-2")["files"] = json!({ bad: "" });
+        });
+        assert_rejected(&c, "schema_violation");
+    }
+
+    // A project course must have a project.
+    let c = Course::new();
+    c.edit_json("course.json", |m| {
+        m["kind"] = json!("project");
+        m.as_object_mut().unwrap().remove("project");
+    });
+    assert_rejected(&c, "schema_violation");
+
+    // In a project course, a module that doesn't move the project on gets a warning.
+    let c = Course::new();
+    c.edit_json("course.json", |m| m["kind"] = json!("project"));
+    let outcome = c.load();
+    assert!(outcome.model.is_some());
+    assert!(
+        outcome
+            .diagnostics
+            .diagnostics
+            .iter()
+            .any(|d| d.code == "project_steps" && d.message.contains("m1-basics")),
+        "m1 has no project step"
+    );
 
     // A step for another project.
     let c = Course::new();
     c.edit_json(ACTS2, |a| step_mut(a, "gb-2")["project"] = json!("other"));
     assert_rejected(&c, "unknown_reference");
+
+    // A project step can't be a checkpoint question.
+    let c = Course::new();
+    c.edit_json("modules/m2-data/assessment.json", |a| {
+        a["questions"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"activity_id": "gb-1", "points": 1, "required": true}));
+    });
+    assert_rejected(&c, "inconsistent_activity");
 
     // Steps without a course project.
     let c = Course::new();
@@ -263,7 +307,14 @@ fn project_steps_are_numbered_ordered_and_belong_to_the_project() {
 
     // SQL is not a project language.
     let c = Course::new();
-    c.edit_json(ACTS2, |a| step_mut(a, "gb-2")["language"] = json!("sql"));
+    c.edit_json("course.json", |m| m["project"]["language"] = json!("sql"));
+    assert_rejected(&c, "schema_violation");
+
+    // `args` are for C: a step's tests follow the project's language.
+    let c = Course::new();
+    c.edit_json(ACTS2, |a| {
+        step_mut(a, "gb-2")["tests"][0]["args"] = json!(["x"]);
+    });
     assert_rejected(&c, "inconsistent_activity");
 }
 

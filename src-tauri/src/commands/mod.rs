@@ -41,6 +41,7 @@ pub const REGISTERED_COMMANDS: &[&str] = &[
     "get_course_progress",
     "get_course_outcome",
     "get_project",
+    "save_project_file",
     "get_assessment",
     "start_assessment",
     "save_assessment_answer",

@@ -27,7 +27,7 @@ not edited in substance; a later ADR supersedes them.
 | [0019](0019-github-required-at-setup.md) | GitHub sign-in and fork required during setup | Accepted |
 | [0020](0020-course-outcome-and-skills.md) | Course outcome and skills | Accepted |
 | [0021](0021-student-identity-at-setup.md) | Student name and register number at setup, and fork names | Accepted |
-| [0022](0022-guided-project.md) | One guided project per course | Accepted |
+| [0022](0022-guided-project.md) | Guided projects and project courses | Accepted |
 
 ## Open questions
 

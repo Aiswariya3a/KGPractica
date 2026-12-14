@@ -75,6 +75,7 @@ export const COMMAND_NAMES = [
   "get_course_progress",
   "get_course_outcome",
   "get_project",
+  "save_project_file",
   "get_assessment",
   "start_assessment",
   "save_assessment_answer",
@@ -393,6 +394,14 @@ export async function githubDisconnect(): Promise<void> {
 /** The course outcome and the learner's skills, worked out by the app (ADR-0020). */
 export function getProject(contentId: string): Promise<ProjectView | null> {
   return call<ProjectView | null>("get_project", { contentId });
+}
+
+export async function saveProjectFile(
+  contentId: string,
+  path: string,
+  content: string,
+): Promise<void> {
+  await call<unknown>("save_project_file", { contentId, path, content });
 }
 
 export function getCourseOutcome(contentId: string): Promise<CourseOutcome> {

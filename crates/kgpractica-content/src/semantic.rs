@@ -15,6 +15,8 @@ pub(super) struct ActivityContext<'a> {
     pub file: &'a str,
     pub module_dir: &'a str,
     pub datasets: &'a BTreeSet<String>,
+    /// `course.json` `project.language`, when the course has a project (ADR-0022).
+    pub project_language: Option<&'a str>,
 }
 
 struct Checker<'a, 'd> {
@@ -203,13 +205,12 @@ pub(super) fn check_activity(
             c.ids(activity, "rubric");
         }
         "project-step" => {
-            // ADR-0022: order, numbering and the project id are checked across the course.
-            let language = activity["language"].as_str().unwrap_or_default();
-            usage.record(format!("runtime:{language}@1"), place.clone());
+            // ADR-0022: order, numbering, files and the project id are checked across the
+            // course; the language is the project's.
             c.ids(activity, "tests");
-            check_tests(&mut c, activity, language);
-            if language == "sql" {
-                c.fail("/language", "project steps use `python` or `c`");
+            if let Some(language) = ctx.project_language {
+                usage.record(format!("runtime:{language}@1"), place.clone());
+                check_tests(&mut c, activity, language);
             }
         }
         "code-editor" | "debugging" => {

@@ -23,7 +23,7 @@
       "description": "The guided project built step by step across the modules (ADR-0022). Its steps are project-step activities.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "title", "summary"],
+      "required": ["id", "title", "summary", "language", "entry"],
       "properties": {
         "id": { "$ref": "common.schema.json#/$defs/id" },
         "title": { "$ref": "common.schema.json#/$defs/title" },
@@ -34,6 +34,14 @@
         "result": {
           "description": "What the finished program does, for example a sample run.",
           "$ref": "common.schema.json#/$defs/markdown"
+        },
+        "language": {
+          "description": "The project's language.",
+          "enum": ["python", "c"]
+        },
+        "entry": {
+          "description": "The file that runs, for example `app.py` or `main.py`. Step 1 must add it.",
+          "$ref": "common.schema.json#/$defs/projectPath"
         }
       }
     },
@@ -68,9 +76,30 @@
         "properties": {
           "id": { "$ref": "common.schema.json#/$defs/id" },
           "path": { "$ref": "common.schema.json#/$defs/relativePath" },
-          "order": { "type": "integer", "minimum": 1 }
+          "order": {
+            "type": "integer",
+            "minimum": 1
+          }
         }
       }
+    },
+    "kind": {
+      "description": "`modules` (default): a course of modules, optionally with a side project. `project`: the whole course builds one guided project; each module is a milestone (ADR-0022).",
+      "enum": ["modules", "project"],
+      "default": "modules"
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": { "const": "project" }
+        },
+        "required": ["kind"]
+      },
+      "then": {
+        "required": ["project"]
+      }
+    }
+  ]
 }

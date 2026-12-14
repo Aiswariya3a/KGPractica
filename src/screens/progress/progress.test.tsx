@@ -265,6 +265,56 @@ describe("Home course grid", () => {
 });
 
 describe("Course overview", () => {
+  it("leads a project course with the project, and calls modules milestones (ADR-0022)", async () => {
+    mockCommands({
+      get_course_outline: () => OUTLINE,
+      get_course_progress: () => progress(),
+      get_project: () => ({
+        id: "blog",
+        title: "My blog in Flask",
+        summary: "A small blog you build from an empty folder.",
+        result: null,
+        is_course: true,
+        language: "python",
+        entry: "app.py",
+        files: [],
+        steps_passed: 1,
+        steps: [
+          {
+            step: 1,
+            module_id: "m1",
+            module_title: "Values",
+            activity_id: "s1",
+            title: "Hello page",
+            prompt: "",
+            unlocked: true,
+            passed: true,
+          },
+          {
+            step: 2,
+            module_id: "m2",
+            module_title: "Loops",
+            activity_id: "s2",
+            title: "List posts",
+            prompt: "",
+            unlocked: true,
+            passed: false,
+          },
+        ],
+      }),
+    });
+    wrap(<CourseScreen course={course()} />);
+    const card = (await screen.findByText("You are building")).closest("section") as HTMLElement;
+    expect(within(card).getByRole("heading", { name: "My blog in Flask" })).toBeInTheDocument();
+    expect(card).toHaveTextContent("1 of 2 steps done");
+    expect(within(card).getByRole("link", { name: "Continue with step 2" })).toHaveAttribute(
+      "href",
+      "/learn/m2/practice?activity=s2",
+    );
+    expect(screen.getByRole("heading", { name: "Milestones" })).toBeInTheDocument();
+    expect(screen.getAllByText(/^Milestone \d$/).length).toBeGreaterThan(0);
+  });
+
   it("states the course goal and links to My skills (ADR-0020)", async () => {
     mockCommands({
       get_course_outline: () => OUTLINE,

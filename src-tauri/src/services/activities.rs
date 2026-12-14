@@ -42,14 +42,8 @@ pub const RENDERED_TYPES: &[&str] = &[
 ];
 
 /// Activities edited in the coder workspace, whose drafts are saved.
-pub const CODE_TYPES: &[&str] = &[
-    "code-editor",
-    "debugging",
-    "project-step",
-    "sql-query",
-    "regex",
-    "tdd",
-];
+/// Project steps save into the project folder instead (ADR-0022).
+pub const CODE_TYPES: &[&str] = &["code-editor", "debugging", "sql-query", "regex", "tdd"];
 /// Regex patterns follow the schema's `starter_pattern` limit.
 const MAX_PATTERN_CHARS: usize = 1000;
 
@@ -327,10 +321,8 @@ pub fn module_activities(
                 None
             };
             let mut data = learner_view(activity, random_seed());
-            // ADR-0022: a project step continues from the learner's code of the step before.
-            crate::services::projects::fill_starting_code(
-                store, model, module_id, activity, &mut data,
-            )?;
+            // ADR-0022: a project step works on the project folder as it stands at that step.
+            crate::services::projects::fill_step_view(store, model, activity, &mut data)?;
             Ok(ActivityView {
                 id: activity.id.clone(),
                 kind: activity.kind.clone(),

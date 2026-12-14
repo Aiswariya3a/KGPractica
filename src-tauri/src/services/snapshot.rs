@@ -57,7 +57,7 @@ pub struct SnapshotRequest<'a> {
 pub fn work_extension(activity_type: &str, language: Option<&str>) -> Option<&'static str> {
     match activity_type {
         "sql-query" => Some("sql"),
-        "code-editor" | "debugging" | "project-step" | "tdd" | "predict-output" => {
+        "code-editor" | "debugging" | "tdd" | "predict-output" => {
             match language.unwrap_or("python") {
                 "python" => Some("py"),
                 "c" => Some("c"),
@@ -211,16 +211,18 @@ pub fn build(store: &Store, request: &SnapshotRequest<'_>) -> AppResult<Snapshot
             path: "outcome.json".into(),
             bytes,
         });
-        // The learner's project program as it stands (ADR-0022), easy for the trainer to run.
+        // The learner's project folder as it stands (ADR-0022), ready for the trainer to run.
         if let Some(project) = crate::services::projects::project(store, model)?
-            && let Some(code) = project.latest_code
             && safe_id(&project.id)
         {
-            let ext = work_extension("project-step", Some(&project.language)).unwrap_or("txt");
-            files.push(SnapshotFile {
-                path: format!("project/{}.{ext}", project.id),
-                bytes: code.into_bytes(),
-            });
+            for file in project.files {
+                if crate::services::projects::safe_path(&file.path) {
+                    files.push(SnapshotFile {
+                        path: format!("project/{}/{}", project.id, file.path),
+                        bytes: file.content.into_bytes(),
+                    });
+                }
+            }
         }
     }
     files.extend(work);

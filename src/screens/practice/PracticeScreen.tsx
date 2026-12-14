@@ -17,6 +17,7 @@ import {
   getTddHarness,
   installRuntimePack,
   saveDraft,
+  saveProjectFile,
 } from "../../ipc/commands";
 import { CoderServicesContext } from "../../activities/coder/services";
 import type { CoderServices } from "../../activities/coder/services";
@@ -104,6 +105,7 @@ export function PracticeScreen({ contentId }: { contentId: string }) {
       runtimeLabel,
       loadDataset: (name) => getDataset(contentId, moduleId, name),
       saveDraft: (activityId, code) => saveDraft(contentId, moduleId, activityId, code),
+      saveProjectFile: (path, code) => saveProjectFile(contentId, path, code),
       loadTddHarness: (activityId) => getTddHarness(contentId, moduleId, activityId),
       packs: { list: getRuntimePacks, check: checkRuntimePack, install: installRuntimePack },
     }),

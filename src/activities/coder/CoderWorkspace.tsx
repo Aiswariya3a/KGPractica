@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ItemFeedback } from "../../ipc/bindings/ItemFeedback";
 import type { Response } from "../../ipc/bindings/Response";
 import { explainCError, explainPythonError, explainSqlError } from "../../runtime/errors";
@@ -15,6 +15,7 @@ import { Dialog } from "../../ui/components/Dialog";
 import { StatusBadge } from "../../ui/components/StatusBadge";
 import { Tabs } from "../../ui/components/Tabs";
 import { CodeEditor } from "./CodeEditor";
+import { languageForPath } from "./languages";
 import type { CodeEditorHandle, CodeLanguage } from "./CodeEditor";
 import { useCoderServices } from "./services";
 import { useDraft } from "./useDraft";
@@ -25,6 +26,16 @@ export interface CoderData {
   starterCode: string;
   tests: TestCase[];
   dataset?: string;
+  /**
+   * A guided-project step (ADR-0022): the project folder at this step. The entry file runs;
+   * the other files sit next to it. `stepFiles` are the files this step adds, which Reset
+   * restores.
+   */
+  project?: {
+    entry: string;
+    files: { path: string; content: string }[];
+    stepFiles: Record<string, string>;
+  };
 }
 
 type Busy = null | "starting" | "running" | { testing: number; of: number; submit: boolean };
@@ -97,9 +108,29 @@ function CoderBody({
   const services = useCoderServices();
   const kind = RUNTIME[data.language];
   const editor = useRef<CodeEditorHandle>(null);
-  const [initialCode] = useState(() => draft ?? data.starterCode);
+  const project = data.project;
+  // Project steps edit a folder; every other activity edits one file (`code`).
+  const contents = useRef<Record<string, string>>(
+    Object.fromEntries((project?.files ?? []).map((f) => [f.path, f.content])),
+  );
+  const [active, setActive] = useState(project?.entry ?? "");
+  const [initialCode] = useState(() =>
+    project ? (contents.current[project.entry] ?? "") : (draft ?? data.starterCode),
+  );
   const code = useRef(initialCode);
-  const saving = useDraft(data.id);
+  const saveProjectFile = services.saveProjectFile;
+  const saveFile = useCallback(
+    (path: string, text: string) =>
+      saveProjectFile ? saveProjectFile(path, text) : Promise.resolve(),
+    [saveProjectFile],
+  );
+  const saving = useDraft(project ? active : data.id, 800, project ? saveFile : undefined);
+  /** The program and the files beside it, for a run. */
+  const program = (): { source: string; files?: Record<string, string>; entry?: string } => {
+    if (!project) return { source: code.current };
+    const { [project.entry]: source = "", ...rest } = contents.current;
+    return { source, files: rest, entry: project.entry };
+  };
   const [stdin, setStdin] = useState("");
   const [busy, setBusy] = useState<Busy>(null);
   const [panel, setPanel] = useState<Panel>("output");
@@ -184,7 +215,7 @@ function CoderBody({
       const ds = await dataset();
       const interactive = client.interactive && readsInput(data.language);
       const result = await client.run(
-        { source: code.current, stdin, interactive, ...(ds !== undefined ? { dataset: ds } : {}) },
+        { ...program(), stdin, interactive, ...(ds !== undefined ? { dataset: ds } : {}) },
         {
           // Errors are shown separately, after a plain-language summary.
           onOutput: (stream, text) => {
@@ -215,8 +246,11 @@ function CoderBody({
       await start();
       const ds = await dataset();
       const tests = submit ? data.tests : data.tests.filter((t) => t.visible);
-      const runResult = await runTests(client, code.current, tests, {
+      const { source, files, entry } = program();
+      const runResult = await runTests(client, source, tests, {
         ...(ds !== undefined ? { dataset: ds } : {}),
+        ...(files ? { files } : {}),
+        ...(entry !== undefined ? { entry } : {}),
         onTest: (i) => {
           setBusy({ testing: i + 1, of: tests.length, submit });
           setStatus(`Running test ${String(i + 1)} of ${String(tests.length)}…`);
@@ -249,8 +283,10 @@ function CoderBody({
 
   function resetCode() {
     setConfirmReset(false);
-    editor.current?.setCode(data.starterCode);
+    editor.current?.setCode(project ? (project.stepFiles[active] ?? "") : data.starterCode);
   }
+  // In a project, only the files this step adds can be reset.
+  const canReset = !project || active in project.stepFiles;
 
   const explanation = run && run.stderr ? explain(data.language, run.stderr) : null;
   // The streamed transcript, including echoed input lines, is what the learner saw happen.
@@ -266,15 +302,39 @@ function CoderBody({
         Ctrl+Enter runs, Ctrl+Shift+Enter runs the tests. Tab and Escape leave the editor; Ctrl+]
         indents.
       </p>
+      {project && (
+        <nav className="project-files" aria-label="Project files">
+          <ul>
+            {Object.keys(contents.current).map((path) => (
+              <li key={path}>
+                <button
+                  type="button"
+                  className="file-button"
+                  aria-current={path === active ? "true" : undefined}
+                  onClick={() => {
+                    saving.flush();
+                    setActive(path);
+                  }}
+                >
+                  {path}
+                  {path === project.entry && <span className="muted"> (runs)</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
       <CodeEditor
+        key={project ? active : "code"}
         ref={editor}
-        initialCode={initialCode}
-        language={data.language}
-        label={`${LANGUAGE_LABEL[data.language]} code`}
+        initialCode={project ? (contents.current[active] ?? "") : initialCode}
+        language={project ? languageForPath(active) : data.language}
+        label={project ? `File ${active}` : `${LANGUAGE_LABEL[data.language]} code`}
         describedBy={hintId}
         readOnly={disabled}
         onChange={(c) => {
-          code.current = c;
+          if (project) contents.current[active] = c;
+          if (!project || active === project.entry) code.current = c;
           saving.change(c);
         }}
         onRun={() => void doRun()}
@@ -316,9 +376,11 @@ function CoderBody({
         <Button variant="primary" onClick={() => void doTests(true)} disabled={locked}>
           {busy && typeof busy === "object" && busy.submit ? "Checking…" : "Submit for checking"}
         </Button>
-        <Button variant="ghost" onClick={() => setConfirmReset(true)} disabled={locked}>
-          Reset code
-        </Button>
+        {canReset && (
+          <Button variant="ghost" onClick={() => setConfirmReset(true)} disabled={locked}>
+            {project ? "Reset this file" : "Reset code"}
+          </Button>
+        )}
         {working && (
           <Button
             variant="ghost"
@@ -351,7 +413,8 @@ function CoderBody({
         tabs={[
           { key: "output", label: "Output" },
           { key: "tests", label: `Tests (${String(data.tests.length)})` },
-          ...(data.language === "python" || data.language === "sql"
+          // Visualize traces one file; a project's files work together, so it is left out.
+          ...((data.language === "python" || data.language === "sql") && !project
             ? [{ key: "visualize" as Panel, label: "Visualize" }]
             : []),
         ]}
@@ -467,12 +530,12 @@ function CoderBody({
       </Tabs>
       {confirmReset && (
         <Dialog
-          title="Reset to the starter code?"
+          title={project ? `Reset ${active} to this step's version?` : "Reset to the starter code?"}
           onCancel={() => setConfirmReset(false)}
           actions={
             <>
               <Button variant="primary" onClick={resetCode}>
-                Reset code
+                {project ? "Reset this file" : "Reset code"}
               </Button>
               <Button onClick={() => setConfirmReset(false)}>Keep my code</Button>
             </>

@@ -13,6 +13,8 @@ export interface CoderServices {
   runtimeLabel(kind: RuntimeKind): string;
   loadDataset(name: string): Promise<string>;
   saveDraft(activityId: string, code: string): Promise<void>;
+  /** Guided-project files (ADR-0022), saved by path. Absent where projects can't be edited. */
+  saveProjectFile?: (path: string, code: string) => Promise<void>;
   /** TDD only: the reference solution, mutants and hidden tests (fetched when checking). */
   loadTddHarness(activityId: string): Promise<Harness>;
   /** Runtime packs (C): installed list offline; checking and installing use the network. */

@@ -13,16 +13,31 @@ def _kg_print_error(e):
     tb = e.__traceback__.tb_next if e.__traceback__ is not None else None
     traceback.print_exception(type(e), e, tb)
 
-def _kg_run(source, check, files, workdir):
+_KG_RUNS = "/home/pyodide/run-"
+
+def _kg_run(source, check, files, workdir, filename):
     os.makedirs(workdir, exist_ok=True)
     os.chdir(workdir)
     for name, text in files.items():
+        # Files stay inside the run folder; nested folders (templates/) are created.
+        if name.startswith("/") or ".." in name.split("/"):
+            continue
+        folder = os.path.dirname(name)
+        if folder:
+            os.makedirs(folder, exist_ok=True)
         with open(name, "w", encoding="utf-8") as f:
             f.write(text)
-    ns = {"__name__": "__main__"}
+    # Project files import each other (ADR-0022): this run's folder is first on the path, and
+    # modules loaded from earlier runs are forgotten so every run sees the current code.
+    sys.path[:] = [p for p in sys.path if not p.startswith(_KG_RUNS)]
+    sys.path.insert(0, workdir)
+    for mod_name, mod in list(sys.modules.items()):
+        if (getattr(mod, "__file__", None) or "").startswith(_KG_RUNS):
+            del sys.modules[mod_name]
+    ns = {"__name__": "__main__", "__file__": os.path.join(workdir, filename)}
     exit_code = 0
     try:
-        exec(compile(source, "main.py", "exec"), ns)
+        exec(compile(source, filename, "exec"), ns)
     except SystemExit as e:
         if e.code is None:
             exit_code = 0
@@ -110,6 +125,7 @@ export function createPythonEngine(pyodide: PyodideAPI): PythonEngine {
           request.check,
           files,
           `/home/pyodide/run-${String(counter)}`,
+          request.entry ?? "main.py",
         );
         const [exitCode, checkPassed, checkMessage] = proxy.toJs();
         proxy.destroy();

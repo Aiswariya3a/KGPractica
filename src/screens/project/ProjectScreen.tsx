@@ -127,13 +127,21 @@ export function ProjectScreen({ contentId }: { contentId: string }) {
         </section>
       )}
 
-      {p.latest_code !== null && (
+      {p.files.length > 0 && (
         <section className="card" aria-labelledby="project-code">
-          <h2 id="project-code">Your code so far</h2>
-          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- long code scrolls; focusable for keyboard users (WCAG 2.1.1) */}
-          <pre className="project-code" tabIndex={0} aria-label="Your project code">
-            <code>{p.latest_code}</code>
-          </pre>
+          <h2 id="project-code">Your files so far</h2>
+          {p.files.map((f) => (
+            <details key={f.path} className="project-file" open={f.path === p.entry}>
+              <summary>
+                {f.path}
+                {f.path === p.entry && <span className="muted"> (runs)</span>}
+              </summary>
+              {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- long code scrolls; focusable for keyboard users (WCAG 2.1.1) */}
+              <pre className="project-code" tabIndex={0} aria-label={`Contents of ${f.path}`}>
+                <code>{f.content}</code>
+              </pre>
+            </details>
+          ))}
         </section>
       )}
     </>
