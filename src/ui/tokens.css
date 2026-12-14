@@ -73,7 +73,7 @@
   --space-10: 40px;
   --space-12: 48px;
 
-  --topbar-height: 60px;
+  --topbar-height: 64px;
   --duration-fast: 120ms;
   --duration-normal: 200ms;
 }
@@ -212,7 +212,7 @@ body {
   color: var(--color-text);
   font-family: var(--font-sans);
   font-size: 1rem;
-  line-height: 1.5;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
 }
 

@@ -1,15 +1,6 @@
 import { NavLink, Navigate, Route, Routes, useParams } from "react-router";
 import { routes } from "../../app/routes";
-import {
-  BookIcon,
-  BuildIcon,
-  HomeIcon,
-  CheckIcon,
-  SettingsIcon,
-  TargetIcon,
-  TrophyIcon,
-  UploadIcon,
-} from "../../ui/icons";
+import { CheckIcon, SettingsIcon } from "../../ui/icons";
 import { CourseScreen } from "../course/CourseScreen";
 import type { CourseList } from "../../ipc/bindings/CourseList";
 import type { InstalledCourse } from "../../ipc/bindings/InstalledCourse";
@@ -33,13 +24,14 @@ import { IntegrityCheck } from "../progress/IntegrityNotices";
 import { useStartupUpdateCheck } from "./AppUpdates";
 import { APP_UPDATE_SERVICES } from "./appUpdateServices";
 
+/** Text-only sections: icons beside every label crowded the bar on laptop screens. */
 const SECTIONS = [
-  { path: routes.home, label: "Home", Icon: HomeIcon },
-  { path: routes.course, label: "Course", Icon: BookIcon },
-  { path: routes.project, label: "My project", Icon: BuildIcon },
-  { path: routes.skills, label: "My skills", Icon: TargetIcon },
-  { path: routes.achievements, label: "Achievements", Icon: TrophyIcon },
-  { path: routes.submissions, label: "Submissions", Icon: UploadIcon },
+  { path: routes.home, label: "Home" },
+  { path: routes.course, label: "Course" },
+  { path: routes.project, label: "My project" },
+  { path: routes.skills, label: "My skills" },
+  { path: routes.achievements, label: "Achievements" },
+  { path: routes.submissions, label: "Submissions" },
 ] as const;
 
 /** Old addresses (0.1.0) still work: they forward to the new ones. */
@@ -82,12 +74,9 @@ export function Shell({
           </NavLink>
           <nav className="topnav" aria-label="Main">
             <ul>
-              {sections.map(({ path, label, Icon }) => (
+              {sections.map(({ path, label }) => (
                 <li key={path}>
-                  <NavLink to={path}>
-                    <Icon />
-                    {label}
-                  </NavLink>
+                  <NavLink to={path}>{label}</NavLink>
                 </li>
               ))}
             </ul>
@@ -97,9 +86,13 @@ export function Shell({
               <CheckIcon />
               Saved<span className="visually-hidden"> on this computer</span>
             </span>
-            <NavLink to={routes.settings} className="topbar-settings">
+            <NavLink
+              to={routes.settings}
+              className="topbar-settings"
+              aria-label="Settings"
+              title="Settings"
+            >
               <SettingsIcon />
-              Settings
             </NavLink>
           </div>
         </div>

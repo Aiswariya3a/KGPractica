@@ -110,7 +110,9 @@ export function SkillsScreen({ contentId }: { contentId: string }) {
       )}
 
       <section aria-labelledby="skills-title">
-        <h2 id="skills-title">Skills</h2>
+        <h2 id="skills-title" className="section-title">
+          Skills
+        </h2>
         <ul className="skill-list">
           {o.skills.map((s) => (
             <li key={s.id} className={`card skill skill-${s.state}`}>
@@ -137,7 +139,9 @@ export function SkillsScreen({ contentId }: { contentId: string }) {
 
       {o.checkpoints.length > 0 && (
         <section aria-labelledby="checkpoints-title">
-          <h2 id="checkpoints-title">Checkpoints</h2>
+          <h2 id="checkpoints-title" className="section-title">
+            Checkpoints
+          </h2>
           <div className="table-wrap">
             <table className="checkpoint-table">
               <thead>

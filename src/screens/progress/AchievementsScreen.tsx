@@ -39,7 +39,9 @@ export function AchievementsScreen({ contentId }: { contentId: string }) {
         away, and taking a break never resets anything.
       </p>
       <section aria-labelledby="earned-title">
-        <h2 id="earned-title">Earned</h2>
+        <h2 id="earned-title" className="section-title">
+          Earned
+        </h2>
         {earned.length === 0 ? (
           <p className="muted">No badges yet. Pass your first activity to earn “First steps”.</p>
         ) : (
@@ -59,7 +61,9 @@ export function AchievementsScreen({ contentId }: { contentId: string }) {
         )}
       </section>
       <section aria-labelledby="upcoming-title">
-        <h2 id="upcoming-title">Still to earn</h2>
+        <h2 id="upcoming-title" className="section-title">
+          Still to earn
+        </h2>
         {upcoming.length === 0 ? (
           <p>You have earned every badge.</p>
         ) : (
