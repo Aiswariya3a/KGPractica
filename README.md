@@ -4,8 +4,9 @@ Offline-first desktop app for trainer-led, self-paced learning and assessment: l
 practice activities, code exercises, assessments, XP, and progress tracking.
 
 Git and GitHub are only the delivery mechanism. Course content is fetched from a Git repository
-and rendered as data, and learners submit their work to their own fork. Learners never need to
-use Git themselves.
+and rendered as data, and learners submit their work to their own fork. Setup signs the learner
+in to GitHub and creates that fork before the course opens (ADR-0019), so the trainer can follow
+every learner without a server. Learners never need to use Git themselves.
 
 - Engineering rules: [AGENTS.md](AGENTS.md)
 - Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
@@ -51,7 +52,7 @@ These are set as environment variables when building a release. None of them is 
 |---|---|
 | `KGPRACTICA_RUNTIME_PACK_INDEX_URL` | The signed index of on-demand runtime packs, e.g. `https://github.com/<owner>/<repo>/releases/download/runtime-packs/runtime-packs.json`. |
 | `KGPRACTICA_RUNTIME_PACK_PUBLIC_KEY` | Base64 Ed25519 public key that signs that index. |
-| `KGPRACTICA_GITHUB_CLIENT_ID` | The public client id of KGPractica's GitHub OAuth App, with the device flow enabled. The device flow needs no client secret, and none is ever included in the app. Without it, GitHub sign-in shows as not set up. |
+| `KGPRACTICA_GITHUB_CLIENT_ID` | The public client id of KGPractica's GitHub OAuth App, with the device flow enabled. The device flow needs no client secret, and none is ever included in the app. Without it, setup stops at the GitHub step. How to register it: [docs/guides/github-oauth-app.md](docs/guides/github-oauth-app.md). |
 | `KGPRACTICA_UPDATER_ENDPOINT` | The app update metadata, e.g. `https://github.com/<owner>/<repo>/releases/latest/download/latest.json`. Must be an `https` GitHub address. |
 | `KGPRACTICA_UPDATER_PUBLIC_KEY` | The updater public key printed by `npm run tauri signer generate`. Without both updater settings, Settings says this build doesn't check for updates. |
 

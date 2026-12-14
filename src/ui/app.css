@@ -2006,10 +2006,14 @@ tr.changed,
 }
 .code-big {
   font-family: var(--font-mono);
-  font-size: 1.6rem;
-  font-weight: 700;
-  letter-spacing: 0.15em;
-  margin-left: var(--space-2);
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  margin: var(--space-1) 0 var(--space-3);
+  color: var(--color-primary);
+}
+.device-code p {
+  margin-top: 0;
 }
 
 .file-list {
@@ -2850,4 +2854,140 @@ h1[tabindex="-1"]:focus,
 h2[tabindex="-1"]:focus,
 h3[tabindex="-1"]:focus {
   outline: none;
+}
+
+/* Setup wizard (ADR-0019) */
+.welcome {
+  max-width: 46rem;
+}
+.welcome-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 800;
+  font-size: 1.1rem;
+  margin-bottom: var(--space-6);
+}
+.welcome > h1 {
+  margin: 0 0 var(--space-2);
+}
+.welcome-lead {
+  color: var(--color-text-muted);
+  font-size: 1.05rem;
+  margin: 0 0 var(--space-6);
+}
+.setup-steps {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-2);
+  padding: 0;
+  margin: 0 0 var(--space-6);
+  counter-reset: none;
+}
+.setup-steps-step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 3px solid var(--color-border);
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+}
+.setup-steps-step.is-done {
+  border-top-color: var(--color-success);
+}
+.setup-steps-step.is-current {
+  border-top-color: var(--color-primary);
+  color: var(--color-text);
+  font-weight: 700;
+}
+.setup-steps-dot {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-size: 0.8rem;
+  font-weight: 800;
+  background: var(--color-surface-raised);
+}
+.is-done .setup-steps-dot {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+.is-current .setup-steps-dot {
+  background: var(--color-primary);
+  color: #fff;
+}
+.setup-card {
+  padding: var(--space-6) var(--space-8);
+}
+.setup-card h2 {
+  margin-top: 0;
+}
+.check-list {
+  list-style: none;
+  padding: 0;
+  margin: var(--space-4) 0 var(--space-5);
+  display: grid;
+  gap: var(--space-2);
+}
+.check-list li {
+  padding-left: 1.6em;
+  position: relative;
+}
+.check-list li::before {
+  content: "✓";
+  position: absolute;
+  left: 0;
+  color: var(--color-success);
+  font-weight: 800;
+}
+.notice {
+  border: 1px solid color-mix(in srgb, var(--notice) 35%, transparent);
+  border-left: 4px solid var(--notice);
+  background: color-mix(in srgb, var(--notice) 8%, var(--color-surface));
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  margin: var(--space-3) 0;
+  --notice: var(--color-info);
+}
+.notice > :first-child {
+  margin-top: 0;
+}
+.notice > :last-child {
+  margin-bottom: 0;
+}
+.notice-warning {
+  --notice: var(--color-warning);
+}
+.notice-danger {
+  --notice: var(--color-danger);
+}
+.waiting {
+  margin-top: var(--space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2.5px solid var(--color-border);
+  border-top-color: var(--color-primary);
+  animation: spin 0.8s linear infinite;
+  flex: none;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 720px) {
+  .setup-steps {
+    grid-template-columns: 1fr 1fr;
+  }
 }

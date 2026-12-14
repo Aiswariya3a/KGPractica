@@ -40,11 +40,13 @@ Primary navigation:
 ## 4. Core screens
 
 ### Welcome and course setup
-- Explain that learning runs locally and that GitHub is used for public content and optional submission.
+- Explain that learning runs locally, and that GitHub holds the public course and the learner's own fork, which is how the trainer follows their work.
+- A four-step stepper (ADR-0019): **Git → GitHub account → Choose a course → Download and fork**. Each step's state is written out, not shown by color only.
 - Check for an installed, supported Git first (ADR-0006). If it is missing or too old, show platform-specific install guidance and a "Check again" action; setup does not continue until Git is available.
+- Then GitHub sign-in (device flow): a large code with Copy and "Open GitHub", and a waiting state. If the build has no client id, setup stops with a message for the trainer.
 - Allow opening a repository URL or choosing a previously installed course.
-- Show repository owner/name, branch or release, and visibility before cloning.
-- Do not require GitHub sign-in merely to browse a public course.
+- Show repository owner/name, branch or release, and visibility before cloning, and the fork's destination (`github.com/<login>/<repo>`, branch `main`, public) before it is created.
+- The course opens only once the fork is linked. A failed fork keeps the course installed and offers Try again; a course without a fork opens on "Finish setting up", which creates the fork only when the learner asks.
 
 ### Home dashboard
 - Continue button resumes the next incomplete lesson/activity.

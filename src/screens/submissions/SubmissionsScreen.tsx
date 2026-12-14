@@ -1,98 +1,28 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
-import { describeError } from "../../app/errors";
-import type { AppError } from "../../ipc/bindings/AppError";
-import type { DeviceStart } from "../../ipc/bindings/DeviceStart";
-import type { ForkRecord } from "../../ipc/bindings/ForkRecord";
-import type { GitHubStatus } from "../../ipc/bindings/GitHubStatus";
+import { useState } from "react";
 import type { LinkProgress } from "../../ipc/bindings/LinkProgress";
 import type { IntegrityNotice } from "../../ipc/bindings/IntegrityNotice";
-import type { SignInPoll } from "../../ipc/bindings/SignInPoll";
-import type { SubmissionPreview } from "../../ipc/bindings/SubmissionPreview";
-import type { SubmissionStatus } from "../../ipc/bindings/SubmissionStatus";
 import type { SubmitOutcome } from "../../ipc/bindings/SubmitOutcome";
 import type { SubmitProgress } from "../../ipc/bindings/SubmitProgress";
 import { Button } from "../../ui/components/Button";
 import { Dialog } from "../../ui/components/Dialog";
 import { StatusBadge } from "../../ui/components/StatusBadge";
+import { errorText, GitHubConnect } from "../github/GitHubConnect";
+import { GITHUB_STATUS_KEY, LINK_STAGES } from "../github/services";
+import type { GitHubServices } from "../github/services";
 import { IntegrityBanner } from "../progress/IntegrityNotices";
 
-/** What the screen needs from the app; tests substitute fakes. */
-export interface GitHubServices {
-  status: () => Promise<GitHubStatus>;
-  start: () => Promise<DeviceStart>;
-  poll: () => Promise<SignInPoll>;
-  disconnect: () => Promise<void>;
-  getFork: (contentId: string) => Promise<ForkRecord | null>;
-  linkFork: (contentId: string, onProgress: (p: LinkProgress) => void) => Promise<ForkRecord>;
-  openUrl: (url: string) => Promise<void>;
-  copy: (text: string) => Promise<void>;
-  submissionStatus: (contentId: string) => Promise<SubmissionStatus>;
-  submissionPreview: (contentId: string) => Promise<SubmissionPreview>;
-  submitWork: (
-    contentId: string,
-    onProgress: (p: SubmitProgress) => void,
-  ) => Promise<SubmitOutcome>;
-}
-
-function isAppError(e: unknown): e is AppError {
-  return typeof e === "object" && e !== null && "code" in e && "message" in e;
-}
-
-function errorText(e: unknown): string {
-  return isAppError(e) ? describeError(e) : "Something went wrong. Try again.";
-}
-
-type SignIn =
-  | { kind: "idle" }
-  | { kind: "starting" }
-  | { kind: "waiting"; device: DeviceStart }
-  | { kind: "expired" }
-  | { kind: "denied" }
-  | { kind: "error"; message: string };
+export type { GitHubServices } from "../github/services";
 
 function GitHubCard({ services }: { services: GitHubServices }) {
   const queryClient = useQueryClient();
-  const status = useQuery({ queryKey: ["github-status"], queryFn: services.status });
-  const [signIn, setSignIn] = useState<SignIn>({ kind: "idle" });
-  const [copied, setCopied] = useState(false);
+  const status = useQuery({ queryKey: GITHUB_STATUS_KEY, queryFn: services.status });
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  function schedulePoll(seconds: number) {
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      services.poll().then(
-        (r) => {
-          if (r.status === "pending") schedulePoll(r.interval);
-          else if (r.status === "connected") {
-            setSignIn({ kind: "idle" });
-            void queryClient.invalidateQueries({ queryKey: ["github-status"] });
-          } else setSignIn({ kind: r.status });
-        },
-        (e: unknown) => setSignIn({ kind: "error", message: errorText(e) }),
-      );
-    }, seconds * 1000);
-  }
-
-  async function start() {
-    setSignIn({ kind: "starting" });
-    setCopied(false);
-    try {
-      const device = await services.start();
-      setSignIn({ kind: "waiting", device });
-      schedulePoll(device.interval);
-    } catch (e: unknown) {
-      setSignIn({ kind: "error", message: errorText(e) });
-    }
-  }
 
   async function disconnect() {
     setConfirmDisconnect(false);
     await services.disconnect();
-    void queryClient.invalidateQueries({ queryKey: ["github-status"] });
+    void queryClient.invalidateQueries({ queryKey: GITHUB_STATUS_KEY });
   }
 
   if (status.isPending) return <p role="status">Checking GitHub…</p>;
@@ -128,51 +58,7 @@ function GitHubCard({ services }: { services: GitHubServices }) {
             access to public repositories, and keeps the sign-in in your computer&apos;s credential
             store, never in your files.
           </p>
-          {signIn.kind === "waiting" ? (
-            <div className="device-code" role="status">
-              <p>
-                Enter this code on GitHub:{" "}
-                <span className="code-big">{signIn.device.user_code}</span>
-              </p>
-              <div className="btn-row">
-                <Button
-                  onClick={() => {
-                    void services.copy(signIn.device.user_code).then(() => setCopied(true));
-                  }}
-                >
-                  {copied ? "Copied" : "Copy the code"}
-                </Button>
-                <Button
-                  variant="primary"
-                  onClick={() => void services.openUrl(signIn.device.verification_uri)}
-                >
-                  Open GitHub
-                </Button>
-              </div>
-              <p className="muted">Waiting for you to approve KGPractica on GitHub…</p>
-            </div>
-          ) : (
-            <div className="btn-row">
-              <Button
-                variant="primary"
-                onClick={() => void start()}
-                disabled={signIn.kind === "starting"}
-              >
-                {signIn.kind === "starting" ? "Starting…" : "Connect GitHub"}
-              </Button>
-            </div>
-          )}
-          {signIn.kind === "expired" && (
-            <p role="alert">
-              The code expired before it was approved. Connect again for a new code.
-            </p>
-          )}
-          {signIn.kind === "denied" && (
-            <p role="alert">
-              The sign-in was cancelled on GitHub. You can connect again at any time.
-            </p>
-          )}
-          {signIn.kind === "error" && <p role="alert">{signIn.message}</p>}
+          <GitHubConnect services={services} />
         </>
       )}
       {confirmDisconnect && (
@@ -198,13 +84,6 @@ function GitHubCard({ services }: { services: GitHubServices }) {
     </section>
   );
 }
-
-const STAGES: Record<LinkProgress["stage"], string> = {
-  finding_fork: "Looking for your fork on GitHub…",
-  waiting_for_github: "GitHub is creating your fork…",
-  cloning: "Copying your fork to this computer…",
-  done: "Done.",
-};
 
 function ForkCard({
   contentId,
@@ -283,7 +162,7 @@ function ForkCard({
       )}
       {progress && (
         <p role="status" className="muted">
-          {STAGES[progress.stage]}
+          {LINK_STAGES[progress.stage]}
         </p>
       )}
       {error && <p role="alert">{error}</p>}
@@ -487,7 +366,7 @@ export function SubmissionsScreen({
   contentId: string;
   services: GitHubServices;
 }) {
-  const status = useQuery({ queryKey: ["github-status"], queryFn: services.status });
+  const status = useQuery({ queryKey: GITHUB_STATUS_KEY, queryFn: services.status });
   return (
     <>
       <h1>Submissions</h1>

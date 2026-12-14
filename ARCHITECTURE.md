@@ -428,18 +428,19 @@ Use an OAuth flow suitable for installed desktop apps (for example, GitHub Devic
 
 ### First-time setup
 
+Required in this order (ADR-0019); the course opens only after step 4.
+
 0. App detects Git and checks its version; setup does not continue until a supported Git is installed.
-1. User selects a course repository.
-2. App downloads/clones the public course.
-3. User optionally authorizes GitHub.
-4. App offers to create or select a student-owned fork.
+1. User authorizes GitHub (device flow). Without a client id in the build, setup stops here.
+2. User selects a course repository and version; the app shows where the public fork will be created.
+3. App downloads/clones the public course and records the local installation.
+4. App finds or creates the student-owned fork and clones it (`link_fork`). If this fails, the course stays installed and the app offers Try again; on later starts a course without a fork opens on "Finish setting up".
 5. App configures `origin` and `upstream`.
-6. App records the local installation and initial commit.
 
 ### Implementation (v1): sign-in and fork
 
 - **Device flow** (`src-tauri/src/services/github.rs`):
-  - Uses the OAuth App's public client id, a build setting (`KGPRACTICA_GITHUB_CLIENT_ID`). There is no client secret. Without the setting, the app says sign-in is not set up and still works offline.
+  - Uses the OAuth App's public client id, a build setting (`KGPRACTICA_GITHUB_CLIENT_ID`). There is no client secret. Without the setting, the app says sign-in is not set up, and setup cannot finish (ADR-0019). Registration: [docs/guides/github-oauth-app.md](docs/guides/github-oauth-app.md).
   - The learner gets a code; Copy and "Open GitHub" help them enter it. The app checks at GitHub's interval, slowing down when asked. Expired and denied sign-ins are explained.
   - GitHub's verification page must be on `https://github.com/`.
   - Scope is `public_repo` only.
@@ -450,7 +451,7 @@ Use an OAuth flow suitable for installed desktop apps (for example, GitHub Devic
   - A token GitHub rejects (401) is forgotten, and the learner is asked to connect again.
 - **Requests** go over HTTPS to `github.com` and `api.github.com` only, without following redirects, with a 1 MiB response cap and a generic user agent.
 - **Fork** (`services/fork.rs`, ADR-0004, ADR-0011):
-  - Before creating anything, the Submissions screen shows the destination `github.com/<login>/<repo>`, branch `main`, **public** visibility, and that only `submissions/` is ever written.
+  - Before creating anything, setup (and the Submissions screen) shows the destination `github.com/<login>/<repo>`, branch `main`, **public** visibility, and that only `submissions/` is ever written.
   - The app reuses `<login>/<repo>` if it is a fork of the course. It refuses a same-named repository that isn't, explaining what to do. Otherwise it creates the fork with `default_branch_only` and waits until GitHub reports it.
   - It clones the default branch with full history into `courses/<id>/fork` through the allowlisted runner's `clone_branch`.
   - An existing clone is never replaced, because it may hold unpushed submission commits.

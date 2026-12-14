@@ -9,6 +9,10 @@ import type { InstallStage } from "../../ipc/bindings/InstallStage";
 import { checkGit, getAppInfo, installCourse, previewCourseSource } from "../../ipc/commands";
 import { Button } from "../../ui/components/Button";
 import { StateView } from "../../ui/components/StateView";
+import { Stepper } from "../../ui/components/Stepper";
+import { ForkLinker } from "../github/ForkLinker";
+import { errorText, GitHubConnect, GitHubNotConfigured } from "../github/GitHubConnect";
+import { GITHUB_STATUS_KEY, useGitHubServices } from "../github/services";
 import { GitCheckStep } from "./GitCheckStep";
 import { InstallProgress } from "./InstallProgress";
 import { InvalidContent } from "./InvalidContent";
@@ -19,7 +23,10 @@ type Step =
   | { kind: "source" }
   | { kind: "preview"; preview: CoursePreview }
   | { kind: "installing"; preview: CoursePreview }
+  | { kind: "forking"; course: InstalledCourse }
   | { kind: "invalid"; preview: CoursePreview; diagnostics: ContentDiagnostics };
+
+export const SETUP_STEPS = ["Git", "GitHub account", "Choose a course", "Download and fork"];
 
 export interface WelcomeScreenProps {
   installed: InstalledCourse[];
@@ -28,13 +35,17 @@ export interface WelcomeScreenProps {
   onCancel?: () => void;
 }
 
-/** Welcome and course setup (DESIGN §4): Git check, address, preview, install. */
+/**
+ * Welcome and course setup (DESIGN §4, ADR-0019): Git, GitHub sign-in, course address and
+ * version, then download and fork. The course opens only once the learner's fork exists.
+ */
 export function WelcomeScreen({
   installed,
   onOpenCourse,
   onInstalled,
   onCancel,
 }: WelcomeScreenProps) {
+  const services = useGitHubServices();
   const [step, setStep] = useState<Step>({ kind: "source" });
   const [url, setUrl] = useState("");
   const [stage, setStage] = useState<InstallStage | null>(null);
@@ -42,6 +53,11 @@ export function WelcomeScreen({
   const git = useQuery<Awaited<ReturnType<typeof checkGit>>, AppError>({
     queryKey: ["git-check"],
     queryFn: checkGit,
+    retry: false,
+  });
+  const github = useQuery({
+    queryKey: GITHUB_STATUS_KEY,
+    queryFn: services.status,
     retry: false,
   });
 
@@ -60,11 +76,21 @@ export function WelcomeScreen({
       setStep({ kind: "installing", preview: p });
     },
     onSuccess: (result, { preview: p }) => {
-      if (result.status === "installed") onInstalled(result.course);
+      if (result.status === "installed") setStep({ kind: "forking", course: result.course });
       else setStep({ kind: "invalid", preview: p, diagnostics: result.diagnostics });
     },
     onError: (_error, { preview: p }) => setStep({ kind: "preview", preview: p }),
   });
+
+  const gitReady = git.data?.status === "ready";
+  const signedIn = !!github.data?.configured && !!github.data.account;
+  const current = !gitReady
+    ? 0
+    : !signedIn
+      ? 1
+      : step.kind === "installing" || step.kind === "forking"
+        ? 3
+        : 2;
 
   let body;
   if (git.isPending) {
@@ -88,22 +114,76 @@ export function WelcomeScreen({
         retrying={git.isFetching}
       />
     );
+  } else if (github.isPending) {
+    body = <StateView kind="loading" title="Checking GitHub…" />;
+  } else if (github.isError) {
+    body = (
+      <StateView
+        kind="error"
+        title="GitHub sign-in could not be checked"
+        actions={<Button onClick={() => void github.refetch()}>Try again</Button>}
+      >
+        <p>{errorText(github.error)}</p>
+      </StateView>
+    );
+  } else if (!github.data.configured) {
+    body = (
+      <section className="card setup-card" aria-labelledby="github-step-title">
+        <h2 id="github-step-title">Connect your GitHub account</h2>
+        <GitHubNotConfigured />
+      </section>
+    );
+  } else if (!github.data.account) {
+    body = (
+      <section className="card setup-card" aria-labelledby="github-step-title">
+        <h2 id="github-step-title">Connect your GitHub account</h2>
+        <p>
+          KGPractica makes your own copy (a <strong>fork</strong>) of each course on your GitHub
+          account. Your trainer follows your work there: no other server is involved. Don&apos;t
+          have an account? Create a free one at github.com first.
+        </p>
+        <ul className="check-list">
+          <li>KGPractica asks only for access to public repositories.</li>
+          <li>
+            The sign-in is kept in your computer&apos;s credential store, never in your files.
+          </li>
+          <li>Learning works offline. Nothing is sent until you press Submit.</li>
+        </ul>
+        <GitHubConnect services={services} />
+      </section>
+    );
   } else if (step.kind === "source") {
     body = (
-      <SourceStep
-        initialUrl={url}
-        busy={preview.isPending}
-        error={preview.error ? describeError(preview.error) : null}
-        onSubmit={(value) => {
-          setUrl(value);
-          preview.mutate(value);
-        }}
-      />
+      <>
+        {installed.length > 0 && (
+          <section className="card" aria-labelledby="installed-title">
+            <h2 id="installed-title">Your courses</h2>
+            <ul className="steps">
+              {installed.map((c) => (
+                <li key={c.content_id}>
+                  <Button onClick={() => onOpenCourse(c.content_id)}>Open {c.title}</Button>
+                  <span className="muted">version {c.content_version}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        <SourceStep
+          initialUrl={url}
+          busy={preview.isPending}
+          error={preview.error ? describeError(preview.error) : null}
+          onSubmit={(value) => {
+            setUrl(value);
+            preview.mutate(value);
+          }}
+        />
+      </>
     );
   } else if (step.kind === "preview") {
     body = (
       <PreviewStep
         preview={step.preview}
+        {...(github.data.account ? { forkOwner: github.data.account.login } : {})}
         error={install.error ? describeError(install.error) : null}
         onBack={() => {
           install.reset();
@@ -115,6 +195,24 @@ export function WelcomeScreen({
     );
   } else if (step.kind === "installing") {
     body = <InstallProgress current={stage} />;
+  } else if (step.kind === "forking") {
+    const course = step.course;
+    body = (
+      <section className="card setup-card" aria-labelledby="fork-step-title">
+        <h2 id="fork-step-title">Creating your fork of {course.title}</h2>
+        <p>
+          The course is on this computer. Now KGPractica makes your public copy of it on GitHub
+          {github.data.account ? ` as @${github.data.account.login}` : ""}, where your trainer can
+          see your submissions.
+        </p>
+        <ForkLinker
+          contentId={course.content_id}
+          services={services}
+          auto
+          onLinked={() => onInstalled(course)}
+        />
+      </section>
+    );
   } else {
     body = (
       <InvalidContent
@@ -126,27 +224,20 @@ export function WelcomeScreen({
 
   return (
     <main className="welcome">
+      <div className="welcome-brand">
+        <span className="brand-mark" aria-hidden="true">
+          K
+        </span>
+        <span>KGPractica</span>
+      </div>
       <h1>Welcome to KGPractica</h1>
-      <p>
-        Your lessons, practice, and progress stay on this computer and work offline. Courses are
-        downloaded from public GitHub repositories. You don&apos;t need a GitHub account to start;
-        you&apos;ll only sign in later if you submit your work.
+      <p className="welcome-lead">
+        Your lessons, practice, and progress stay on this computer and work offline. Setup takes
+        four short steps.
       </p>
-      {installed.length > 0 && step.kind === "source" && (
-        <section className="card" aria-labelledby="installed-title">
-          <h2 id="installed-title">Your courses</h2>
-          <ul className="steps">
-            {installed.map((c) => (
-              <li key={c.content_id}>
-                <Button onClick={() => onOpenCourse(c.content_id)}>Open {c.title}</Button>
-                <span className="muted">version {c.content_version}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <Stepper steps={SETUP_STEPS} current={current} />
       {body}
-      {onCancel && step.kind !== "installing" && (
+      {onCancel && step.kind !== "installing" && step.kind !== "forking" && (
         <div className="btn-row">
           <Button variant="ghost" onClick={onCancel}>
             Back to my course

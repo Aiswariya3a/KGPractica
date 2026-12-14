@@ -13,6 +13,7 @@ import type { AppError } from "./ipc/bindings/AppError";
 import type { CourseList } from "./ipc/bindings/CourseList";
 import { getDisplaySettings, listCourses, selectCourse } from "./ipc/commands";
 import { Shell } from "./screens/shell/Shell";
+import { CourseGate } from "./screens/welcome/FinishSetup";
 import { WelcomeScreen } from "./screens/welcome/WelcomeScreen";
 import { Button } from "./ui/components/Button";
 import { StateView } from "./ui/components/StateView";
@@ -57,23 +58,26 @@ function Root() {
       <WelcomeScreen
         installed={list.courses}
         onOpenCourse={(id) => select.mutate(id)}
-        onInstalled={() => {
+        onInstalled={(installedCourse) => {
           setAdding(false);
           void client.invalidateQueries({ queryKey: COURSES_KEY });
+          void client.invalidateQueries({ queryKey: ["fork", installedCourse.content_id] });
         }}
         {...(active ? { onCancel: () => setAdding(false) } : {})}
       />
     );
   }
   return (
-    <MemoryRouter initialEntries={["/home"]}>
-      <Shell
-        course={active}
-        courses={list}
-        onSelectCourse={(id) => select.mutate(id)}
-        onAddCourse={() => setAdding(true)}
-      />
-    </MemoryRouter>
+    <CourseGate course={active} onOtherCourse={() => setAdding(true)}>
+      <MemoryRouter initialEntries={["/home"]}>
+        <Shell
+          course={active}
+          courses={list}
+          onSelectCourse={(id) => select.mutate(id)}
+          onAddCourse={() => setAdding(true)}
+        />
+      </MemoryRouter>
+    </CourseGate>
   );
 }
 

@@ -12,8 +12,11 @@ export function PreviewStep({
   error,
   onBack,
   onInstall,
+  forkOwner,
 }: {
   preview: CoursePreview;
+  /** The signed-in GitHub login; the fork is created under it (ADR-0019). */
+  forkOwner?: string;
   error: string | null;
   onBack: () => void;
   onInstall: (refName: string) => void;
@@ -71,6 +74,23 @@ export function PreviewStep({
         ))}
       </fieldset>
 
+      {forkOwner && (
+        <div className="notice" role="note" aria-label="Your fork">
+          <p>
+            <strong>Your fork:</strong>{" "}
+            <span className="mono">
+              github.com/{forkOwner}/{preview.repo}
+            </span>
+            , branch <span className="mono">main</span>,{" "}
+            <StatusBadge tone="info">Public</StatusBadge>
+          </p>
+          <p className="muted">
+            Anyone can see a public fork, including your trainer. KGPractica only ever writes the{" "}
+            <span className="mono">submissions/</span> folder there, and only when you press Submit.
+          </p>
+        </div>
+      )}
+
       {error && (
         <p className="field-error" role="alert">
           ✕ {error}
@@ -78,7 +98,7 @@ export function PreviewStep({
       )}
       <div className="btn-row">
         <Button variant="primary" onClick={() => onInstall(refName)} disabled={refName === ""}>
-          Download and open
+          Download and create my fork
         </Button>
         <Button variant="ghost" onClick={onBack}>
           Back

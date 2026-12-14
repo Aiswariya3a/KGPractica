@@ -9,35 +9,9 @@ import { LessonScreen } from "../lesson/LessonScreen";
 import { PracticeScreen } from "../practice/PracticeScreen";
 import { HomeScreen } from "./HomeScreen";
 import { SubmissionsScreen } from "../submissions/SubmissionsScreen";
-import type { GitHubServices } from "../submissions/SubmissionsScreen";
-import {
-  getFork,
-  githubDisconnect,
-  githubSignInPoll,
-  githubSignInStart,
-  githubStatus,
-  linkFork,
-  openExternalUrl,
-  checkIntegrity,
-  submissionPreview,
-  submissionStatus,
-  submitWork,
-} from "../../ipc/commands";
+import { GITHUB_SERVICES } from "../github/services";
+import { checkIntegrity } from "../../ipc/commands";
 
-const GITHUB_SERVICES: GitHubServices = {
-  status: githubStatus,
-  start: githubSignInStart,
-  poll: githubSignInPoll,
-  disconnect: githubDisconnect,
-  getFork,
-  linkFork,
-  // Rust checks every address before opening the system browser.
-  openUrl: openExternalUrl,
-  copy: (text) => navigator.clipboard.writeText(text),
-  submissionStatus,
-  submissionPreview,
-  submitWork,
-};
 import { AchievementsScreen } from "../progress/AchievementsScreen";
 import { AssessmentScreen } from "../assessment/AssessmentScreen";
 import { SettingsScreen } from "./SettingsScreen";

@@ -12,6 +12,14 @@ const DEFAULTS: Record<string, Handler> = {
     contrast: "system",
   }),
   github_status: () => ({ configured: true, persistent: true, account: null }),
+  // Every installed course has its fork unless a test says otherwise (ADR-0019 gate).
+  get_fork: (args) => ({
+    owner: "learner",
+    repo: String(args.contentId),
+    html_url: `https://github.com/learner/${String(args.contentId)}`,
+    default_branch: "main",
+    linked_at: "2026-01-01T00:00:00Z",
+  }),
   get_app_update_status: () => ({
     configured: false,
     auto_check: false,

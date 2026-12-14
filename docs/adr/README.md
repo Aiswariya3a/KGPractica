@@ -16,7 +16,7 @@ not edited in substance; a later ADR supersedes them.
 | [0008](0008-timed-assessments.md) | Optional timed assessments with accommodations | Accepted |
 | [0009](0009-tamper-evident-submissions.md) | Tamper-evident submissions | Accepted (consequences revised by 0014) |
 | [0010](0010-trainer-verification-mode.md) | Trainer verification mode | Superseded by 0012 |
-| [0011](0011-local-repository-layout.md) | Local repository layout and fork tracking | Accepted |
+| [0011](0011-local-repository-layout.md) | Local repository layout and fork tracking | Accepted (amended by 0019) |
 | [0012](0012-sealed-trainer-integrity-records.md) | Sealed trainer integrity records | Accepted |
 | [0013](0013-confirmed-v1-parameters.md) | Confirmed v1 parameters | Accepted |
 | [0014](0014-tampering-consequences.md) | Consequences of confirmed tampering | Accepted |
@@ -24,6 +24,7 @@ not edited in substance; a later ADR supersedes them.
 | [0016](0016-visualizations.md) | Step-by-step code, data-structure, SQL, and regex visualizations | Accepted |
 | [0017](0017-media-video-animation.md) | Local video, click-to-load online video, and animations | Accepted |
 | [0018](0018-coding-activity-types.md) | Coding activity types: multi-language code, SQL, regex, and TDD | Accepted |
+| [0019](0019-github-required-at-setup.md) | GitHub sign-in and fork required during setup | Accepted |
 
 ## Open questions
 

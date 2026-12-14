@@ -12,7 +12,7 @@ Releases are built by `.github/workflows/release.yml` when a maintainer pushes a
    - Optional macOS signing and notarization: `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`. Without them macOS shows an "unidentified developer" warning.
 4. **Environment variables** (public, compiled into the app):
    - `KGPRACTICA_UPDATER_PUBLIC_KEY`: the public key from step 1 (`kgpractica-updater.key.pub`).
-   - `KGPRACTICA_GITHUB_CLIENT_ID`: the GitHub OAuth App client id.
+   - `KGPRACTICA_GITHUB_CLIENT_ID`: the GitHub OAuth App client id ([how to register it](github-oauth-app.md)). Required: without it, setup cannot finish (ADR-0019).
    - `KGPRACTICA_RUNTIME_PACK_PUBLIC_KEY`: the runtime pack index key.
 
 The update address is derived from the repository: `https://github.com/<owner>/<repo>/releases/latest/download/latest.json`. It always points at the newest *published* release.

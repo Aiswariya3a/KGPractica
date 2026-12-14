@@ -29,7 +29,7 @@ The trainer must be able to track every student's fork easily from GitHub.
   versioned directory, validated, then switched to atomically (ARCHITECTURE §9, Content updates).
   The previous directory is kept as a backup. The app never commits to it. Force-pushed or
   rewritten upstream branches need no special handling because every update is a fresh clone.
-- **Fork clone.** Created after GitHub authorization (ARCHITECTURE §9, First-time setup). The app
+- **Fork clone.** Created during setup, right after the content clone (ADR-0019; ARCHITECTURE §9, First-time setup). The app
   commits only under `submissions/` and pushes only to `origin main`. It never merges upstream
   into the fork. If the learner uses GitHub "Sync fork", the app fast-forwards with
   `pull --ff-only` (allowed by ADR-0009 as a clean change outside `submissions/`).

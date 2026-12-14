@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Packaging smoke test (Phase 10): launches the built KGPractica binary through tauri-driver
 // (W3C WebDriver) and checks that it starts, that the bundled UI loads under the production
-// CSP, and that IPC works (the Git check passes and the course address step appears).
+// CSP, and that IPC works (the Git check passes and the next setup step appears).
 //
 // Usage: node scripts/smoke.mjs <path-to-kgpractica-binary>
 // Needs `tauri-driver` on PATH, plus the platform's WebDriver: msedgedriver on Windows,
@@ -73,11 +73,15 @@ try {
   if (!/KGPractica/.test(heading)) throw new Error(`unexpected heading: ${heading}`);
   console.log(`ok: window opened ("${heading}")`);
 
-  // The course address step appears only after the Git check over IPC reports Git ready.
-  await until("the course address step", () =>
-    textOf(session, "//label[contains(., 'Course repository address')]"),
+  // The next setup step appears only after the Git check over IPC reports Git ready. On a fresh
+  // install that is the GitHub step (ADR-0019); if already signed in, the course address step.
+  await until("the step after the Git check", () =>
+    textOf(
+      session,
+      "//h2[contains(., 'Connect your GitHub account')] | //label[contains(., 'Course repository address')]",
+    ),
   );
-  console.log("ok: IPC works (Git check passed, course address step shown)");
+  console.log("ok: IPC works (Git check passed, next setup step shown)");
 
   const title = await wd("GET", `/session/${session}/title`);
   if (title !== "KGPractica") throw new Error(`unexpected window title: ${title}`);
