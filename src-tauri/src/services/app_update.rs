@@ -197,6 +197,8 @@ mod tests {
         assert!(conf["bundle"].get("createUpdaterArtifacts").is_none());
         let release = include_str!("../../../.github/workflows/release.yml");
         assert!(release.contains("createUpdaterArtifacts"));
+        // The CLI verifies new signatures against the configured public key.
+        assert!(release.contains(r#""pubkey":"${{ vars.KGPRACTICA_UPDATER_PUBLIC_KEY }}""#));
     }
 
     #[test]

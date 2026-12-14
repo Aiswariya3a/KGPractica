@@ -116,8 +116,10 @@ jobs:
           releaseDraft: true
           prerelease: false
           includeUpdaterJson: true
-          # Updater artifacts are signed here only, so local builds need no private key.
-          args: ${{ matrix.args }} --config '{"bundle":{"createUpdaterArtifacts":true}}'
+          # Updater artifacts are signed here only, so local builds need no private key. The
+          # CLI checks each signature against `plugins > updater > pubkey`, which is empty in
+          # tauri.conf.json, so the public key is supplied here too (a mismatch fails the build).
+          args: ${{ matrix.args }} --config '{"bundle":{"createUpdaterArtifacts":true},"plugins":{"updater":{"pubkey":"${{ vars.KGPRACTICA_UPDATER_PUBLIC_KEY }}"}}}'
 
       # The smoke test runs in its own job, without the release environment's secrets.
       - name: Keep the binary for the smoke test
