@@ -115,9 +115,13 @@ pub fn resolve(root: &Path, rel: &str) -> Result<PathBuf, PathError> {
             Err(_) => return Err(PathError::Io),
         }
     }
-    // Defense in depth: the canonical result must still be under the root.
+    // Defense in depth: the canonical result must still be under the canonical root. Both
+    // sides are canonical, so a root spelled differently (a Windows short name such as
+    // `RUNNER~1`, or a path through a symlink such as macOS `/var` → `/private/var`) still
+    // matches.
+    let canonical_root = dunce::canonicalize(root).map_err(|_| PathError::Io)?;
     let canonical = dunce::canonicalize(&current).map_err(|_| PathError::Io)?;
-    if !canonical.starts_with(root) {
+    if !canonical.starts_with(&canonical_root) {
         return Err(PathError::Escapes);
     }
     Ok(canonical)
@@ -191,6 +195,27 @@ mod tests {
             root.join("a").join("b.txt")
         );
         assert_eq!(resolve(&root, "a/missing.txt"), Err(PathError::NotFound));
+    }
+
+    #[test]
+    fn resolve_accepts_a_root_spelled_differently() {
+        // CI temp folders are reached through other spellings (Windows `RUNNER~1`, macOS
+        // `/var` → `/private/var`); a `..` in the root is a portable stand-in.
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir_all(dir.path().join("course/assets")).unwrap();
+        fs::create_dir_all(dir.path().join("other")).unwrap();
+        fs::write(dir.path().join("course/assets/a.png"), "x").unwrap();
+        fs::write(dir.path().join("other/secret.txt"), "x").unwrap();
+        let root = dir.path().join("other").join("..").join("course");
+        let found = resolve(&root, "assets/a.png").unwrap();
+        assert_eq!(
+            found,
+            dunce::canonicalize(dir.path().join("course/assets/a.png")).unwrap()
+        );
+        assert_eq!(
+            resolve(&root, "../other/secret.txt"),
+            Err(PathError::DotSegment)
+        );
     }
 
     #[cfg(unix)]
