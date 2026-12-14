@@ -483,3 +483,29 @@ fn the_same_activity_id_in_two_modules_is_two_activities() {
     );
     assert!(s.activity_progress(C, "m2", &["mc-1"], &P).unwrap()[0].passed);
 }
+
+#[test]
+fn a_new_activity_version_keeps_earlier_attempts_and_xp() {
+    let mut s = store();
+    let v1 = mc();
+    let first = s
+        .submit_attempt(&ctx(&v1), &input(choose("b"), 0, "d1"), &P)
+        .unwrap();
+    assert!(!first.xp_awarded.is_empty());
+    assert!(!s.has_earlier_version_attempts(C, "m1", "mc-1", 1).unwrap());
+
+    // A content update gives the activity version 2: the earlier attempts are still there and
+    // still count, and passing again earns no second XP (ADR-0007).
+    let mut v2 = mc();
+    v2["version"] = json!(2);
+    assert!(s.has_earlier_version_attempts(C, "m1", "mc-1", 2).unwrap());
+    assert!(s.activity_progress(C, "m1", &["mc-1"], &P).unwrap()[0].passed);
+    let again = s
+        .submit_attempt(&ctx(&v2), &input(choose("b"), 0, "d2"), &P)
+        .unwrap();
+    assert!(again.xp_awarded.is_empty());
+    assert_eq!(
+        s.activity_progress(C, "m1", &["mc-1"], &P).unwrap()[0].attempts,
+        2
+    );
+}

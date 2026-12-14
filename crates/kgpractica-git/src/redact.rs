@@ -20,6 +20,9 @@ fn patterns() -> &'static [(Regex, &'static str)] {
                 r"\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b",
                 "[redacted-token]",
             ),
+            (r"(?i)\bbearer\s+\S+", "Bearer [redacted]"),
+            (r"AGE-SECRET-KEY-1[0-9A-Z]+", "[redacted-key]"),
+            (r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", "[email]"),
         ]
         .into_iter()
         .map(|(re, rep)| (Regex::new(re).expect("valid regex"), rep))
@@ -56,6 +59,16 @@ pub fn redact(text: &str, paths: &[(&Path, &str)]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn removes_keys_bearer_tokens_and_emails() {
+        let text = "Bearer abc.def AGE-SECRET-KEY-1QQQQ7 from someone.name+x@example.org";
+        let out = redact(text, &[]);
+        assert!(
+            !out.contains("abc.def") && !out.contains("QQQQ7") && !out.contains("example.org"),
+            "{out}"
+        );
+    }
 
     #[test]
     fn removes_credentials() {

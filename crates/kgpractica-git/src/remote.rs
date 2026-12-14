@@ -65,7 +65,8 @@ impl Remote {
         match self {
             Self::GitHub { owner, repo } => format!("https://github.com/{owner}/{repo}"),
             #[cfg(feature = "test-remotes")]
-            Self::Local(_) => "local test repository".to_owned(),
+            // Round-trips through `parse` (test builds only).
+            Self::Local(path) => format!("local:{}", path.display()),
         }
     }
 

@@ -241,6 +241,7 @@ fn session_view(store: &Store, module: &Module, s: &SessionRow) -> AppResult<Ses
                         awaiting_review: None,
                     },
                     draft: None,
+                    earlier_version: false,
                 },
                 points: q.points,
                 required: q.required,

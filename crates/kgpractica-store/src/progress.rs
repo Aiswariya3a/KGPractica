@@ -505,6 +505,23 @@ impl Store {
         Ok(hashchain::verify(&self.attempt_log(content_id)?))
     }
 
+    /// Whether the learner attempted an earlier version of an activity (content updates keep
+    /// those attempts, Phase 9).
+    pub fn has_earlier_version_attempts(
+        &self,
+        content_id: &str,
+        module_id: &str,
+        activity_id: &str,
+        version: u32,
+    ) -> StoreResult<bool> {
+        Ok(self.conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM attempts WHERE content_id = ?1 AND module_id = ?2
+                 AND activity_id = ?3 AND activity_version < ?4)",
+            params![content_id, module_id, activity_id, version],
+            |r| r.get(0),
+        )?)
+    }
+
     /// Practice progress for each listed activity of a module, in the same order.
     pub fn activity_progress(
         &self,

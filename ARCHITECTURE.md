@@ -542,6 +542,15 @@ Content update and learner progress are separate data domains. Update course fil
 
 The MVP should require an explicit update action, check for a clean/safe worktree, and refuse destructive overwrite. Keep a local backup before applying updates.
 
+**Implementation (Phase 9).** Settings → *Course content*. Every step is the learner's action:
+
+1. **Check** (`check_content_update`, network): `git ls-remote` on the course address. A course installed from a release tag lists newer tags (version order); a course installed from a branch reports whether the branch head moved.
+2. **Review** (`prepare_content_update`): a fresh shallow clone into staging, the full install validation (schemas, features, app version, `submissions/` refused), a check that the `content_id` is the same course, then a comparison in Rust with the installed model: modules added and removed, lessons changed, activities added, changed, and retired (removed, or given a new version), and newly required features. Content this app can't use is refused with the validator's report; nothing changes.
+3. **Apply** (`apply_content_update`) or **Not now** (`cancel_content_update`, which deletes the download). Applying is refused while an assessment is open. The clone moves to `courses/<id>/content-<commit12>`, then one SQLite transaction (migration 0004) points `course_installations` at it, keeps the old version in `previous_*` columns, marks the activities not in the new content `retired` and the rest active, and appends a `content_updates` row (append-only). Older content folders beyond the current and previous version are removed; content can always be downloaded again.
+4. **Go back** (`rollback_content_update`): the previous version, if it still validates with this app, becomes current the same way, and the newer one becomes the previous version.
+
+Learner data is never touched: attempts, XP, drafts, sessions, and submissions stay. Progress for an activity counts attempts on all its versions, so a new version neither takes away a pass nor earns XP twice; the activity shows a note that earlier attempts are kept. Because the switch updates `commit_sha` and the content directory together, the ADR-0014 local-content check keeps comparing the right clone.
+
 ### Offline behavior
 
 - Lessons and installed assets remain available offline.
@@ -562,6 +571,18 @@ Application updates and course updates are independent.
 - Content may declare `minimum_app_version` and `required_features`; prompt for an app update if necessary.
 
 GitHub Releases are subject to GitHub policies and limits. Do not treat them as guaranteed unlimited hosting.
+
+**Implementation (Phase 10).**
+
+- **Plugin:** `tauri-plugin-updater`, driven only from Rust (`commands/app_update.rs`); the webview has no updater permission. The endpoint and public key are build settings (`KGPRACTICA_UPDATER_ENDPOINT`, an allowlisted `https` GitHub address, and `KGPRACTICA_UPDATER_PUBLIC_KEY`). `tauri.conf.json` keeps an empty placeholder key and sets `requireSignedVersion: true`, so an endpoint cannot pair a higher version number with an older signed build.
+- **Flow:**
+  - **Check** (`check_app_update`): manual from Settings → App updates, or once at startup if the learner turned that on. It is off by default and never installs by itself.
+  - **Notes:** release notes are shown as plain text.
+  - **Install** (`install_app_update`, after the learner chooses): refused while any assessment is open. It downloads with progress and verifies the minisign signature before installing; the Windows installer runs in passive mode. Then the app restarts.
+  - **Status:** the last check and the available version are stored in SQLite settings, shown on Home and in diagnostics.
+- **What it doesn't touch:** progress, courses, and the data folder are outside the installation directory.
+- **Signing keys:** the private signing key exists only in the protected release environment (see `docs/guides/releasing.md`).
+- **Deviation:** there is a single stable channel; no beta channel yet.
 
 ## 11. Versioning and compatibility
 
@@ -585,6 +606,20 @@ Provide a local diagnostics screen with:
 - recent non-sensitive errors.
 
 Logs must redact credentials, avoid dumping learner code by default, and be exportable only after user confirmation.
+
+**Implementation (Phase 10).**
+
+- **Log:** `src-tauri/src/logging.rs` writes one JSON object per line to `kgpractica.log` in the platform log folder, moving it to `kgpractica.1.log` at 1 MiB. Every message is redacted before it is kept: GitHub tokens, authorization headers, bearer tokens, age secret keys, email addresses, the app-data folder (`<app-data>`) and the home folder (`~`). Messages are capped at 600 characters. Learner answers and code are never logged. Errors are recorded where they are created (`AppError::new`), except the learner's own input mistakes (`invalid_argument`, `not_found`, `already_installed`); a few info lines mark installs, content switches, and submissions. Integrity flags are logged by kind only. The last 50 warnings and errors stay in memory for diagnostics.
+- **Diagnostics** (Settings → Help and diagnostics, `get_diagnostics`) covers:
+  - the app version and platform, and the database state and schema version;
+  - per course: id, version, ref and commit, a fresh validation count, retired activities, attempt-log check, fork linked, last submission and sync state, and integrity flag kinds;
+  - the supported features, Git status, whether GitHub is configured and connected (not the account), and recent problems.
+
+  The learner sees the whole redacted report before it is copied or saved (`save_diagnostics`, to Downloads under a new name). The app update status (configured, automatic check, last check, available version) is included.
+- **Settings** also has:
+  - Display: text size 100–200 % on the root font size, reduce motion, and high contrast. These are stored in SQLite, applied at startup, and fall back to the system preference when off.
+  - Your data: the data folder, a backup made with SQLite `VACUUM INTO` and saved to Downloads, never overwriting a file (credentials are not in the database).
+  - The Git version.
 
 ## 13. Key architecture decisions
 

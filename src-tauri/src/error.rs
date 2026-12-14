@@ -62,11 +62,25 @@ pub struct AppError {
 }
 
 impl AppError {
+    /// Creates the error and records problems in the redacted local log (not the learner's own
+    /// input mistakes).
     pub fn new(code: ErrorCode, message: impl Into<String>) -> Self {
-        Self {
+        let error = Self {
             code,
             message: message.into(),
+        };
+        let area = serde_json::to_value(code)
+            .ok()
+            .and_then(|v| v.as_str().map(str::to_owned))
+            .unwrap_or_default();
+        match code {
+            ErrorCode::InvalidArgument | ErrorCode::NotFound | ErrorCode::AlreadyInstalled => {}
+            ErrorCode::Internal | ErrorCode::StorageUnavailable | ErrorCode::VerificationFailed => {
+                crate::logging::error(&area, &error.message)
+            }
+            _ => crate::logging::warn(&area, &error.message),
         }
+        error
     }
 }
 

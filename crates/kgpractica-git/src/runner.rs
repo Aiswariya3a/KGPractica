@@ -100,6 +100,11 @@ pub struct RemoteRefs {
     pub branches: Vec<String>,
     /// Newest version first.
     pub tags: Vec<String>,
+    /// Commit of each `refs/heads/<b>` and `refs/tags/<t>` (annotated tags peeled). Used by
+    /// content updates; not sent to the UI.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub commits: std::collections::BTreeMap<String, String>,
 }
 
 pub struct Git {
@@ -431,6 +436,11 @@ fn wait_with_timeout(child: &mut Child, timeout: Duration) -> Option<std::proces
     }
 }
 
+/// Orders release tags by their version numbers (`v1.10.0` after `v1.9.0`).
+pub fn compare_tags(a: &str, b: &str) -> std::cmp::Ordering {
+    version_key(a).cmp(&version_key(b)).then_with(|| a.cmp(b))
+}
+
 fn version_key(tag: &str) -> Vec<u64> {
     tag.trim_start_matches(['v', 'V'])
         .split(|c: char| !c.is_ascii_digit())
@@ -444,6 +454,7 @@ pub(crate) fn parse_ls_remote(stdout: &str) -> RemoteRefs {
         default_branch: None,
         branches: Vec::new(),
         tags: Vec::new(),
+        commits: Default::default(),
     };
     for line in stdout.lines() {
         if let Some(rest) = line.strip_prefix("ref: refs/heads/") {
@@ -452,9 +463,24 @@ pub(crate) fn parse_ls_remote(stdout: &str) -> RemoteRefs {
             }
             continue;
         }
-        let Some((_, name)) = line.split_once('\t') else {
+        let Some((sha, name)) = line.split_once('\t') else {
             continue;
         };
+        let is_sha =
+            (sha.len() == 40 || sha.len() == 64) && sha.bytes().all(|b| b.is_ascii_hexdigit());
+        if is_sha && (name.starts_with("refs/heads/") || name.starts_with("refs/tags/")) {
+            // A peeled `^{}` line names the commit an annotated tag points at: it wins.
+            match name.strip_suffix("^{}") {
+                Some(tag) => {
+                    refs.commits.insert(tag.to_owned(), sha.to_owned());
+                }
+                None => {
+                    refs.commits
+                        .entry(name.to_owned())
+                        .or_insert_with(|| sha.to_owned());
+                }
+            }
+        }
         if let Some(branch) = name.strip_prefix("refs/heads/") {
             if RefName::parse(branch).is_ok() {
                 refs.branches.push(branch.to_owned());
@@ -494,6 +520,31 @@ mod tests {
         assert_eq!(refs.default_branch.as_deref(), Some("main"));
         assert_eq!(refs.branches, vec!["dev", "main"]);
         assert_eq!(refs.tags, vec!["v1.10.0", "v1.9.1", "v1.2.0"]);
+    }
+
+    #[test]
+    fn keeps_commits_with_annotated_tags_peeled() {
+        let (a, b, c) = ("a".repeat(40), "b".repeat(40), "c".repeat(40));
+        let out = format!(
+            "{a}\trefs/heads/main\n{b}\trefs/tags/v1.0.0\n{c}\trefs/tags/v1.0.0^{{}}\n{a}\trefs/tags/v0.9.0\nzzz\trefs/heads/odd\n"
+        );
+        let refs = parse_ls_remote(&out);
+        assert_eq!(refs.commits.get("refs/heads/main"), Some(&a));
+        assert_eq!(
+            refs.commits.get("refs/tags/v1.0.0"),
+            Some(&c),
+            "the tag's commit, not the tag object"
+        );
+        assert_eq!(refs.commits.get("refs/tags/v0.9.0"), Some(&a));
+        assert!(!refs.commits.contains_key("refs/heads/odd"));
+    }
+
+    #[test]
+    fn orders_tags_by_version() {
+        use std::cmp::Ordering::*;
+        assert_eq!(compare_tags("v1.10.0", "v1.9.0"), Greater);
+        assert_eq!(compare_tags("1.0.0", "v1.0.1"), Less);
+        assert_eq!(compare_tags("v2.0.0", "v2.0.0"), Equal);
     }
 
     #[test]

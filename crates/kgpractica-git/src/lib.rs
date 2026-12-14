@@ -18,5 +18,5 @@ pub mod version;
 pub use refs::RefName;
 pub use remote::Remote;
 pub use repo::{Identity, PushAuth};
-pub use runner::{Git, GitError, RemoteRefs};
+pub use runner::{Git, GitError, RemoteRefs, compare_tags};
 pub use version::{GitVersion, MINIMUM_GIT_VERSION};

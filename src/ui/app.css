@@ -1187,3 +1187,30 @@ tr.changed,
 .integrity-banner ul {
   padding-left: var(--space-4);
 }
+
+/* Settings: data and diagnostics */
+.path {
+  word-break: break-all;
+}
+.diagnostics {
+  width: 100%;
+  resize: vertical;
+  color: var(--color-text);
+  overflow: auto;
+  padding: var(--space-3);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+}
+.diagnostics:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.release-notes {
+  white-space: pre-wrap;
+  max-height: 12rem;
+  overflow: auto;
+}

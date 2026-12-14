@@ -1,0 +1,135 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { axe } from "vitest-axe";
+import { applyDisplay, prefersReducedMotion } from "../../app/display";
+import type { DisplaySettings } from "../../ipc/bindings/DisplaySettings";
+import { DisplaySetting } from "./DisplaySetting";
+import { DataCard, DiagnosticsCard, type SupportServices } from "./SupportCards";
+
+function wrap(children: ReactNode) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={client}>{children}</QueryClientProvider>);
+}
+
+const DEFAULTS: DisplaySettings = { text_scale: 100, motion: "system", contrast: "system" };
+
+function support(over: Partial<SupportServices> = {}): SupportServices {
+  return {
+    storage: vi.fn(() =>
+      Promise.resolve({
+        data_folder: "C:\\Users\\me\\AppData\\kgpractica",
+        database_bytes: 2_500_000,
+      }),
+    ),
+    openFolder: vi.fn(() => Promise.resolve()),
+    backup: vi.fn(() =>
+      Promise.resolve({ file_name: "kgpractica-backup-20261214-0900.db", folder: "Downloads" }),
+    ),
+    diagnostics: vi.fn(() => Promise.resolve('{\n  "app": { "version": "0.1.0" }\n}')),
+    saveDiagnostics: vi.fn(() =>
+      Promise.resolve({ file_name: "kgpractica-diagnostics.json", folder: "Downloads" }),
+    ),
+    copy: vi.fn(() => Promise.resolve()),
+    ...over,
+  };
+}
+
+afterEach(() => applyDisplay(DEFAULTS));
+
+describe("display settings", () => {
+  it("applies text size, motion and contrast to the document", () => {
+    applyDisplay({ text_scale: 150, motion: "reduce", contrast: "more" });
+    const root = document.documentElement;
+    expect(root.style.fontSize).toBe("150%");
+    expect(root.dataset.motion).toBe("reduce");
+    expect(root.dataset.contrast).toBe("more");
+    expect(prefersReducedMotion()).toBe(true);
+    applyDisplay(DEFAULTS);
+    expect(root.style.fontSize).toBe("");
+    expect(root.dataset.motion).toBeUndefined();
+  });
+
+  it("saves a choice and applies it at once", async () => {
+    const save = vi.fn((s: DisplaySettings) => Promise.resolve(s));
+    const { container } = wrap(
+      <DisplaySetting load={() => Promise.resolve(DEFAULTS)} save={save} />,
+    );
+    expect(
+      await screen.findByRole("radio", { name: "Standard", checked: true }),
+    ).toBeInTheDocument();
+    const large = screen.getByRole("radio", { name: "200%" });
+    expect((await axe(container)).violations).toEqual([]);
+    await userEvent.click(large);
+    expect(save).toHaveBeenLastCalledWith({ ...DEFAULTS, text_scale: 200 });
+    expect(await screen.findByText("Saved.")).toBeInTheDocument();
+    expect(document.documentElement.style.fontSize).toBe("200%");
+    await userEvent.click(screen.getByRole("checkbox", { name: /Reduce motion/ }));
+    expect(save).toHaveBeenLastCalledWith({ ...DEFAULTS, text_scale: 200, motion: "reduce" });
+    await userEvent.click(screen.getByRole("checkbox", { name: "High contrast" }));
+    expect(document.documentElement.dataset.contrast).toBe("more");
+  });
+
+  it("says when saving fails", async () => {
+    wrap(
+      <DisplaySetting
+        load={() => Promise.resolve(DEFAULTS)}
+        save={() => Promise.reject(new Error("db"))}
+      />,
+    );
+    await screen.findByRole("radio", { name: "Standard", checked: true });
+    await userEvent.click(screen.getByRole("radio", { name: "125%" }));
+    expect(await screen.findByText(/could not be saved/)).toBeInTheDocument();
+  });
+});
+
+describe("your data", () => {
+  it("shows where data lives and saves a backup", async () => {
+    const s = support();
+    const { container } = wrap(<DataCard services={s} />);
+    expect(await screen.findByText(/AppData/)).toBeInTheDocument();
+    expect(screen.getByText(/2\.4 MB/)).toBeInTheDocument();
+    expect((await axe(container)).violations).toEqual([]);
+    await userEvent.click(screen.getByRole("button", { name: "Save a backup" }));
+    expect(
+      await screen.findByText(/Backup saved as kgpractica-backup-20261214-0900\.db in Downloads/),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Open the data folder" }));
+    expect(s.openFolder).toHaveBeenCalled();
+  });
+
+  it("explains a failed backup", async () => {
+    wrap(
+      <DataCard
+        services={support({
+          backup: () => Promise.reject({ code: "not_found", message: "no Downloads" }),
+        })}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Save a backup" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+  });
+});
+
+describe("diagnostics", () => {
+  it("shows the whole report before anything is saved or copied", async () => {
+    const s = support();
+    const { container } = wrap(<DiagnosticsCard services={s} />);
+    expect(s.diagnostics).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Show the diagnostics report" }));
+    const report = await screen.findByRole("textbox", { name: "Diagnostics report" });
+    expect(report).toHaveValue('{\n  "app": { "version": "0.1.0" }\n}');
+    expect(s.saveDiagnostics).not.toHaveBeenCalled();
+    expect((await axe(container)).violations).toEqual([]);
+    await userEvent.click(screen.getByRole("button", { name: "Copy the report" }));
+    expect(s.copy).toHaveBeenCalledWith('{\n  "app": { "version": "0.1.0" }\n}');
+    await userEvent.click(screen.getByRole("button", { name: "Save to Downloads" }));
+    expect(
+      await screen.findByText(/Report saved as kgpractica-diagnostics\.json/),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  });
+});

@@ -37,6 +37,7 @@ function view(
     data: { type, version: 1, ...data },
     progress: progress(id, extra),
     draft: null,
+    earlier_version: false,
   };
 }
 
@@ -146,6 +147,18 @@ describe("ActivityHost", () => {
     expect(screen.getByText("+29 XP")).toBeInTheDocument();
     expect(screen.getByText("Names start with a letter.")).toBeInTheDocument();
     expect(screen.getByText("Saved on this computer")).toBeInTheDocument();
+  });
+
+  it("shows no earlier-version note for an unchanged activity", () => {
+    host(MC);
+    expect(screen.queryByText(/earlier version are kept/)).not.toBeInTheDocument();
+  });
+
+  it("shows the earlier-version note after a course update", () => {
+    host({ ...MC, earlier_version: true });
+    expect(screen.getByRole("note")).toHaveTextContent(
+      /Your attempts on the earlier version are kept and still count/,
+    );
   });
 
   it("can be completed with the keyboard alone", async () => {

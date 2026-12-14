@@ -52,6 +52,8 @@ These are set as environment variables when building a release. None of them is 
 | `KGPRACTICA_RUNTIME_PACK_INDEX_URL` | The signed index of on-demand runtime packs, e.g. `https://github.com/<owner>/<repo>/releases/download/runtime-packs/runtime-packs.json`. |
 | `KGPRACTICA_RUNTIME_PACK_PUBLIC_KEY` | Base64 Ed25519 public key that signs that index. |
 | `KGPRACTICA_GITHUB_CLIENT_ID` | The public client id of KGPractica's GitHub OAuth App, with the device flow enabled. The device flow needs no client secret, and none is ever included in the app. Without it, GitHub sign-in shows as not set up. |
+| `KGPRACTICA_UPDATER_ENDPOINT` | The app update metadata, e.g. `https://github.com/<owner>/<repo>/releases/latest/download/latest.json`. Must be an `https` GitHub address. |
+| `KGPRACTICA_UPDATER_PUBLIC_KEY` | The updater public key printed by `npm run tauri signer generate`. Without both updater settings, Settings says this build doesn't check for updates. |
 
 Without both, the app works but shows "C runtime downloads are not set up in this build".
 
@@ -60,6 +62,8 @@ To create the key pair, run `node scripts/runtime-pack.mjs keygen` once. Then:
 - store the public key as that environment's `KGPRACTICA_RUNTIME_PACK_PUBLIC_KEY` variable.
 
 The manual **Runtime packs** workflow (`.github/workflows/runtime-packs.yml`) builds, signs and publishes the packs.
+
+App releases are built by `.github/workflows/release.yml` from a `v*` tag. Key setup, the release steps, and the manual macOS and upgrade checks are in [docs/guides/releasing.md](docs/guides/releasing.md). `node scripts/smoke.mjs <binary>` launches a built app through `tauri-driver` and checks that the Welcome screen and the Git check work.
 
 ## Repository layout
 

@@ -113,6 +113,143 @@ impl Store {
     }
 }
 
+/// One installed version of a course's content.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct ContentVersion {
+    pub commit_sha: String,
+    pub ref_name: String,
+    pub content_version: String,
+    /// Directory name under the course folder.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub content_dir: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SwitchKind {
+    Update,
+    Rollback,
+}
+
+impl Store {
+    /// The version installed before the current one, kept for rollback.
+    pub fn previous_version(&self, content_id: &str) -> StoreResult<Option<ContentVersion>> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT previous_commit_sha, previous_ref_name, previous_content_version, previous_content_dir
+                 FROM course_installations WHERE content_id = ?1 AND previous_commit_sha IS NOT NULL",
+                [content_id],
+                |r| {
+                    Ok(ContentVersion {
+                        commit_sha: r.get(0)?,
+                        ref_name: r.get(1)?,
+                        content_version: r.get(2)?,
+                        content_dir: r.get(3)?,
+                    })
+                },
+            )
+            .optional()?)
+    }
+
+    /// Makes `to` the current content and keeps the current one as `previous`, in one
+    /// transaction. Activities missing from `activities` are marked retired (their attempts and
+    /// XP stay); activities present are active. Progress rows are never touched.
+    pub fn switch_content(
+        &mut self,
+        content_id: &str,
+        to: &ContentVersion,
+        title: &str,
+        activities: &[ActivityRow<'_>],
+        kind: SwitchKind,
+        at: &str,
+    ) -> StoreResult<InstalledCourse> {
+        let tx = self.conn.transaction()?;
+        let current = tx
+            .query_row(
+                &format!("SELECT {COLUMNS} FROM course_installations WHERE content_id = ?1"),
+                [content_id],
+                row,
+            )
+            .optional()?
+            .ok_or_else(|| StoreError::NotFound(format!("course {content_id}")))?;
+        tx.execute(
+            "UPDATE course_installations SET
+                 title = ?2, ref_name = ?3, commit_sha = ?4, content_version = ?5, content_dir = ?6,
+                 updated_at = ?7,
+                 previous_commit_sha = ?8, previous_ref_name = ?9, previous_content_version = ?10,
+                 previous_content_dir = ?11
+             WHERE content_id = ?1",
+            params![
+                content_id,
+                title,
+                to.ref_name,
+                to.commit_sha,
+                to.content_version,
+                to.content_dir,
+                at,
+                current.commit_sha,
+                current.ref_name,
+                current.content_version,
+                current.content_dir
+            ],
+        )?;
+        tx.execute(
+            "UPDATE activities SET retired = 1 WHERE content_id = ?1",
+            [content_id],
+        )?;
+        for a in activities {
+            tx.execute(
+                "INSERT INTO activities (content_id, activity_id, version, module_id, activity_type, retired)
+                 VALUES (?1, ?2, ?3, ?4, ?5, 0)
+                 ON CONFLICT (content_id, activity_id, version)
+                 DO UPDATE SET retired = 0, module_id = excluded.module_id, activity_type = excluded.activity_type",
+                params![content_id, a.activity_id, a.version, a.module_id, a.activity_type],
+            )?;
+        }
+        tx.execute(
+            "INSERT INTO content_updates (content_id, kind, from_commit, to_commit, from_version, to_version, at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![
+                content_id,
+                match kind {
+                    SwitchKind::Update => "update",
+                    SwitchKind::Rollback => "rollback",
+                },
+                current.commit_sha,
+                to.commit_sha,
+                current.content_version,
+                to.content_version,
+                at
+            ],
+        )?;
+        tx.commit()?;
+        self.installed_course(content_id)?
+            .ok_or_else(|| StoreError::NotFound(format!("course {content_id}")))
+    }
+
+    /// Activities of the current content version that are retired: `(module_id, activity_id)`.
+    pub fn retired_activities(&self, content_id: &str) -> StoreResult<Vec<(String, String, u32)>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT module_id, activity_id, version FROM activities
+             WHERE content_id = ?1 AND retired = 1 ORDER BY module_id, activity_id, version",
+        )?;
+        Ok(stmt
+            .query_map([content_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect::<Result<_, _>>()?)
+    }
+
+    /// Whether any assessment of the course is still open.
+    pub fn has_open_assessment(&self, content_id: &str) -> StoreResult<bool> {
+        Ok(self.conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM assessment_sessions WHERE content_id = ?1 AND status = 'in_progress')",
+            [content_id],
+            |r| r.get(0),
+        )?)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -162,5 +299,101 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM activities", [], |r| r.get(0))
             .unwrap();
         assert_eq!(n, 1);
+    }
+
+    #[test]
+    fn switches_versions_keeps_previous_and_never_touches_progress() {
+        let mut store = Store::open_in_memory(T).unwrap();
+        let v1 = [
+            ActivityRow {
+                activity_id: "a",
+                version: 1,
+                module_id: "m",
+                activity_type: "multiple-choice",
+            },
+            ActivityRow {
+                activity_id: "b",
+                version: 1,
+                module_id: "m",
+                activity_type: "multiple-choice",
+            },
+        ];
+        store.record_installation(&course("py"), &v1).unwrap();
+        store
+            .append_log_event("py", "attempt", T, serde_json::json!({"activity": "b"}))
+            .unwrap();
+        assert!(store.previous_version("py").unwrap().is_none());
+
+        // v2: `a` gets a new version, `b` is removed, `c` is new.
+        let v2 = [
+            ActivityRow {
+                activity_id: "a",
+                version: 2,
+                module_id: "m",
+                activity_type: "multiple-choice",
+            },
+            ActivityRow {
+                activity_id: "c",
+                version: 1,
+                module_id: "m",
+                activity_type: "multiple-choice",
+            },
+        ];
+        let to = ContentVersion {
+            commit_sha: "b".repeat(40),
+            ref_name: "v2.0.0".into(),
+            content_version: "2.0.0".into(),
+            content_dir: "content-bbbbbbbbbbbb".into(),
+        };
+        let after = store
+            .switch_content("py", &to, "Python 2", &v2, SwitchKind::Update, T)
+            .unwrap();
+        assert_eq!(
+            (after.commit_sha.as_str(), after.title.as_str()),
+            (to.commit_sha.as_str(), "Python 2")
+        );
+        let previous = store.previous_version("py").unwrap().unwrap();
+        assert_eq!(previous.content_dir, course("py").content_dir);
+        assert_eq!(
+            store.retired_activities("py").unwrap(),
+            vec![
+                ("m".to_owned(), "a".to_owned(), 1),
+                ("m".to_owned(), "b".to_owned(), 1)
+            ]
+        );
+        assert_eq!(
+            store.attempt_log("py").unwrap().len(),
+            1,
+            "progress untouched"
+        );
+
+        // Rolling back restores v1 and keeps v2 as the previous version.
+        let back = store
+            .switch_content("py", &previous, "Python", &v1, SwitchKind::Rollback, T)
+            .unwrap();
+        assert_eq!(back.commit_sha, course("py").commit_sha);
+        assert_eq!(
+            store.previous_version("py").unwrap().unwrap().commit_sha,
+            to.commit_sha
+        );
+        assert_eq!(
+            store.retired_activities("py").unwrap(),
+            vec![
+                ("m".to_owned(), "a".to_owned(), 2),
+                ("m".to_owned(), "c".to_owned(), 1)
+            ]
+        );
+        let log: i64 = store
+            .conn
+            .query_row("SELECT COUNT(*) FROM content_updates", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(log, 2);
+        assert!(
+            store
+                .conn
+                .execute("DELETE FROM content_updates", [])
+                .is_err()
+        );
+        assert!(!store.has_open_assessment("py").unwrap());
     }
 }

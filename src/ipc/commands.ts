@@ -35,6 +35,16 @@ import type { SubmissionStatus } from "./bindings/SubmissionStatus";
 import type { SubmitOutcome } from "./bindings/SubmitOutcome";
 import type { SubmitProgress } from "./bindings/SubmitProgress";
 import type { IntegrityFlag } from "./bindings/IntegrityFlag";
+import type { InstalledCourse } from "./bindings/InstalledCourse";
+import type { AvailableUpdate } from "./bindings/AvailableUpdate";
+import type { DisplaySettings } from "./bindings/DisplaySettings";
+import type { DownloadProgress } from "./bindings/DownloadProgress";
+import type { PrepareResult } from "./bindings/PrepareResult";
+import type { SavedFile } from "./bindings/SavedFile";
+import type { StorageInfo } from "./bindings/StorageInfo";
+import type { UpdateCheck } from "./bindings/UpdateCheck";
+import type { UpdaterStatus } from "./bindings/UpdaterStatus";
+import type { UpdateStage } from "./bindings/UpdateStage";
 
 export const COMMAND_NAMES = [
   "get_app_info",
@@ -76,6 +86,22 @@ export const COMMAND_NAMES = [
   "submission_preview",
   "submit_work",
   "check_integrity",
+  "check_content_update",
+  "prepare_content_update",
+  "apply_content_update",
+  "cancel_content_update",
+  "rollback_content_update",
+  "get_display_settings",
+  "set_display_settings",
+  "get_storage_info",
+  "open_data_folder",
+  "backup_progress",
+  "get_diagnostics",
+  "save_diagnostics",
+  "get_app_update_status",
+  "set_app_update_auto_check",
+  "check_app_update",
+  "install_app_update",
 ] as const;
 export type CommandName = (typeof COMMAND_NAMES)[number];
 
@@ -393,4 +419,82 @@ export function submitWork(
 /** ADR-0014 startup check of the attempt log and course files. Returns flags raised now. */
 export function checkIntegrity(contentId: string): Promise<IntegrityFlag[]> {
   return call<IntegrityFlag[]>("check_integrity", { contentId });
+}
+
+/** Looks for newer course content (network). */
+export function checkContentUpdate(contentId: string): Promise<UpdateCheck> {
+  return call<UpdateCheck>("check_content_update", { contentId });
+}
+
+/** Downloads and validates a version and describes its changes; nothing is applied yet. */
+export function prepareContentUpdate(
+  contentId: string,
+  refName: string,
+  onProgress: (s: UpdateStage) => void,
+): Promise<PrepareResult> {
+  const channel = new Channel<UpdateStage>();
+  channel.onmessage = onProgress;
+  return call<PrepareResult>("prepare_content_update", { contentId, refName, onProgress: channel });
+}
+
+export function applyContentUpdate(contentId: string): Promise<InstalledCourse> {
+  return call<InstalledCourse>("apply_content_update", { contentId });
+}
+
+export async function cancelContentUpdate(contentId: string): Promise<void> {
+  await call<unknown>("cancel_content_update", { contentId });
+}
+
+export function rollbackContentUpdate(contentId: string): Promise<InstalledCourse> {
+  return call<InstalledCourse>("rollback_content_update", { contentId });
+}
+
+export function getDisplaySettings(): Promise<DisplaySettings> {
+  return call<DisplaySettings>("get_display_settings");
+}
+
+export function setDisplaySettings(settings: DisplaySettings): Promise<DisplaySettings> {
+  return call<DisplaySettings>("set_display_settings", { settings });
+}
+
+export function getStorageInfo(): Promise<StorageInfo> {
+  return call<StorageInfo>("get_storage_info");
+}
+
+export async function openDataFolder(): Promise<void> {
+  await call<unknown>("open_data_folder");
+}
+
+/** Saves a copy of all progress to the Downloads folder. */
+export function backupProgress(): Promise<SavedFile> {
+  return call<SavedFile>("backup_progress");
+}
+
+/** The redacted diagnostics report, exactly as it would be shared. */
+export function getDiagnostics(): Promise<string> {
+  return call<string>("get_diagnostics");
+}
+
+export function saveDiagnostics(): Promise<SavedFile> {
+  return call<SavedFile>("save_diagnostics");
+}
+
+export function getAppUpdateStatus(): Promise<UpdaterStatus> {
+  return call<UpdaterStatus>("get_app_update_status");
+}
+
+export function setAppUpdateAutoCheck(on: boolean): Promise<UpdaterStatus> {
+  return call<UpdaterStatus>("set_app_update_auto_check", { on });
+}
+
+/** Asks the release server for a newer signed version (network). */
+export function checkAppUpdate(): Promise<AvailableUpdate | null> {
+  return call<AvailableUpdate | null>("check_app_update");
+}
+
+/** Downloads, verifies and installs the update, then the app restarts. */
+export async function installAppUpdate(onProgress: (p: DownloadProgress) => void): Promise<void> {
+  const channel = new Channel<DownloadProgress>();
+  channel.onmessage = onProgress;
+  await call<unknown>("install_app_update", { onProgress: channel });
 }

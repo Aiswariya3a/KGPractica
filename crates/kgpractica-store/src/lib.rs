@@ -70,6 +70,28 @@ impl Store {
         Ok(())
     }
 
+    /// The newest migration applied to this database.
+    pub fn schema_version(&self) -> StoreResult<u32> {
+        Ok(self.conn.query_row(
+            "SELECT COALESCE(MAX(version), 0) FROM schema_migrations",
+            [],
+            |r| r.get(0),
+        )?)
+    }
+
+    /// Writes a consistent copy of the whole database to `dest`, which must not exist
+    /// (`VACUUM INTO`). The copy holds progress only: credentials live in the platform store.
+    pub fn backup_to(&self, dest: &std::path::Path) -> StoreResult<()> {
+        if dest.exists() {
+            return Err(StoreError::Invalid("the backup file already exists".into()));
+        }
+        let dest = dest
+            .to_str()
+            .ok_or_else(|| StoreError::Invalid("the backup folder name is not supported".into()))?;
+        self.conn.execute("VACUUM INTO ?1", [dest])?;
+        Ok(())
+    }
+
     /// Direct connection access for tests in this crate.
     #[cfg(test)]
     pub(crate) fn conn(&self) -> &Connection {
@@ -146,7 +168,7 @@ mod tests {
             .unwrap()
             .map(Result::unwrap)
             .collect();
-        assert_eq!(tables.len(), 19);
+        assert_eq!(tables.len(), 20);
         for table in tables {
             let trigger: u32 = c
                 .query_row(
@@ -157,5 +179,21 @@ mod tests {
                 .unwrap();
             assert_eq!(trigger, 1, "table `{table}` has no delete guard");
         }
+    }
+
+    #[test]
+    fn backup_is_a_complete_openable_copy() {
+        let dir = tempfile::tempdir().unwrap();
+        let s = Store::open(&dir.path().join("a.db"), "2026-12-13T10:00:00Z").unwrap();
+        s.set_setting("k", "v").unwrap();
+        let copy = dir.path().join("copy.db");
+        s.backup_to(&copy).unwrap();
+        assert!(s.backup_to(&copy).is_err(), "never overwrites");
+        let reopened = Store::open(&copy, "2026-12-14T10:00:00Z").unwrap();
+        assert_eq!(reopened.setting("k").unwrap().as_deref(), Some("v"));
+        assert_eq!(
+            reopened.installation_id().unwrap(),
+            s.installation_id().unwrap()
+        );
     }
 }

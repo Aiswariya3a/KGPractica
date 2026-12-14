@@ -9,4 +9,9 @@ data: unknown, progress: ActivityProgress,
 /**
  * The learner's saved, unsubmitted code for coding activities.
  */
-draft: string | null, };
+draft: string | null, 
+/**
+ * Some attempts were on an earlier version of this activity (before a content update).
+ * They are kept and still count.
+ */
+earlier_version: boolean, };

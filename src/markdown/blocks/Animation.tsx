@@ -1,15 +1,9 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { prefersReducedMotion } from "../../app/display";
 import { assetUrl, resolveCoursePath } from "../../content/assetUrl";
 import { Button } from "../../ui/components/Button";
 import { useLessonContext } from "../context";
 import { Unsupported } from "./Unsupported";
-
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
-}
 
 interface Player {
   play(): void;

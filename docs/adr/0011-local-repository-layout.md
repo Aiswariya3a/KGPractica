@@ -67,3 +67,8 @@ this application.
 - Content updates can never conflict with learner data.
 - `course_installations` records both paths plus the installed content commit.
 - ARCHITECTURE §4 and §9 refer to this ADR.
+
+## Implementation notes (v1)
+
+- Content updates (Phase 9) follow the install path: staging clone → validation → move to `content-<commit12>` → one SQLite transaction switches the installation. The previous version's folder and its record (`previous_*` columns, migration 0004) are kept for rollback; older folders are removed. Every switch is logged in the append-only `content_updates` table.
+- A course installed from a tag offers newer tags; a course installed from a branch offers the branch's new head. Updates are refused while an assessment is open.

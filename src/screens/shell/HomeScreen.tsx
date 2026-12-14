@@ -1,3 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
+import { getAppUpdateStatus } from "../../ipc/commands";
+import { APP_UPDATE_KEY } from "./AppUpdates";
 import { Link } from "react-router";
 import { describeError } from "../../app/errors";
 import type { InstalledCourse } from "../../ipc/bindings/InstalledCourse";
@@ -47,6 +50,23 @@ function Continue({ next }: { next: NextStep }) {
     case "done":
       return <p>You have completed every module of this course. Well done!</p>;
   }
+}
+
+/** Shown only when the last check found a newer app version (ARCHITECTURE §10). */
+function AppUpdateStatus() {
+  const status = useQuery({ queryKey: APP_UPDATE_KEY, queryFn: getAppUpdateStatus });
+  if (!status.data?.available) return null;
+  return (
+    <>
+      <dt>App</dt>
+      <dd>
+        <StatusBadge tone="info">Update available</StatusBadge>{" "}
+        <span className="muted">
+          Version {status.data.available} is ready in <Link to="/settings">Settings</Link>.
+        </span>
+      </dd>
+    </>
+  );
 }
 
 export function HomeScreen({ course }: { course: InstalledCourse }) {
@@ -110,6 +130,7 @@ export function HomeScreen({ course }: { course: InstalledCourse }) {
               Connect GitHub and submit your work from <Link to="/submissions">Submissions</Link>.
             </span>
           </dd>
+          <AppUpdateStatus />
           <dt>Course content</dt>
           <dd>
             <StatusBadge tone="success">Installed and checked</StatusBadge>

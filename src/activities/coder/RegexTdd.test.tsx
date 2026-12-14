@@ -162,6 +162,7 @@ describe("regex activity", () => {
     },
     progress: progress("rx"),
     draft: null,
+    earlier_version: false,
   };
 
   it("checks each case and submits the outcomes", async () => {
@@ -221,6 +222,7 @@ describe("tdd activity", () => {
     },
     progress: progress("tdd"),
     draft: null,
+    earlier_version: false,
   };
 
   it("walks Red, Green and Refactor, then submits each phase", async () => {

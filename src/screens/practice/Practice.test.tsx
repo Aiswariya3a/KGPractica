@@ -56,6 +56,7 @@ const ACTIVITIES: ActivityView[] = [
     },
     progress: progress("mc-1", true),
     draft: null,
+    earlier_version: false,
   },
   {
     id: "mc-2",
@@ -72,6 +73,7 @@ const ACTIVITIES: ActivityView[] = [
     },
     progress: progress("mc-2"),
     draft: null,
+    earlier_version: false,
   },
   {
     id: "code-1",
@@ -80,6 +82,7 @@ const ACTIVITIES: ActivityView[] = [
     data: { id: "code-1", prompt: "Write code." },
     progress: progress("code-1"),
     draft: null,
+    earlier_version: false,
   },
 ];
 

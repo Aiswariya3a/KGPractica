@@ -5,6 +5,7 @@ pub mod clock;
 pub mod commands;
 pub mod error;
 pub mod fsutil;
+pub mod logging;
 pub mod protocol;
 pub mod services;
 pub mod state;
@@ -21,10 +22,22 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        // Driven only from Rust (commands::app_update); the webview has no updater permission.
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(commands::app_update::PendingAppUpdate::default())
         .register_asynchronous_uri_scheme_protocol(protocol::SCHEME, protocol::handle)
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             let home = app.path().home_dir().ok();
+            let mut redactions = vec![(data_dir.clone(), "<app-data>".to_owned())];
+            if let Some(home) = &home {
+                redactions.push((home.clone(), "~".to_owned()));
+            }
+            logging::init(logging::Logger::new(
+                app.path().app_log_dir().ok().as_deref(),
+                redactions,
+            ));
+            logging::info("app", &format!("started {}", env!("CARGO_PKG_VERSION")));
             let services = state::Services::initialize(&data_dir, home.as_deref())?;
             app.manage::<state::AppState>(Arc::new(services));
             Ok(())
@@ -69,6 +82,22 @@ pub fn run() {
             commands::submissions::submission_preview,
             commands::submissions::submit_work,
             commands::submissions::check_integrity,
+            commands::updates::check_content_update,
+            commands::updates::prepare_content_update,
+            commands::updates::apply_content_update,
+            commands::updates::cancel_content_update,
+            commands::updates::rollback_content_update,
+            commands::settings::get_display_settings,
+            commands::settings::set_display_settings,
+            commands::settings::get_storage_info,
+            commands::settings::open_data_folder,
+            commands::settings::backup_progress,
+            commands::settings::get_diagnostics,
+            commands::settings::save_diagnostics,
+            commands::app_update::get_app_update_status,
+            commands::app_update::set_app_update_auto_check,
+            commands::app_update::check_app_update,
+            commands::app_update::install_app_update,
         ])
         .run(tauri::generate_context!())
         .expect("error while running KGPractica");

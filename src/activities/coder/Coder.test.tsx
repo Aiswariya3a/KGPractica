@@ -125,6 +125,7 @@ const PY_ACTIVITY: ActivityView = {
     awaiting_review: null,
   },
   draft: null,
+  earlier_version: false,
 };
 
 function sumEngine(request: RunRequest) {
@@ -511,6 +512,7 @@ describe("SQL query workspace", () => {
       awaiting_review: null,
     },
     draft: "SELECT name FROM products WHERE price > 10",
+    earlier_version: false,
   };
 
   it("runs the query against the dataset and submits the result set", async () => {

@@ -41,6 +41,27 @@
   }
 }
 
+/* The same, chosen in Settings → Display. */
+:root[data-motion="reduce"] {
+  --duration-fast: 0ms;
+  --duration-normal: 0ms;
+}
+:root[data-motion="reduce"] *,
+:root[data-motion="reduce"] *::before,
+:root[data-motion="reduce"] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
+:root[data-contrast="more"] {
+  --color-bg: #000000;
+  --color-surface: #0a0a0a;
+  --color-border: #ffffff;
+  --color-text: #ffffff;
+  --color-text-muted: #e5e5e5;
+}
+
 @media (prefers-contrast: more) {
   :root {
     --color-bg: #000000;

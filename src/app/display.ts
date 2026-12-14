@@ -1,0 +1,24 @@
+import type { DisplaySettings } from "../ipc/bindings/DisplaySettings";
+
+export const DISPLAY_KEY = ["display"] as const;
+
+/** Applies the learner's display settings to the document (DESIGN.md §10). */
+export function applyDisplay(
+  settings: DisplaySettings,
+  root: HTMLElement = document.documentElement,
+): void {
+  root.style.fontSize = settings.text_scale === 100 ? "" : `${String(settings.text_scale)}%`;
+  if (settings.motion === "reduce") root.dataset.motion = "reduce";
+  else delete root.dataset.motion;
+  if (settings.contrast === "more") root.dataset.contrast = "more";
+  else delete root.dataset.contrast;
+}
+
+/** Whether motion should be reduced: the app setting, or the operating system's. */
+export function prefersReducedMotion(): boolean {
+  if (document.documentElement.dataset.motion === "reduce") return true;
+  return (
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}

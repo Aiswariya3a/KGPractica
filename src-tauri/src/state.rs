@@ -42,6 +42,7 @@ pub struct Services {
     pub git: Git,
     pub models: crate::services::lessons::ModelCache,
     pub github: crate::services::github::GitHubState,
+    pub updates: crate::services::content_update::PendingUpdates,
     store: Result<Mutex<Store>, String>,
 }
 
@@ -77,6 +78,7 @@ impl Services {
             paths,
             git,
             models: Default::default(),
+            updates: Default::default(),
             github: crate::services::github::GitHubState::new(
                 crate::services::github::default_tokens(),
             ),

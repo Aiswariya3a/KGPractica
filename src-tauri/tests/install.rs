@@ -284,3 +284,386 @@ fn select_requires_installed_course() {
         ErrorCode::NotFound
     );
 }
+
+mod updates {
+    use super::*;
+    use kgpractica_lib::services::content_update::PendingUpdates;
+    use kgpractica_lib::services::content_update::{self, PrepareResult, UpdateEnv};
+    use kgpractica_lib::services::lessons::ModelCache;
+    use serde_json::{Value, json};
+
+    fn edit_json(path: &Path, f: impl FnOnce(&mut Value)) {
+        let mut v: Value = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
+        f(&mut v);
+        fs::write(path, serde_json::to_string_pretty(&v).unwrap()).unwrap();
+    }
+
+    fn release(env: &Env, tag: &str) {
+        setup_git(&env.source, &["add", "-A"]);
+        setup_git(&env.source, &["commit", "-q", "-m", tag]);
+        setup_git(&env.source, &["tag", tag]);
+    }
+
+    /// v1.1.0: a changed lesson, a changed activity, a removed one and a new one.
+    fn publish_v1_1(env: &Env) {
+        let m1 = env.source.join("modules/m1-basics");
+        let lesson = fs::read_to_string(m1.join("lesson.md")).unwrap();
+        fs::write(
+            m1.join("lesson.md"),
+            format!("{lesson}\nOne more paragraph.\n"),
+        )
+        .unwrap();
+        edit_json(&m1.join("activities.json"), |acts| {
+            let list = acts.as_array_mut().unwrap();
+            list.retain(|a| a["id"] != "ord-1");
+            let mc = list.iter_mut().find(|a| a["id"] == "mc-1").unwrap();
+            mc["prompt"] = json!("A clearer question?");
+            let mut extra = mc.clone();
+            extra["id"] = json!("mc-2");
+            list.push(extra);
+        });
+        edit_json(&env.source.join("manifest.json"), |m| {
+            m["content_version"] = json!("1.1.0")
+        });
+        release(env, "v1.1.0");
+    }
+
+    struct Updater<'a> {
+        env: &'a Env,
+        pending: PendingUpdates,
+        models: ModelCache,
+    }
+
+    impl<'a> Updater<'a> {
+        fn new(env: &'a Env) -> Self {
+            Self {
+                env,
+                pending: PendingUpdates::default(),
+                models: ModelCache::default(),
+            }
+        }
+        fn ctx(&self) -> UpdateEnv<'_> {
+            UpdateEnv {
+                git: &self.env.git,
+                store: &self.env.store,
+                paths: &self.env.paths,
+                pending: &self.pending,
+                models: &self.models,
+            }
+        }
+        fn prepare(&self, tag: &str) -> PrepareResult {
+            content_update::prepare(&self.ctx(), "sample-course", tag, &|_| ()).unwrap()
+        }
+    }
+
+    fn installed_v1(env: &Env) -> InstalledCourse {
+        let (result, _) = env.install("v1.0.0");
+        let InstallResult::Installed { course } = result.unwrap() else {
+            panic!()
+        };
+        course
+    }
+
+    use kgpractica_store::courses::InstalledCourse;
+
+    #[test]
+    fn review_apply_and_roll_back_without_touching_progress() {
+        let env = Env::new();
+        let v1 = installed_v1(&env);
+        {
+            let mut store = env.store.lock().unwrap();
+            store
+                .append_log_event("sample-course", "attempt", T, json!({"activity": "ord-1"}))
+                .unwrap();
+            store
+                .save_draft("sample-course", "m1-basics", "code-py", "print('mine')", T)
+                .unwrap();
+        }
+        let up = Updater::new(&env);
+        let check = content_update::check(&env.git, &env.store, "sample-course").unwrap();
+        assert!(
+            check.follows_release && check.newer_releases.is_empty() && check.previous.is_none()
+        );
+        assert!(matches!(up.prepare("v1.0.0"), PrepareResult::UpToDate));
+        assert!(env.staging_is_empty());
+
+        publish_v1_1(&env);
+        let check = content_update::check(&env.git, &env.store, "sample-course").unwrap();
+        assert_eq!(check.newer_releases, ["v1.1.0"]);
+
+        let PrepareResult::Ready { from, to, diff } = up.prepare("v1.1.0") else {
+            panic!()
+        };
+        assert_eq!(
+            (from.content_version.as_str(), to.content_version.as_str()),
+            ("1.0.0", "1.1.0")
+        );
+        assert_eq!(diff.lessons_changed.len(), 1);
+        let ids = |list: &[content_update::ActivityChange]| {
+            list.iter()
+                .map(|c| c.activity_id.clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(ids(&diff.activities_retired), ["ord-1"]);
+        assert_eq!(ids(&diff.activities_changed), ["mc-1"]);
+        assert_eq!(ids(&diff.activities_added), ["mc-2"]);
+        assert!(diff.modules_added.is_empty() && diff.features_added.is_empty());
+        // Nothing changed yet; cancelling discards the download.
+        assert_eq!(
+            env.store
+                .lock()
+                .unwrap()
+                .installed_course("sample-course")
+                .unwrap()
+                .unwrap(),
+            v1
+        );
+        up.pending.cancel("sample-course");
+        assert!(env.staging_is_empty());
+        assert!(
+            content_update::apply(&up.ctx(), "sample-course").is_err(),
+            "nothing downloaded"
+        );
+
+        up.prepare("v1.1.0");
+        let v2 = content_update::apply(&up.ctx(), "sample-course").unwrap();
+        assert_eq!(
+            (v2.content_version.as_str(), v2.ref_name.as_str()),
+            ("1.1.0", "v1.1.0")
+        );
+        let course_dir = env.paths.courses_dir.join("sample-course");
+        assert!(
+            course_dir
+                .join(&v2.content_dir)
+                .join("manifest.json")
+                .is_file()
+        );
+        assert!(
+            course_dir.join(&v1.content_dir).is_dir(),
+            "previous version kept for rollback"
+        );
+        {
+            let mut store = env.store.lock().unwrap();
+            assert!(
+                store
+                    .retired_activities("sample-course")
+                    .unwrap()
+                    .iter()
+                    .any(|(_, a, _)| a == "ord-1")
+            );
+            assert_eq!(
+                store.attempt_log("sample-course").unwrap().len(),
+                1,
+                "progress untouched"
+            );
+            assert_eq!(
+                store
+                    .draft("sample-course", "m1-basics", "code-py")
+                    .unwrap()
+                    .as_deref(),
+                Some("print('mine')")
+            );
+            // The new content is the pristine clone the integrity check expects.
+            let dir = course_dir.join(&v2.content_dir);
+            assert!(
+                integrity::check_local(
+                    &mut store,
+                    &Sealer::new(&[]),
+                    &env.git,
+                    "sample-course",
+                    &dir,
+                    T
+                )
+                .unwrap()
+                .is_empty()
+            );
+        }
+        let model = up
+            .models
+            .get(&env.store, &env.paths, "sample-course")
+            .unwrap();
+        assert_eq!(model.manifest.content_version, "1.1.0");
+
+        let back = content_update::rollback(&up.ctx(), "sample-course").unwrap();
+        assert_eq!(back.commit_sha, v1.commit_sha);
+        assert_eq!(
+            up.models
+                .get(&env.store, &env.paths, "sample-course")
+                .unwrap()
+                .manifest
+                .content_version,
+            "1.0.0"
+        );
+        {
+            let store = env.store.lock().unwrap();
+            assert!(
+                !store
+                    .retired_activities("sample-course")
+                    .unwrap()
+                    .iter()
+                    .any(|(_, a, _)| a == "ord-1")
+            );
+            assert_eq!(
+                store
+                    .previous_version("sample-course")
+                    .unwrap()
+                    .unwrap()
+                    .commit_sha,
+                v2.commit_sha
+            );
+            assert_eq!(store.attempt_log("sample-course").unwrap().len(), 1);
+        }
+        // Updating again to a version still on disk works.
+        up.prepare("v1.1.0");
+        assert_eq!(
+            content_update::apply(&up.ctx(), "sample-course")
+                .unwrap()
+                .commit_sha,
+            v2.commit_sha
+        );
+        assert!(env.staging_is_empty());
+    }
+
+    #[test]
+    fn content_this_app_cannot_use_is_refused_with_the_reason() {
+        let env = Env::new();
+        let v1 = installed_v1(&env);
+        edit_json(
+            &env.source.join("modules/m1-basics/activities.json"),
+            |acts| {
+                let fb = acts
+                    .as_array_mut()
+                    .unwrap()
+                    .iter_mut()
+                    .find(|a| a["id"] == "fb-1")
+                    .unwrap();
+                fb["version"] = json!(2);
+            },
+        );
+        release(&env, "v2.0.0");
+        let up = Updater::new(&env);
+        let PrepareResult::Invalid { diagnostics } = up.prepare("v2.0.0") else {
+            panic!()
+        };
+        assert!(diagnostics.has_errors());
+        assert!(env.staging_is_empty());
+        assert_eq!(
+            env.store
+                .lock()
+                .unwrap()
+                .installed_course("sample-course")
+                .unwrap()
+                .unwrap(),
+            v1
+        );
+    }
+
+    #[test]
+    fn an_update_containing_submissions_is_refused() {
+        let env = Env::new();
+        installed_v1(&env);
+        fs::create_dir_all(env.source.join("submissions")).unwrap();
+        fs::write(env.source.join("submissions/snapshot.json"), "{}").unwrap();
+        release(&env, "v1.2.0");
+        let up = Updater::new(&env);
+        let PrepareResult::Invalid { diagnostics } = up.prepare("v1.2.0") else {
+            panic!()
+        };
+        assert!(
+            diagnostics
+                .diagnostics
+                .iter()
+                .any(|d| d.to_string().contains("submissions"))
+        );
+    }
+
+    #[test]
+    fn an_open_assessment_blocks_changing_content() {
+        let env = Env::new();
+        installed_v1(&env);
+        publish_v1_1(&env);
+        env.store
+            .lock()
+            .unwrap()
+            .start_assessment(&kgpractica_store::progress::NewAssessment {
+                content_id: "sample-course",
+                module_id: "m1-basics",
+                assessment_id: "m1-check",
+                started_at: T,
+                time_limit_seconds: None,
+                multiplier_percent: None,
+                shuffle_seed: 1,
+            })
+            .unwrap();
+        let up = Updater::new(&env);
+        up.prepare("v1.1.0");
+        let err = content_update::apply(&up.ctx(), "sample-course").unwrap_err();
+        assert_eq!(err.code, ErrorCode::InvalidArgument);
+        assert!(err.message.contains("assessment is still open"));
+    }
+
+    #[test]
+    fn a_branch_install_reports_a_moved_branch() {
+        let env = Env::new();
+        let (result, _) = env.install("main");
+        assert!(matches!(result.unwrap(), InstallResult::Installed { .. }));
+        let check = content_update::check(&env.git, &env.store, "sample-course").unwrap();
+        assert!(!check.follows_release && !check.branch_moved);
+        fs::write(env.source.join("README.md"), "changed").unwrap();
+        setup_git(&env.source, &["commit", "-q", "-am", "edit"]);
+        assert!(
+            content_update::check(&env.git, &env.store, "sample-course")
+                .unwrap()
+                .branch_moved
+        );
+    }
+}
+
+#[test]
+fn diagnostics_report_holds_facts_not_private_data() {
+    use kgpractica_lib::services::diagnostics::{self, DiagnosticsEnv};
+    let env = Env::new();
+    let (result, _) = env.install("v1.0.0");
+    assert!(matches!(result.unwrap(), InstallResult::Installed { .. }));
+    env.store
+        .lock()
+        .unwrap()
+        .set_setting("github_login", "private-login")
+        .unwrap();
+    let report = diagnostics::collect(DiagnosticsEnv {
+        git: &env.git,
+        store: Ok(&env.store),
+        paths: &env.paths,
+        github_configured: false,
+        github_connected: false,
+    });
+    assert!(report.database.available && report.database.schema_version >= 4);
+    let course = &report.courses[0];
+    assert_eq!(course.content_id, "sample-course");
+    assert_eq!((course.validation_errors, course.commit.len()), (0, 12));
+    assert!(course.attempt_log_intact && !course.fork_linked);
+    assert!(!report.supported_features.is_empty());
+
+    let text = diagnostics::export_text(&report);
+    let root = env.root.display().to_string();
+    assert!(
+        !text.contains(&root) && !text.contains(&root.replace('\\', "/")),
+        "no local paths"
+    );
+    assert!(!text.contains("private-login"));
+    let parsed: serde_json::Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(parsed["courses"][0]["content_id"], "sample-course");
+
+    // A missing database is reported, not an error.
+    let missing = diagnostics::collect(DiagnosticsEnv {
+        git: &env.git,
+        store: Err(kgpractica_lib::error::AppError::new(
+            ErrorCode::StorageUnavailable,
+            "database is newer",
+        )),
+        paths: &env.paths,
+        github_configured: false,
+        github_connected: false,
+    });
+    assert!(!missing.database.available && missing.courses.is_empty());
+}

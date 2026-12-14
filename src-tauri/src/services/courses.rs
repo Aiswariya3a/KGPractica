@@ -249,6 +249,10 @@ pub fn install(
     let mut store = lock()?;
     store.record_installation(&course, &activities)?;
     store.set_setting("active_course", &content_id)?;
+    crate::logging::info(
+        "install",
+        &format!("installed {} {}", course.content_id, course.content_version),
+    );
     Ok(InstallResult::Installed { course })
 }
 

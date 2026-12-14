@@ -4,12 +4,15 @@
 
 pub mod activities;
 pub mod app;
+pub mod app_update;
 pub mod github;
 pub mod lessons;
 pub mod progress;
 pub mod runtimes;
+pub mod settings;
 pub mod setup;
 pub mod submissions;
+pub mod updates;
 
 /// Command names registered with `generate_handler!`, in registration order.
 pub const REGISTERED_COMMANDS: &[&str] = &[
@@ -52,6 +55,22 @@ pub const REGISTERED_COMMANDS: &[&str] = &[
     "submission_preview",
     "submit_work",
     "check_integrity",
+    "check_content_update",
+    "prepare_content_update",
+    "apply_content_update",
+    "cancel_content_update",
+    "rollback_content_update",
+    "get_display_settings",
+    "set_display_settings",
+    "get_storage_info",
+    "open_data_folder",
+    "backup_progress",
+    "get_diagnostics",
+    "save_diagnostics",
+    "get_app_update_status",
+    "set_app_update_auto_check",
+    "check_app_update",
+    "install_app_update",
 ];
 
 #[cfg(test)]

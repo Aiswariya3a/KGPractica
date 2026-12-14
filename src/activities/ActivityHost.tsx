@@ -176,6 +176,12 @@ export function ActivityHost({
       <div className="activity-prompt">
         <LessonMarkdown markdown={info.prompt} />
       </div>
+      {activity.earlier_version && (
+        <p className="muted" role="note">
+          This activity changed in a course update. Your attempts on the earlier version are kept
+          and still count.
+        </p>
+      )}
 
       {phase.kind !== "review" && phase.kind !== "reviewing" && phase.kind !== "reviewed" && (
         <renderer.Render

@@ -3,13 +3,25 @@ import type { InstalledCourse } from "../ipc/bindings/InstalledCourse";
 
 export type Handler = (args: Record<string, unknown>) => unknown;
 
+const DEFAULTS: Record<string, Handler> = {
+  check_integrity: () => [],
+  get_display_settings: () => ({ text_scale: 100, motion: "system", contrast: "system" }),
+  get_app_update_status: () => ({
+    configured: false,
+    auto_check: false,
+    last_checked: null,
+    available: null,
+  }),
+};
+
 /** Mocks IPC with per-command handlers; unknown commands fail the test loudly. */
 export function mockCommands(handlers: Record<string, Handler>): string[] {
   const calls: string[] = [];
   mockIPC((cmd, args) => {
     calls.push(cmd);
-    // The ADR-0014 startup check runs behind every Shell screen; clean unless a test says otherwise.
-    const handler = handlers[cmd] ?? (cmd === "check_integrity" ? () => [] : undefined);
+    // Startup reads run behind every screen: the ADR-0014 check (clean) and the display
+    // settings (defaults), unless a test says otherwise.
+    const handler = handlers[cmd] ?? DEFAULTS[cmd];
     if (!handler) throw new Error(`unexpected command ${cmd}`);
     return handler((args ?? {}) as Record<string, unknown>);
   });

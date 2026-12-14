@@ -129,6 +129,7 @@ pub fn confirm(
         },
     )?;
     if let Some(f) = &flag {
+        crate::logging::warn("integrity", &format!("integrity flag {}", f.kind));
         sealer.seal(
             store,
             content_id,

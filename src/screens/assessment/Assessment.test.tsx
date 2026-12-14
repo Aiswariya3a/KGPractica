@@ -39,6 +39,7 @@ function mc(id: string, prompt: string) {
       },
       progress: progress(id),
       draft: null,
+      earlier_version: false,
     },
     points: 10,
     required: true,

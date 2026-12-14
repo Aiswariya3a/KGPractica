@@ -39,6 +39,8 @@ import { AchievementsScreen } from "../progress/AchievementsScreen";
 import { AssessmentScreen } from "../assessment/AssessmentScreen";
 import { SettingsScreen } from "./SettingsScreen";
 import { IntegrityCheck } from "../progress/IntegrityNotices";
+import { useStartupUpdateCheck } from "./AppUpdates";
+import { APP_UPDATE_SERVICES } from "./appUpdateServices";
 
 const SECTIONS = [
   { path: "/home", label: "Home" },
@@ -60,6 +62,7 @@ export function Shell({
   onSelectCourse: (contentId: string) => void;
   onAddCourse: () => void;
 }) {
+  useStartupUpdateCheck(APP_UPDATE_SERVICES);
   return (
     <div className="shell">
       <nav className="shell-nav" aria-label="Main">

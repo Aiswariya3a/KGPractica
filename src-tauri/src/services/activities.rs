@@ -73,6 +73,9 @@ pub struct ActivityView {
     pub progress: ActivityProgress,
     /// The learner's saved, unsubmitted code for coding activities.
     pub draft: Option<String>,
+    /// Some attempts were on an earlier version of this activity (before a content update).
+    /// They are kept and still count.
+    pub earlier_version: bool,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -322,6 +325,12 @@ pub fn module_activities(
                 data: learner_view(activity, random_seed()),
                 progress,
                 draft,
+                earlier_version: store.has_earlier_version_attempts(
+                    &model.manifest.content_id,
+                    module_id,
+                    &activity.id,
+                    activity.version,
+                )?,
             })
         })
         .collect::<AppResult<Vec<_>>>()?;

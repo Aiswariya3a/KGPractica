@@ -5,12 +5,13 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { DISPLAY_KEY, applyDisplay } from "./app/display";
 import { MemoryRouter } from "react-router";
 import { describeError } from "./app/errors";
 import type { AppError } from "./ipc/bindings/AppError";
 import type { CourseList } from "./ipc/bindings/CourseList";
-import { listCourses, selectCourse } from "./ipc/commands";
+import { getDisplaySettings, listCourses, selectCourse } from "./ipc/commands";
 import { Shell } from "./screens/shell/Shell";
 import { WelcomeScreen } from "./screens/welcome/WelcomeScreen";
 import { Button } from "./ui/components/Button";
@@ -22,6 +23,10 @@ function Root() {
   const client = useQueryClient();
   const [adding, setAdding] = useState(false);
   const courses = useQuery<CourseList, AppError>({ queryKey: COURSES_KEY, queryFn: listCourses });
+  const display = useQuery({ queryKey: DISPLAY_KEY, queryFn: getDisplaySettings });
+  useEffect(() => {
+    if (display.data) applyDisplay(display.data);
+  }, [display.data]);
   const select = useMutation<CourseList, AppError, string>({
     mutationFn: selectCourse,
     onSuccess: (list) => {

@@ -344,6 +344,7 @@ fn pending(store: &Store, op: i64, e: &AppError) -> AppResult<SubmitOutcome> {
         None,
         &clock::now_rfc3339(),
     )?;
+    crate::logging::warn("submit", "submission kept for later");
     Ok(SubmitOutcome::Pending {
         reason: e.message.clone(),
     })
@@ -506,6 +507,7 @@ pub fn submit(
         store.record_submission(env.content_id, &confirmed)?;
         store.update_sync(op, SyncState::Pushed, None, None, &confirmed.confirmed_at)?;
         progress(SubmitProgress::Done);
+        crate::logging::info("submit", "submission confirmed");
         return Ok(SubmitOutcome::Submitted {
             commit_url: format!("{}/commit/{}", env.fork.html_url, commit_sha),
             record: Box::new(confirmed),
