@@ -328,7 +328,8 @@ fieldset.field {
 }
 @media (min-width: 1280px) {
   .lesson-layout {
-    grid-template-columns: minmax(0, 48rem) 14rem;
+    grid-template-columns: minmax(0, var(--article-max)) 15rem;
+    justify-content: center;
   }
 }
 .toc {
@@ -811,7 +812,7 @@ h3 > code {
 /* Practice: header with one step per activity, then one activity card (DESIGN §4, §11) */
 .practice,
 .quiz {
-  max-width: 52rem;
+  max-width: var(--task-max);
   margin: 0 auto;
 }
 .practice-head {
@@ -2167,9 +2168,9 @@ tr.changed,
   position: relative;
 }
 .page {
-  max-width: 76rem;
+  max-width: var(--page-max);
   margin: 0 auto;
-  padding: var(--space-8) var(--space-8) var(--space-12);
+  padding: var(--space-8) var(--page-gutter) var(--space-12);
 }
 .page-header {
   margin-bottom: var(--space-6);
@@ -2456,9 +2457,9 @@ tr.changed,
   padding-top: var(--space-2);
 }
 .course-banner-inner {
-  max-width: 76rem;
+  max-width: var(--page-max);
   margin: 0 auto;
-  padding: var(--space-8) var(--space-8) var(--space-10);
+  padding: var(--space-8) var(--page-gutter) var(--space-10);
 }
 .course-banner h1 {
   font-size: 2.2rem;
@@ -2674,10 +2675,33 @@ a.module-item:hover .item-title {
   margin-top: 0.2em;
 }
 
+/* Content widths grow with the window, so a maximized window has no empty band. */
+:root {
+  --page-max: 82rem;
+  --page-gutter: var(--space-8);
+  --article-max: 50rem;
+  --task-max: 56rem;
+}
+@media (min-width: 1600px) {
+  :root {
+    --page-max: 100rem;
+    --page-gutter: var(--space-12);
+    --article-max: 56rem;
+    --task-max: 64rem;
+  }
+}
+@media (min-width: 2200px) {
+  :root {
+    --page-max: 120rem;
+    --article-max: 60rem;
+    --task-max: 70rem;
+  }
+}
+
 /* Learning view: course contents on the left (DESIGN §4) */
 .learn-layout {
   display: grid;
-  grid-template-columns: 18rem minmax(0, 1fr);
+  grid-template-columns: clamp(16rem, 18vw, 22rem) minmax(0, 1fr);
   min-height: calc(100vh - var(--topbar-height));
 }
 .learn-side {

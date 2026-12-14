@@ -48,14 +48,14 @@ describe("display settings", () => {
   it("applies text size, motion and contrast to the document", () => {
     applyDisplay({ theme: "dark", text_scale: 150, motion: "reduce", contrast: "more" });
     const root = document.documentElement;
-    expect(root.style.fontSize).toBe("150%");
+    expect(root.style.getPropertyValue("--text-scale")).toBe("1.5");
     expect(root.dataset.motion).toBe("reduce");
     expect(root.dataset.contrast).toBe("more");
     expect(root.dataset.theme).toBe("dark");
     expect(isDarkTheme()).toBe(true);
     expect(prefersReducedMotion()).toBe(true);
     applyDisplay(DEFAULTS);
-    expect(root.style.fontSize).toBe("");
+    expect(root.style.getPropertyValue("--text-scale")).toBe("");
     expect(root.dataset.motion).toBeUndefined();
     expect(root.dataset.theme).toBe("light");
     expect(isDarkTheme()).toBe(false);
@@ -84,7 +84,7 @@ describe("display settings", () => {
     await userEvent.click(large);
     expect(save).toHaveBeenLastCalledWith({ ...DEFAULTS, text_scale: 200 });
     expect(await screen.findByText("Saved.")).toBeInTheDocument();
-    expect(document.documentElement.style.fontSize).toBe("200%");
+    expect(document.documentElement.style.getPropertyValue("--text-scale")).toBe("2");
     await userEvent.click(screen.getByRole("checkbox", { name: /Reduce motion/ }));
     expect(save).toHaveBeenLastCalledWith({ ...DEFAULTS, text_scale: 200, motion: "reduce" });
     await userEvent.click(screen.getByRole("checkbox", { name: "High contrast" }));

@@ -15,10 +15,12 @@
       {
         "label": "main",
         "title": "KGPractica",
-        "width": 1280,
-        "height": 800,
+        "width": 1440,
+        "height": 900,
         "minWidth": 1024,
         "minHeight": 640,
+        "center": true,
+        "maximized": true,
         "resizable": true,
         "fullscreen": false
       }

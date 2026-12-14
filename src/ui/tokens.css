@@ -216,3 +216,26 @@ body {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/*
+ * Base size = learner's text size (Settings, --text-scale) x a screen-size step, so large
+ * monitors don't show a small interface in a sea of space. Laptops keep 100 %.
+ */
+html {
+  font-size: calc(100% * var(--screen-scale, 1) * var(--text-scale, 1));
+}
+@media (min-width: 1900px) and (min-height: 1000px) {
+  :root {
+    --screen-scale: 1.0625;
+  }
+}
+@media (min-width: 2300px) and (min-height: 1250px) {
+  :root {
+    --screen-scale: 1.125;
+  }
+}
+@media (min-width: 3000px) and (min-height: 1600px) {
+  :root {
+    --screen-scale: 1.25;
+  }
+}

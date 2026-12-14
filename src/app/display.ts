@@ -8,7 +8,9 @@ export function applyDisplay(
   root: HTMLElement = document.documentElement,
 ): void {
   root.dataset.theme = settings.theme;
-  root.style.fontSize = settings.text_scale === 100 ? "" : `${String(settings.text_scale)}%`;
+  // Combined in CSS with the screen-size scale (tokens.css), so neither overrides the other.
+  if (settings.text_scale === 100) root.style.removeProperty("--text-scale");
+  else root.style.setProperty("--text-scale", String(settings.text_scale / 100));
   if (settings.motion === "reduce") root.dataset.motion = "reduce";
   else delete root.dataset.motion;
   if (settings.contrast === "more") root.dataset.contrast = "more";
