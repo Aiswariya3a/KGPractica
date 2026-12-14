@@ -10,6 +10,7 @@ import { InlineMarkdown } from "../markdown/InlineMarkdown";
 import { LessonMarkdown } from "../markdown/LessonMarkdown";
 import { Button } from "../ui/components/Button";
 import { StatusBadge } from "../ui/components/StatusBadge";
+import { MilestoneList } from "../ui/components/MilestoneList";
 import { common } from "./guards";
 import { featureId } from "./registry";
 import type { ActivityRegistry } from "./registry";
@@ -332,6 +333,7 @@ function ResultSummary({
         {outcome.activity_mastered && <StatusBadge tone="info">Mastered</StatusBadge>}
         <StatusBadge tone="neutral">Saved on this computer</StatusBadge>
       </p>
+      <MilestoneList milestones={result.milestones} />
       {result.explanations.length > 0 && (
         <div className="explanations">
           <h4>Explanation</h4>

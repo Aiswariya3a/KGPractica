@@ -10,6 +10,7 @@ import { LessonContext } from "../markdown/context";
 import { mockCommands } from "../test/ipc";
 import { activityRegistry } from ".";
 import { ActivityHost } from "./ActivityHost";
+import { NO_MILESTONES } from "../test/results";
 
 function progress(id: string, extra: Partial<ActivityProgress> = {}): ActivityProgress {
   return {
@@ -55,6 +56,7 @@ function result(
       activity_mastered: false,
     },
     explanations: [],
+    milestones: NO_MILESTONES,
     progress: progress("a", { attempts: 1, passed }),
     ...extra,
   };

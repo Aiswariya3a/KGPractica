@@ -51,6 +51,14 @@ pub fn run() {
             commands::runtimes::get_runtime_packs,
             commands::runtimes::check_runtime_pack,
             commands::runtimes::install_runtime_pack,
+            commands::progress::get_course_progress,
+            commands::progress::get_assessment,
+            commands::progress::start_assessment,
+            commands::progress::save_assessment_answer,
+            commands::progress::review_assessment_answer,
+            commands::progress::finish_assessment,
+            commands::progress::get_accommodation,
+            commands::progress::set_accommodation,
         ])
         .run(tauri::generate_context!())
         .expect("error while running KGPractica");

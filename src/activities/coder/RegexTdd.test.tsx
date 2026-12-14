@@ -18,6 +18,7 @@ import { NO_PACKS } from "../../test/packs";
 import { ActivityHost } from "../ActivityHost";
 import type { CodeEditorHandle, CodeEditorProps } from "./CodeEditor";
 import { CoderServicesContext } from "./services";
+import { NO_MILESTONES } from "../../test/results";
 
 vi.mock("./CodeEditor", () => ({
   CodeEditor: forwardRef<CodeEditorHandle, CodeEditorProps>(function FakeEditor(props, _ref) {
@@ -93,6 +94,7 @@ function setup(activity: ActivityView) {
           activity_mastered: false,
         },
         explanations: [],
+        milestones: NO_MILESTONES,
         progress: { ...activity.progress, attempts: 1, passed: true },
       };
     },

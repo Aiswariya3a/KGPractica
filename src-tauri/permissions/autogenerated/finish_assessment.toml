@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-finish-assessment"
+description = "Enables the finish_assessment command without any pre-configured scope."
+commands.allow = ["finish_assessment"]
+
+[[permission]]
+identifier = "deny-finish-assessment"
+description = "Denies the finish_assessment command without any pre-configured scope."
+commands.deny = ["finish_assessment"]

@@ -20,6 +20,7 @@ use kgpractica_store::progress::{ActivityContext, ActivityProgress, AttemptInput
 use crate::clock;
 use crate::error::{AppError, AppResult, ErrorCode};
 use crate::services::lessons::{self, check_id};
+use crate::services::progression::{self, Milestones};
 
 /// Activity types with a renderer in this version. Other types are listed so the UI can show
 /// a visible compatibility notice, but attempts on them are refused.
@@ -58,7 +59,7 @@ const MAX_RUNTIME_META_BYTES: usize = 4096;
 /// Default free-text limit when an activity sets no `max_length`.
 const DEFAULT_TEXT_LIMIT: usize = 20_000;
 
-#[derive(Debug, Clone, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[ts(export)]
 pub struct ActivityView {
     pub id: String,
@@ -90,10 +91,12 @@ pub struct AttemptResult {
     /// Markdown explanations the learner may now see.
     pub explanations: Vec<String>,
     pub progress: ActivityProgress,
+    /// Module completed or achievements earned by this attempt.
+    pub milestones: Milestones,
 }
 
 /// A small, dependency-free shuffle; randomness only varies presentation.
-fn shuffle<T>(items: &mut [T], mut seed: u64) {
+pub(crate) fn shuffle<T>(items: &mut [T], mut seed: u64) {
     for i in (1..items.len()).rev() {
         seed ^= seed << 13;
         seed ^= seed >> 7;
@@ -103,7 +106,7 @@ fn shuffle<T>(items: &mut [T], mut seed: u64) {
     }
 }
 
-fn random_seed() -> u64 {
+pub(crate) fn random_seed() -> u64 {
     let bytes = uuid::Uuid::new_v4().into_bytes();
     u64::from_le_bytes(bytes[..8].try_into().unwrap_or_default()) | 1
 }
@@ -254,7 +257,7 @@ pub fn explanations(activity: &Value, response: &Response, passed: bool) -> Vec<
     out
 }
 
-fn find_activity<'a>(module: &'a Module, activity_id: &str) -> AppResult<&'a Activity> {
+pub(crate) fn find_activity<'a>(module: &'a Module, activity_id: &str) -> AppResult<&'a Activity> {
     check_id(activity_id, "the activity id")?;
     module
         .activities
@@ -263,7 +266,7 @@ fn find_activity<'a>(module: &'a Module, activity_id: &str) -> AppResult<&'a Act
         .ok_or_else(|| AppError::new(ErrorCode::NotFound, "this activity is not in the module"))
 }
 
-fn context<'a>(
+pub(crate) fn context<'a>(
     model: &'a CourseModel,
     module: &'a Module,
     activity: &'a Activity,
@@ -277,9 +280,14 @@ fn context<'a>(
     }
 }
 
-fn progress_of(store: &Store, content_id: &str, activity_id: &str) -> AppResult<ActivityProgress> {
+fn progress_of(
+    store: &Store,
+    content_id: &str,
+    module_id: &str,
+    activity_id: &str,
+) -> AppResult<ActivityProgress> {
     store
-        .activity_progress(content_id, &[activity_id], &Params::default())?
+        .activity_progress(content_id, module_id, &[activity_id], &Params::default())?
         .pop()
         .ok_or_else(|| AppError::new(ErrorCode::Internal, "activity progress is missing"))
 }
@@ -291,14 +299,19 @@ pub fn module_activities(
 ) -> AppResult<ModuleActivities> {
     let module = lessons::module(model, module_id)?;
     let ids: Vec<&str> = module.activities.iter().map(|a| a.id.as_str()).collect();
-    let progress = store.activity_progress(&model.manifest.content_id, &ids, &Params::default())?;
+    let progress = store.activity_progress(
+        &model.manifest.content_id,
+        module_id,
+        &ids,
+        &Params::default(),
+    )?;
     let activities = module
         .activities
         .iter()
         .zip(progress)
         .map(|(activity, progress)| {
             let draft = if CODE_TYPES.contains(&activity.kind.as_str()) {
-                store.draft(&model.manifest.content_id, &activity.id)?
+                store.draft(&model.manifest.content_id, module_id, &activity.id)?
             } else {
                 None
             };
@@ -477,11 +490,19 @@ pub fn submit(
         &Params::default(),
     )?;
     let explanations = explanations(&activity.data, &response, outcome.passed);
-    let progress = progress_of(store, &model.manifest.content_id, &activity.id)?;
+    let progress = progress_of(
+        store,
+        &model.manifest.content_id,
+        &module.descriptor.id,
+        &activity.id,
+    )?;
+    let milestones =
+        progression::after_progress(store, model, &module.descriptor.id, &input.submitted_at)?;
     Ok(AttemptResult {
         outcome,
         explanations,
         progress,
+        milestones,
     })
 }
 
@@ -515,11 +536,18 @@ pub fn self_review(
     if let Some(text) = activity.data.get("explanation").and_then(Value::as_str) {
         explanations.push(text.to_owned());
     }
-    let progress = progress_of(store, &model.manifest.content_id, &activity.id)?;
+    let progress = progress_of(
+        store,
+        &model.manifest.content_id,
+        &module.descriptor.id,
+        &activity.id,
+    )?;
+    let milestones = progression::after_progress(store, model, module_id, &clock::now_rfc3339())?;
     Ok(AttemptResult {
         outcome,
         explanations,
         progress,
+        milestones,
     })
 }
 
@@ -605,6 +633,7 @@ pub fn save_draft(
     }
     store.save_draft(
         &model.manifest.content_id,
+        &module.descriptor.id,
         &activity.id,
         code,
         &clock::now_rfc3339(),

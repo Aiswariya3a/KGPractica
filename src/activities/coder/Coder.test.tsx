@@ -27,6 +27,7 @@ import { ActivityHost } from "../ActivityHost";
 import type { CodeEditorHandle, CodeEditorProps } from "./CodeEditor";
 import { CoderServicesContext } from "./services";
 import type { CoderServices } from "./services";
+import { NO_MILESTONES } from "../../test/results";
 
 // CodeMirror needs layout APIs jsdom lacks; a labelled textarea stands in with the same contract.
 vi.mock("./CodeEditor", () => ({
@@ -177,6 +178,7 @@ function setup(
           activity_mastered: false,
         },
         explanations: [],
+        milestones: NO_MILESTONES,
         progress: { ...activity.progress, attempts: 1, passed },
       };
       return result;

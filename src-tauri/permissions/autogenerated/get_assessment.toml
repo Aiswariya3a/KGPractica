@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-assessment"
+description = "Enables the get_assessment command without any pre-configured scope."
+commands.allow = ["get_assessment"]
+
+[[permission]]
+identifier = "deny-get-assessment"
+description = "Denies the get_assessment command without any pre-configured scope."
+commands.deny = ["get_assessment"]

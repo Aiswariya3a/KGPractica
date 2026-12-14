@@ -1,0 +1,300 @@
+//! Course progression (ADR-0007): module completion and mastery, unlocking by prerequisites,
+//! the next step for Home, module-completion XP and achievements. Computed only here, from
+//! persisted progress; renderers never decide any of it.
+
+use std::collections::BTreeSet;
+
+use serde::Serialize;
+use ts_rs::TS;
+
+use kgpractica_content::model::{CourseModel, Module};
+use kgpractica_domain::achievements::{AchievementId, CATALOGUE};
+use kgpractica_domain::mastery::{self, ModuleFacts};
+use kgpractica_domain::params::Params;
+use kgpractica_store::Store;
+use kgpractica_store::progress::ModuleTotals;
+
+use crate::error::AppResult;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct ModuleProgress {
+    pub module_id: String,
+    pub title: String,
+    /// All prerequisite modules are complete.
+    pub unlocked: bool,
+    /// Titles of prerequisite modules not yet complete.
+    pub waiting_for: Vec<String>,
+    pub activities_total: u32,
+    pub activities_passed: u32,
+    pub activities_mastered: u32,
+    pub required_total: u32,
+    pub required_passed: u32,
+    /// Whether the learner has tried anything in this module yet.
+    pub started: bool,
+    pub has_assessment: bool,
+    pub minimum_assessment_percent: u32,
+    /// Best non-voided assessment score, as a whole percent rounded down.
+    pub best_assessment_percent: Option<u32>,
+    pub complete: bool,
+    pub mastered: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct AchievementView {
+    pub id: AchievementId,
+    pub title: String,
+    pub how_to_earn: String,
+    pub earned_at: Option<String>,
+}
+
+/// What Home suggests next.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+#[ts(export)]
+pub enum NextStep {
+    Lesson {
+        module_id: String,
+        title: String,
+    },
+    Practice {
+        module_id: String,
+        title: String,
+        remaining: u32,
+    },
+    Assessment {
+        module_id: String,
+        title: String,
+    },
+    Done,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct CourseProgress {
+    pub content_id: String,
+    #[ts(type = "number")]
+    pub xp: i64,
+    pub modules: Vec<ModuleProgress>,
+    pub completed_modules: u32,
+    pub achievements: Vec<AchievementView>,
+    pub next: NextStep,
+}
+
+/// What an attempt or assessment just achieved, for the learner to see.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct Milestones {
+    /// XP for completing the module, when this completed it.
+    pub module_completed_xp: Option<u32>,
+    pub achievements: Vec<AchievementView>,
+}
+
+fn percent_floor(score: u32, max: u32) -> u32 {
+    if max == 0 {
+        0
+    } else {
+        (u64::from(score) * 100 / u64::from(max)) as u32
+    }
+}
+
+struct Facts {
+    progress: ModuleProgress,
+}
+
+fn module_facts(store: &Store, model: &CourseModel, module: &Module) -> AppResult<Facts> {
+    let content_id = &model.manifest.content_id;
+    let params = Params::default();
+    let ids: Vec<String> = module.activities.iter().map(|a| a.id.clone()).collect();
+    let refs: Vec<&str> = ids.iter().map(String::as_str).collect();
+    let progress = store.activity_progress(content_id, &module.descriptor.id, &refs, &params)?;
+    let passed: BTreeSet<&str> = progress
+        .iter()
+        .filter(|p| p.passed)
+        .map(|p| p.activity_id.as_str())
+        .collect();
+    let mastered: BTreeSet<&str> = progress
+        .iter()
+        .filter(|p| p.mastered)
+        .map(|p| p.activity_id.as_str())
+        .collect();
+    let best = store.best_assessment(content_id, &module.descriptor.id)?;
+    let completion = &module.descriptor.completion;
+    let has_assessment = !module.assessment.questions.is_empty();
+    let facts = ModuleFacts {
+        activity_ids: &ids,
+        required_activities: &completion.required_activities,
+        minimum_assessment_percent: u32::from(completion.minimum_assessment_score),
+        has_assessment,
+        best_assessment: best,
+        passed: passed.clone(),
+        mastered: mastered.clone(),
+    };
+    let required_passed = completion
+        .required_activities
+        .iter()
+        .filter(|id| passed.contains(id.as_str()))
+        .count() as u32;
+    Ok(Facts {
+        progress: ModuleProgress {
+            module_id: module.descriptor.id.clone(),
+            title: module.descriptor.title.clone(),
+            unlocked: true,
+            waiting_for: Vec::new(),
+            activities_total: ids.len() as u32,
+            activities_passed: passed.len() as u32,
+            activities_mastered: mastered.len() as u32,
+            required_total: completion.required_activities.len() as u32,
+            required_passed,
+            started: progress.iter().any(|p| p.attempts > 0) || best.is_some(),
+            has_assessment,
+            minimum_assessment_percent: u32::from(completion.minimum_assessment_score),
+            best_assessment_percent: best.map(|s| percent_floor(s.score, s.max)),
+            complete: mastery::module_complete(&facts),
+            mastered: mastery::module_mastered(&facts, &params),
+        },
+    })
+}
+
+fn modules_in_order(model: &CourseModel) -> Vec<&Module> {
+    let mut modules: Vec<&Module> = model.modules.iter().collect();
+    modules.sort_by_key(|m| m.descriptor.order);
+    modules
+}
+
+/// Progress of every module, in course order, with unlocking applied.
+pub fn modules(store: &Store, model: &CourseModel) -> AppResult<Vec<ModuleProgress>> {
+    let mut list: Vec<ModuleProgress> = modules_in_order(model)
+        .into_iter()
+        .map(|m| module_facts(store, model, m).map(|f| f.progress))
+        .collect::<AppResult<_>>()?;
+    let complete: BTreeSet<String> = list
+        .iter()
+        .filter(|m| m.complete)
+        .map(|m| m.module_id.clone())
+        .collect();
+    for item in &mut list {
+        let Some(module) = model
+            .modules
+            .iter()
+            .find(|m| m.descriptor.id == item.module_id)
+        else {
+            continue;
+        };
+        item.waiting_for = module
+            .descriptor
+            .prerequisites
+            .iter()
+            .filter(|p| !complete.contains(*p))
+            .map(|p| {
+                model
+                    .modules
+                    .iter()
+                    .find(|m| &m.descriptor.id == p)
+                    .map_or_else(|| p.clone(), |m| m.descriptor.title.clone())
+            })
+            .collect();
+        // Completed modules can always be revisited.
+        item.unlocked = item.complete || item.waiting_for.is_empty();
+    }
+    Ok(list)
+}
+
+fn next_step(modules: &[ModuleProgress]) -> NextStep {
+    let Some(m) = modules.iter().find(|m| !m.complete && m.unlocked) else {
+        return NextStep::Done;
+    };
+    let (module_id, title) = (m.module_id.clone(), m.title.clone());
+    if !m.started {
+        NextStep::Lesson { module_id, title }
+    } else if m.required_passed < m.required_total {
+        NextStep::Practice {
+            module_id,
+            title,
+            remaining: m.required_total - m.required_passed,
+        }
+    } else if m.has_assessment {
+        NextStep::Assessment { module_id, title }
+    } else {
+        NextStep::Practice {
+            module_id,
+            title,
+            remaining: 0,
+        }
+    }
+}
+
+fn achievement_views(store: &Store, content_id: &str) -> AppResult<Vec<AchievementView>> {
+    let earned = store.achievements(content_id)?;
+    Ok(CATALOGUE
+        .iter()
+        .map(|info| {
+            let name = serde_json::to_value(info.id)
+                .ok()
+                .and_then(|v| v.as_str().map(str::to_owned))
+                .unwrap_or_default();
+            AchievementView {
+                id: info.id,
+                title: info.title.to_owned(),
+                how_to_earn: info.how_to_earn.to_owned(),
+                earned_at: earned
+                    .iter()
+                    .find(|(id, _)| *id == name)
+                    .map(|(_, at)| at.clone()),
+            }
+        })
+        .collect())
+}
+
+pub fn course_progress(store: &Store, model: &CourseModel) -> AppResult<CourseProgress> {
+    let content_id = model.manifest.content_id.clone();
+    let modules = modules(store, model)?;
+    Ok(CourseProgress {
+        xp: store.xp_total(&content_id)?,
+        completed_modules: modules.iter().filter(|m| m.complete).count() as u32,
+        next: next_step(&modules),
+        achievements: achievement_views(store, &content_id)?,
+        modules,
+        content_id,
+    })
+}
+
+/// Awards module-completion XP (once) and any newly earned achievements after progress changed.
+pub fn after_progress(
+    store: &mut Store,
+    model: &CourseModel,
+    module_id: &str,
+    at: &str,
+) -> AppResult<Milestones> {
+    let content_id = model.manifest.content_id.clone();
+    let mut milestones = Milestones::default();
+    if let Some(module) = model.modules.iter().find(|m| m.descriptor.id == module_id) {
+        let facts = module_facts(store, model, module)?;
+        if facts.progress.complete {
+            milestones.module_completed_xp = store
+                .award_module_completion(
+                    &content_id,
+                    module_id,
+                    module.descriptor.xp_reward,
+                    module.activities.len(),
+                    at,
+                )?
+                .map(|award| award.amount);
+        }
+    }
+    let all = modules(store, model)?;
+    let totals = ModuleTotals {
+        completed: all.iter().filter(|m| m.complete).count() as u32,
+        mastered: all.iter().filter(|m| m.mastered).count() as u32,
+        total: all.len() as u32,
+    };
+    let new = store.refresh_achievements(&content_id, totals, at, &Params::default())?;
+    milestones.achievements = achievement_views(store, &content_id)?
+        .into_iter()
+        .filter(|a| new.contains(&a.id))
+        .collect();
+    Ok(milestones)
+}
+
+// Tested with assessments, which complete modules: services/assessments/tests.rs.

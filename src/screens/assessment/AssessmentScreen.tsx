@@ -1,0 +1,697 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router";
+import { activityRegistry } from "../../activities";
+import { CoderServicesContext } from "../../activities/coder/services";
+import type { CoderServices } from "../../activities/coder/services";
+import { common, isObj, rubric } from "../../activities/guards";
+import { describeError } from "../../app/errors";
+import type { AppError } from "../../ipc/bindings/AppError";
+import type { AssessmentResult } from "../../ipc/bindings/AssessmentResult";
+import type { AssessmentView } from "../../ipc/bindings/AssessmentView";
+import type { QuestionView } from "../../ipc/bindings/QuestionView";
+import type { Response } from "../../ipc/bindings/Response";
+import type { SessionView } from "../../ipc/bindings/SessionView";
+import {
+  checkRuntimePack,
+  finishAssessment,
+  getAssessment,
+  getDataset,
+  getRuntimePacks,
+  getTddHarness,
+  installRuntimePack,
+  reviewAssessmentAnswer,
+  saveAssessmentAnswer,
+  startAssessment,
+} from "../../ipc/commands";
+import { InlineMarkdown } from "../../markdown/InlineMarkdown";
+import { LessonContext } from "../../markdown/context";
+import type { LessonContextValue } from "../../markdown/context";
+import { LessonMarkdown } from "../../markdown/LessonMarkdown";
+import { runtime, runtimeLabel } from "../../runtime/runtimes";
+import { Button } from "../../ui/components/Button";
+import { Dialog } from "../../ui/components/Dialog";
+import { MilestoneList } from "../../ui/components/MilestoneList";
+import { StateView } from "../../ui/components/StateView";
+import { StatusBadge } from "../../ui/components/StatusBadge";
+
+function isAppError(e: unknown): e is AppError {
+  return typeof e === "object" && e !== null && "code" in e && "message" in e;
+}
+
+function errorText(e: unknown): string {
+  return isAppError(e) ? describeError(e) : "Something went wrong. Your saved answers are safe.";
+}
+
+function minutes(seconds: number): string {
+  const m = Math.round(seconds / 60);
+  return `${String(m)} ${m === 1 ? "minute" : "minutes"}`;
+}
+
+function clock(seconds: number): string {
+  const s = Math.max(0, seconds);
+  return `${String(Math.floor(s / 60))}:${String(s % 60).padStart(2, "0")}`;
+}
+
+function points(hundredths: number): string {
+  return (hundredths / 100).toLocaleString("en", { maximumFractionDigits: 2 });
+}
+
+/**
+ * Remaining time from the wall-clock deadline (ADR-0008): announced at 5 minutes and 1 minute
+ * left; no animation. Calls `onExpire` once when time is up.
+ */
+export function Timer({ deadline, onExpire }: { deadline: string; onExpire: () => void }) {
+  const end = useMemo(() => new Date(deadline).getTime(), [deadline]);
+  const [now, setNow] = useState(() => Date.now());
+  const expired = useRef(false);
+  const remaining = Math.ceil((end - now) / 1000);
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (remaining <= 0 && !expired.current) {
+      expired.current = true;
+      onExpire();
+    }
+  }, [remaining, onExpire]);
+
+  const announcement =
+    remaining <= 0
+      ? "Time is up."
+      : remaining <= 60
+        ? "1 minute left."
+        : remaining <= 300
+          ? "5 minutes left."
+          : "";
+  return (
+    <div className={`timer${remaining <= 300 ? " timer-low" : ""}`}>
+      <span className="visually-hidden">Time left: </span>
+      <span aria-hidden="true">⏱ </span>
+      <span className="timer-value">{clock(remaining)}</span>
+      <span className="visually-hidden" role="status">
+        {announcement}
+      </span>
+    </div>
+  );
+}
+
+function Intro({
+  view,
+  starting,
+  onStart,
+}: {
+  view: AssessmentView;
+  starting: boolean;
+  onStart: () => void;
+}) {
+  const [confirm, setConfirm] = useState(false);
+  const timed = view.effective_limit_seconds !== null;
+  return (
+    <section className="card" aria-labelledby="intro-title">
+      <h2 id="intro-title">About this assessment</h2>
+      <p>{view.description}</p>
+      <dl className="dl-grid">
+        <dt>Questions</dt>
+        <dd>{view.question_count}</dd>
+        <dt>To pass</dt>
+        <dd>{view.passing_percent}% or more</dd>
+        <dt>Time</dt>
+        <dd>
+          {view.time_limit_minutes === null
+            ? "No time limit"
+            : view.effective_limit_seconds === null
+              ? `No time limit (your time accommodation removes the ${String(view.time_limit_minutes)}-minute limit)`
+              : view.multiplier_percent !== null && view.multiplier_percent !== 100
+                ? `${minutes(view.effective_limit_seconds)} (${String(view.time_limit_minutes)} minutes with your ${String(view.multiplier_percent / 100)}× time accommodation)`
+                : minutes(view.effective_limit_seconds)}
+        </dd>
+        <dt>Attempts</dt>
+        <dd>
+          {view.attempts_used} used
+          {view.attempt_limit === null ? ", no limit" : ` of ${String(view.attempt_limit)}`}
+        </dd>
+        {view.best_percent !== null && (
+          <>
+            <dt>Best score</dt>
+            <dd>{view.best_percent}%</dd>
+          </>
+        )}
+      </dl>
+      {timed && (
+        <p className="muted">
+          The timer starts when you begin and keeps running if you close the app. Your answers are
+          saved as you go. You can change your time accommodation in{" "}
+          <Link to="/settings">Settings</Link>.
+        </p>
+      )}
+      {view.blocked_reason ? (
+        <p role="note">{view.blocked_reason}</p>
+      ) : (
+        <div className="btn-row">
+          <Button
+            variant="primary"
+            disabled={starting}
+            onClick={() => (timed ? setConfirm(true) : onStart())}
+          >
+            {starting ? "Starting…" : "Start the assessment"}
+          </Button>
+        </div>
+      )}
+      {view.history.length > 0 && (
+        <details>
+          <summary>Earlier attempts ({view.history.length})</summary>
+          <ul>
+            {view.history.map((h) => (
+              <li key={h.session_id}>
+                {new Date(h.started_at).toLocaleString()}:{" "}
+                {h.percent === null ? "no score" : `${String(h.percent)}%`}
+                {h.status === "expired" && " (time ran out)"}
+                {h.voided && " (void: must be retaken)"}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {confirm && view.effective_limit_seconds !== null && (
+        <Dialog
+          title="Start the timer?"
+          onCancel={() => setConfirm(false)}
+          actions={
+            <>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setConfirm(false);
+                  onStart();
+                }}
+              >
+                Start now
+              </Button>
+              <Button onClick={() => setConfirm(false)}>Not yet</Button>
+            </>
+          }
+        >
+          <p>
+            You will have {minutes(view.effective_limit_seconds)}. The timer keeps running if you
+            close the app. When it ends, the answers you saved are submitted.
+          </p>
+        </Dialog>
+      )}
+    </section>
+  );
+}
+
+function Question({
+  contentId,
+  moduleId,
+  session,
+  question,
+  index,
+  onSaved,
+}: {
+  contentId: string;
+  moduleId: string;
+  session: SessionView;
+  question: QuestionView;
+  index: number;
+  onSaved: (activityId: string, response: Response, reviewAttempt: number | null) => void;
+}) {
+  const renderer = activityRegistry.resolve(question.activity.type, question.activity.version);
+  const info = common(question.activity.data);
+  const [response, setResponse] = useState<Response | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState(
+    question.response !== null ? "You saved an answer earlier. Saving again replaces it." : "",
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [met, setMet] = useState<string[]>([]);
+  const [reviewAttempt, setReviewAttempt] = useState<number | null>(question.awaiting_review);
+  const onChange = useCallback((r: Response | null) => setResponse(r), []);
+
+  async function save(r: Response | null) {
+    if (!r) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const saved = await saveAssessmentAnswer(
+        contentId,
+        moduleId,
+        session.session_id,
+        question.activity.id,
+        r,
+      );
+      setStatus(
+        saved.needs_review
+          ? "Answer saved. Now check it against the rubric."
+          : "Answer saved. You can change it until you finish.",
+      );
+      setReviewAttempt(saved.needs_review ? saved.attempt_id : null);
+      onSaved(question.activity.id, r, saved.needs_review ? saved.attempt_id : null);
+    } catch (e: unknown) {
+      setError(errorText(e));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function review(attemptId: number) {
+    setSaving(true);
+    setError(null);
+    try {
+      await reviewAssessmentAnswer(
+        contentId,
+        moduleId,
+        session.session_id,
+        question.activity.id,
+        attemptId,
+        met,
+      );
+      setReviewAttempt(null);
+      setStatus("Self-review saved.");
+      onSaved(question.activity.id, { kind: "free_text", text: "" }, null);
+    } catch (e: unknown) {
+      setError(errorText(e));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const criteria = isObj(question.activity.data) ? (rubric(question.activity.data) ?? []) : [];
+  return (
+    <article className="activity" aria-labelledby={`q-${question.activity.id}`}>
+      <h2 id={`q-${question.activity.id}`}>
+        Question {index + 1}
+        <span className="muted">
+          {" "}
+          · {question.points} {question.points === 1 ? "point" : "points"}
+        </span>
+      </h2>
+      {info && (
+        <div className="activity-prompt">
+          <LessonMarkdown markdown={info.prompt} />
+        </div>
+      )}
+      {!renderer ? (
+        <p role="note">This question needs a part of KGPractica this version doesn&apos;t have.</p>
+      ) : (
+        <>
+          {renderer.ownsSubmit && (
+            <p className="muted">
+              “Submit for checking” saves your answer. Results appear after you finish.
+            </p>
+          )}
+          <renderer.Render
+            data={question.activity.data}
+            idPrefix={`q${String(index)}`}
+            disabled={saving}
+            feedback={null}
+            onChange={onChange}
+            onSubmit={(r) => void save(r)}
+            draft={null}
+          />
+          {!renderer.ownsSubmit && (
+            <div className="btn-row">
+              <Button
+                variant="primary"
+                disabled={!response || saving}
+                onClick={() => void save(response)}
+              >
+                {saving ? "Saving…" : "Save answer"}
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+      {reviewAttempt !== null && (
+        <section className="self-review" aria-label="Review your answer">
+          <p>Tick each criterion your answer meets.</p>
+          {criteria.map((c) => (
+            <div key={c.id} className="choice">
+              <input
+                type="checkbox"
+                id={`q${String(index)}-r-${c.id}`}
+                checked={met.includes(c.id)}
+                onChange={() =>
+                  setMet((m) => (m.includes(c.id) ? m.filter((x) => x !== c.id) : [...m, c.id]))
+                }
+              />
+              <label htmlFor={`q${String(index)}-r-${c.id}`}>
+                <InlineMarkdown>{c.criterion}</InlineMarkdown>
+              </label>
+            </div>
+          ))}
+          <Button variant="primary" disabled={saving} onClick={() => void review(reviewAttempt)}>
+            Save self-review
+          </Button>
+        </section>
+      )}
+      <p className="muted" role="status">
+        {status}
+      </p>
+      {error && (
+        <p role="alert" className="form-error">
+          {error}
+        </p>
+      )}
+    </article>
+  );
+}
+
+function InProgress({
+  contentId,
+  moduleId,
+  session,
+  onFinished,
+}: {
+  contentId: string;
+  moduleId: string;
+  session: SessionView;
+  onFinished: (result: AssessmentResult) => void;
+}) {
+  const [index, setIndex] = useState(0);
+  const [answered, setAnswered] = useState<Set<string>>(
+    () =>
+      new Set(
+        session.questions
+          .filter((q) => q.response !== null && q.awaiting_review === null)
+          .map((q) => q.activity.id),
+      ),
+  );
+  const [confirm, setConfirm] = useState(false);
+  const [finishing, setFinishing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const current = session.questions[index];
+
+  const finish = useCallback(async () => {
+    setConfirm(false);
+    setFinishing(true);
+    setError(null);
+    try {
+      onFinished(await finishAssessment(contentId, moduleId, session.session_id));
+    } catch (e: unknown) {
+      setError(errorText(e));
+      setFinishing(false);
+    }
+  }, [contentId, moduleId, session.session_id, onFinished]);
+
+  const unanswered = session.questions.length - answered.size;
+  return (
+    <div className="assessment">
+      <div className="assessment-bar">
+        <span>
+          Question {index + 1} of {session.questions.length} · {answered.size} answered
+        </span>
+        {session.deadline && <Timer deadline={session.deadline} onExpire={() => void finish()} />}
+      </div>
+      <nav aria-label="Questions" className="question-nav">
+        <ol>
+          {session.questions.map((q, i) => (
+            <li key={q.activity.id}>
+              <button
+                type="button"
+                className="practice-step"
+                aria-current={i === index ? "step" : undefined}
+                onClick={() => setIndex(i)}
+              >
+                {i + 1}
+                <span className="visually-hidden">
+                  {answered.has(q.activity.id) ? ", answered" : ", not answered"}
+                </span>
+                <span aria-hidden="true">{answered.has(q.activity.id) ? " ✓" : ""}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </nav>
+      {current && (
+        <LessonContextFor contentId={contentId} moduleId={moduleId}>
+          <Question
+            key={current.activity.id}
+            contentId={contentId}
+            moduleId={moduleId}
+            session={session}
+            question={current}
+            index={index}
+            onSaved={(id, _r, review) =>
+              setAnswered((set) => {
+                const next = new Set(set);
+                if (review === null) next.add(id);
+                else next.delete(id);
+                return next;
+              })
+            }
+          />
+        </LessonContextFor>
+      )}
+      <div className="btn-row">
+        <Button onClick={() => setIndex(index - 1)} disabled={index === 0}>
+          ← Previous question
+        </Button>
+        <Button
+          onClick={() => setIndex(index + 1)}
+          disabled={index >= session.questions.length - 1}
+        >
+          Next question →
+        </Button>
+        <Button variant="primary" onClick={() => setConfirm(true)} disabled={finishing}>
+          {finishing ? "Finishing…" : "Finish the assessment"}
+        </Button>
+      </div>
+      {error && (
+        <p role="alert" className="form-error">
+          {error}
+        </p>
+      )}
+      {confirm && (
+        <Dialog
+          title="Finish the assessment?"
+          onCancel={() => setConfirm(false)}
+          actions={
+            <>
+              <Button variant="primary" onClick={() => void finish()}>
+                Finish
+              </Button>
+              <Button onClick={() => setConfirm(false)}>Keep working</Button>
+            </>
+          }
+        >
+          <p>
+            {unanswered === 0
+              ? "Every question has a saved answer."
+              : `${String(unanswered)} ${unanswered === 1 ? "question has" : "questions have"} no saved answer and will score 0.`}{" "}
+            You can&apos;t change answers after finishing.
+          </p>
+        </Dialog>
+      )}
+    </div>
+  );
+}
+
+/** Lesson context (for prompts) and coder services (for code questions) inside an assessment. */
+function LessonContextFor({
+  contentId,
+  moduleId,
+  children,
+}: {
+  contentId: string;
+  moduleId: string;
+  children: React.ReactNode;
+}) {
+  const navigate = useNavigate();
+  const lesson = useMemo<LessonContextValue>(
+    () => ({
+      contentId,
+      moduleId,
+      lessonFiles: {},
+      onOpenModule: (id) => void navigate(`/lesson/${id}`),
+    }),
+    [contentId, moduleId, navigate],
+  );
+  const coder = useMemo<CoderServices>(
+    () => ({
+      runtime,
+      runtimeLabel,
+      loadDataset: (name) => getDataset(contentId, moduleId, name),
+      // Assessment answers are saved as attempts, not drafts.
+      saveDraft: () => Promise.resolve(),
+      loadTddHarness: (activityId) => getTddHarness(contentId, moduleId, activityId),
+      packs: { list: getRuntimePacks, check: checkRuntimePack, install: installRuntimePack },
+    }),
+    [contentId, moduleId],
+  );
+  return (
+    <LessonContext.Provider value={lesson}>
+      <CoderServicesContext.Provider value={coder}>{children}</CoderServicesContext.Provider>
+    </LessonContext.Provider>
+  );
+}
+
+function Result({
+  result,
+  canRetake,
+  onRetake,
+}: {
+  result: AssessmentResult;
+  canRetake: boolean;
+  onRetake: () => void;
+}) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
+  const objective = result.questions.filter((q) => !q.self_reviewed);
+  const reviewed = result.questions.filter((q) => q.self_reviewed);
+  const row = (q: AssessmentResult["questions"][number], i: number) => {
+    const right = q.feedback.filter((f) => f.correct).length;
+    return (
+      <li key={q.activity_id}>
+        {q.title || `Question ${String(i + 1)}`}: {points(q.earned)} of {q.points}{" "}
+        {q.points === 1 ? "point" : "points"}
+        {!q.answered && <span className="muted"> (no answer)</span>}
+        {q.feedback.length > 1 && (
+          <span className="muted">
+            {" "}
+            · {right} of {q.feedback.length} parts correct
+          </span>
+        )}
+      </li>
+    );
+  };
+  return (
+    <section
+      className={`card result ${result.passed ? "result-pass" : "result-retry"}`}
+      role="status"
+      aria-live="polite"
+    >
+      <h2 ref={heading} tabIndex={-1}>
+        <span aria-hidden="true">{result.passed ? "✓ " : "↻ "}</span>
+        {result.passed ? "Passed" : "Not passed yet"}
+      </h2>
+      {result.expired && <p>Time ran out, so the answers you saved were submitted.</p>}
+      <p>
+        You scored {result.percent}% ({points(result.earned)} of {points(result.total)} points).
+      </p>
+      <p className="btn-row">
+        <StatusBadge tone="neutral">Saved on this computer</StatusBadge>
+      </p>
+      <MilestoneList milestones={result.milestones} />
+      <h3>Questions</h3>
+      <ul>{objective.map(row)}</ul>
+      {reviewed.length > 0 && (
+        <>
+          <h3>Self-reviewed answers</h3>
+          <p className="muted">
+            These scores are your own rubric review. Your trainer can review them later.
+          </p>
+          <ul>{reviewed.map(row)}</ul>
+        </>
+      )}
+      <div className="btn-row">
+        <Link className="btn btn-primary" to="/path">
+          Back to the learning path
+        </Link>
+        {canRetake && <Button onClick={onRetake}>Try the assessment again</Button>}
+      </div>
+    </section>
+  );
+}
+
+/** A module's assessment: intro, timed attempt, and result (ADR-0008). */
+export function AssessmentScreen({ contentId }: { contentId: string }) {
+  const { moduleId = "" } = useParams();
+  const queryClient = useQueryClient();
+  const queryKey = useMemo(() => ["assessment", contentId, moduleId], [contentId, moduleId]);
+  const view = useQuery<AssessmentView, AppError>({
+    queryKey,
+    queryFn: () => getAssessment(contentId, moduleId),
+    refetchOnWindowFocus: false,
+  });
+  const [session, setSession] = useState<SessionView | null>(null);
+  const [result, setResult] = useState<AssessmentResult | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const onFinished = useCallback(
+    (r: AssessmentResult) => {
+      setSession(null);
+      setResult(r);
+      // The cached view still holds the open session until it reloads.
+      queryClient.setQueryData<AssessmentView>(queryKey, (old) => old && { ...old, session: null });
+      void queryClient.invalidateQueries({ queryKey });
+      void queryClient.invalidateQueries({ queryKey: ["course-progress"] });
+    },
+    [queryClient, queryKey],
+  );
+
+  if (view.isPending) return <StateView kind="loading" title="Loading the assessment…" />;
+  if (view.isError) {
+    return (
+      <StateView
+        kind="error"
+        title="The assessment could not be opened"
+        actions={
+          <Link className="btn btn-ghost" to="/path">
+            Back to the learning path
+          </Link>
+        }
+      >
+        <p>{describeError(view.error)}</p>
+      </StateView>
+    );
+  }
+
+  const open = session ?? view.data.session;
+  // A result just returned wins; an attempt that expired while away shows when nothing is open.
+  const resultToShow = result ?? (open ? null : view.data.expired_result);
+
+  async function start() {
+    setStarting(true);
+    setError(null);
+    try {
+      setResult(null);
+      setSession(await startAssessment(contentId, moduleId));
+    } catch (e: unknown) {
+      setError(errorText(e));
+    } finally {
+      setStarting(false);
+    }
+  }
+
+  return (
+    <>
+      <p className="muted">
+        <Link to="/path">Learning path</Link> / Assessment
+      </p>
+      <h1>{view.data.title}</h1>
+      {error && (
+        <p role="alert" className="form-error">
+          {error}
+        </p>
+      )}
+      {resultToShow ? (
+        <Result
+          result={resultToShow}
+          canRetake={view.data.can_start}
+          onRetake={() => {
+            setResult(null);
+            queryClient.setQueryData<AssessmentView>(
+              queryKey,
+              (old) => old && { ...old, expired_result: null },
+            );
+          }}
+        />
+      ) : open ? (
+        <InProgress
+          contentId={contentId}
+          moduleId={moduleId}
+          session={open}
+          onFinished={onFinished}
+        />
+      ) : (
+        <Intro view={view.data} starting={starting} onStart={() => void start()} />
+      )}
+    </>
+  );
+}

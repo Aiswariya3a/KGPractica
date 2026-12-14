@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-accommodation"
+description = "Enables the get_accommodation command without any pre-configured scope."
+commands.allow = ["get_accommodation"]
+
+[[permission]]
+identifier = "deny-get-accommodation"
+description = "Denies the get_accommodation command without any pre-configured scope."
+commands.deny = ["get_accommodation"]

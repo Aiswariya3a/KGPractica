@@ -6,6 +6,8 @@ import { LearningPathScreen } from "../lesson/LearningPathScreen";
 import { LessonScreen } from "../lesson/LessonScreen";
 import { PracticeScreen } from "../practice/PracticeScreen";
 import { HomeScreen } from "./HomeScreen";
+import { AchievementsScreen } from "../progress/AchievementsScreen";
+import { AssessmentScreen } from "../assessment/AssessmentScreen";
 import { SettingsScreen } from "./SettingsScreen";
 
 const SECTIONS = [
@@ -60,7 +62,14 @@ export function Shell({
             path="/lesson/:moduleId"
             element={<LessonScreen key={course.content_id} contentId={course.content_id} />}
           />
-          <Route path="/achievements" element={<NotYet title="Achievements" />} />
+          <Route
+            path="/achievements"
+            element={<AchievementsScreen contentId={course.content_id} />}
+          />
+          <Route
+            path="/assessment/:moduleId"
+            element={<AssessmentScreen key={course.content_id} contentId={course.content_id} />}
+          />
           <Route path="/submissions" element={<NotYet title="Submissions" />} />
           <Route
             path="/settings"

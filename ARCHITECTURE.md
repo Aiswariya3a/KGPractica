@@ -256,6 +256,28 @@ Do not trust a renderer's claimed score. Recompute objective scoring in the appl
   - Coding, SQL, regex and TDD activities arrive with the runtimes in Phase 6 and show the compatibility notice until then.
 - **Practice screen:** one activity at a time, starting at the first activity not yet passed, with a step list showing each status as icon and text. The activity list is fetched once per visit; each result updates progress locally, so items are never reshuffled mid-answer.
 
+### 6.2 Progression and assessments (v1)
+
+- **Progression** (`src-tauri/src/services/progression.rs`, ADR-0007):
+  - Computed in Rust only, from persisted progress.
+  - Activity progress, XP history and drafts are keyed by course, **module** and activity, because activity ids are unique only within a module.
+  - Module complete and mastered follow `mastery::module_complete`/`module_mastered`. A module is unlocked when its prerequisite modules are complete; completed modules can always be revisited. Locked modules can still be previewed, but practice and the assessment wait.
+  - `get_course_progress` returns each module's state, XP, all badges (earned with dates, and upcoming with how to earn them), and Home's next step: the lesson of an unstarted module, then its required practice, then its assessment.
+  - After every practice attempt, self-review and finished assessment, `after_progress` awards the module-completion XP (once) and newly earned badges. The result's `milestones` show them, for example "Module complete: +9 XP" and "Badge earned: …".
+- **Assessments** (`src-tauri/src/services/assessments.rs`, ADR-0008):
+  - **Starting:**
+    - The intro shows the questions, the pass mark, attempts used and the limit, history, and the effective time limit with the learner's accommodation (Settings → Accessibility: standard, 1.25×, 1.5×, 2×, or no time limit).
+    - The multiplier is recorded on the session. A timed start asks for confirmation.
+    - Voided attempts (ADR-0014) don't count toward the attempt limit, so they can be retaken.
+  - **Questions:** shown one at a time, in an order shuffled by the session's stored seed, so it stays the same when reopened. Hints are removed.
+  - **Saving answers:** each saved answer is an attempt in the session (hash-chained, no XP). `save_assessment_answer` returns only "saved", so correctness stays hidden until the end. The latest answer per question counts. Review questions get their rubric self-review straight after saving.
+  - **The clock:**
+    - The deadline is wall-clock from the start and enforced in Rust: answers more than 5 s late are refused.
+    - A session found past its deadline when the assessment is opened is finished as expired with the answers saved so far, so closing the app does not pause the clock. The UI timer finishes on its own at zero.
+    - The countdown is announced at 5 minutes and 1 minute.
+  - **The result:** each question scores `points × score/max` in hundredths, and unanswered questions score 0. The result lists each question's points and the share of parts correct, without revealing answers. Self-reviewed answers are listed separately.
+  - The timer is not tamper-proof (product invariant 7).
+
 ## 7. Markdown and visual content
 
 - Use a CommonMark-compatible parser.

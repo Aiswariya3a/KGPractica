@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-save-assessment-answer"
+description = "Enables the save_assessment_answer command without any pre-configured scope."
+commands.allow = ["save_assessment_answer"]
+
+[[permission]]
+identifier = "deny-save-assessment-answer"
+description = "Denies the save_assessment_answer command without any pre-configured scope."
+commands.deny = ["save_assessment_answer"]

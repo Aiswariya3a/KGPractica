@@ -7,6 +7,7 @@ import { App } from "../../App";
 import type { ActivityView } from "../../ipc/bindings/ActivityView";
 import { APP_INFO, course, mockCommands } from "../../test/ipc";
 import type { Handler } from "../../test/ipc";
+import { NO_MILESTONES } from "../../test/results";
 
 const OUTLINE = {
   content_id: "python-basics",
@@ -112,6 +113,7 @@ function setup(overrides: Record<string, Handler> = {}) {
         activity_mastered: false,
       },
       explanations: [],
+      milestones: NO_MILESTONES,
       progress: { ...progress(String(args.activityId), true) },
     }),
     ...overrides,

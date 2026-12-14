@@ -1094,3 +1094,64 @@ tr.changed,
   margin: 0;
   font-size: 0.9rem;
 }
+
+/* Assessments, progress and achievements */
+.assessment-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.timer {
+  font-family: var(--font-mono);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.timer-low .timer-value {
+  color: var(--color-warning);
+}
+.question-nav ol {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: 0;
+  margin: var(--space-3) 0;
+}
+.question-nav .practice-step {
+  width: auto;
+  min-width: 2.5rem;
+  text-align: center;
+  border-color: var(--color-border);
+}
+.milestones {
+  list-style: none;
+  padding: 0;
+  margin: var(--space-2) 0;
+  font-weight: 600;
+}
+.badge-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--space-3);
+}
+.badge-title {
+  font-weight: 700;
+  margin-bottom: var(--space-1);
+}
+.badge-earned {
+  border-color: var(--color-success);
+}
+.module-state p {
+  margin: var(--space-1) 0;
+}

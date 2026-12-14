@@ -20,6 +20,11 @@ import type { AvailablePack } from "./bindings/AvailablePack";
 import type { InstalledPack } from "./bindings/InstalledPack";
 import type { PackProgress } from "./bindings/PackProgress";
 import type { RuntimePacks } from "./bindings/RuntimePacks";
+import type { AssessmentResult } from "./bindings/AssessmentResult";
+import type { AssessmentView } from "./bindings/AssessmentView";
+import type { CourseProgress } from "./bindings/CourseProgress";
+import type { SavedAnswer } from "./bindings/SavedAnswer";
+import type { SessionView } from "./bindings/SessionView";
 
 export const COMMAND_NAMES = [
   "get_app_info",
@@ -43,6 +48,14 @@ export const COMMAND_NAMES = [
   "get_runtime_packs",
   "check_runtime_pack",
   "install_runtime_pack",
+  "get_course_progress",
+  "get_assessment",
+  "start_assessment",
+  "save_assessment_answer",
+  "review_assessment_answer",
+  "finish_assessment",
+  "get_accommodation",
+  "set_accommodation",
 ] as const;
 export type CommandName = (typeof COMMAND_NAMES)[number];
 
@@ -235,4 +248,71 @@ export function installRuntimePack(
   const channel = new Channel<PackProgress>();
   channel.onmessage = onProgress;
   return call<InstalledPack>("install_runtime_pack", { name, version, onProgress: channel });
+}
+
+/** Progress, unlocking, the next step and achievements, computed in Rust (ADR-0007). */
+export function getCourseProgress(contentId: string): Promise<CourseProgress> {
+  return call<CourseProgress>("get_course_progress", { contentId });
+}
+
+/** The assessment intro, an open attempt, and history. Finishes an attempt past its deadline. */
+export function getAssessment(contentId: string, moduleId: string): Promise<AssessmentView> {
+  return call<AssessmentView>("get_assessment", { contentId, moduleId });
+}
+
+export function startAssessment(contentId: string, moduleId: string): Promise<SessionView> {
+  return call<SessionView>("start_assessment", { contentId, moduleId });
+}
+
+/** Saves an answer; reveals nothing about correctness until the attempt is finished. */
+export function saveAssessmentAnswer(
+  contentId: string,
+  moduleId: string,
+  sessionId: number,
+  activityId: string,
+  response: Response,
+): Promise<SavedAnswer> {
+  return call<SavedAnswer>("save_assessment_answer", {
+    contentId,
+    moduleId,
+    sessionId,
+    activityId,
+    response,
+  });
+}
+
+export async function reviewAssessmentAnswer(
+  contentId: string,
+  moduleId: string,
+  sessionId: number,
+  activityId: string,
+  attemptId: number,
+  met: string[],
+): Promise<void> {
+  await call<unknown>("review_assessment_answer", {
+    contentId,
+    moduleId,
+    sessionId,
+    activityId,
+    attemptId,
+    met,
+  });
+}
+
+export function finishAssessment(
+  contentId: string,
+  moduleId: string,
+  sessionId: number,
+): Promise<AssessmentResult> {
+  return call<AssessmentResult>("finish_assessment", { contentId, moduleId, sessionId });
+}
+
+export type Accommodation = "100" | "125" | "150" | "200" | "none";
+
+export function getAccommodation(): Promise<Accommodation> {
+  return call<Accommodation>("get_accommodation");
+}
+
+export async function setAccommodation(value: Accommodation): Promise<void> {
+  await call<unknown>("set_accommodation", { value });
 }

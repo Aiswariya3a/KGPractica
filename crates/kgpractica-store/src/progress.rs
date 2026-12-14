@@ -178,10 +178,12 @@ fn last_event(tx: &rusqlite::Connection, content_id: &str) -> StoreResult<Option
 }
 
 /// Non-voided practice attempts on an activity (all versions), oldest first, excluding
-/// `except`. Self-reviewed attempts count as passed with their self-review score.
+/// `except`. Self-reviewed attempts count as passed with their self-review score. Activity ids
+/// are unique only within a module, so the module is part of the key.
 fn practice_history(
     tx: &rusqlite::Connection,
     content_id: &str,
+    module_id: &str,
     activity_id: &str,
     except: Option<i64>,
 ) -> StoreResult<Vec<AttemptFacts>> {
@@ -189,12 +191,13 @@ fn practice_history(
         "SELECT a.score, a.max_score, a.passed, a.hints_used, s.score, s.max_score
          FROM attempts a
          LEFT JOIN self_reviews s ON s.attempt_id = a.id
-         WHERE a.content_id = ?1 AND a.activity_id = ?2 AND a.assessment_session_id IS NULL
-           AND a.id != ?3 AND a.id NOT IN (SELECT attempt_id FROM attempt_voids)
+         WHERE a.content_id = ?1 AND a.module_id = ?2 AND a.activity_id = ?3
+           AND a.assessment_session_id IS NULL
+           AND a.id != ?4 AND a.id NOT IN (SELECT attempt_id FROM attempt_voids)
          ORDER BY a.id",
     )?;
     let rows = stmt.query_map(
-        params![content_id, activity_id, except.unwrap_or(-1)],
+        params![content_id, module_id, activity_id, except.unwrap_or(-1)],
         |r| {
             let attempt_score: Option<(u32, u32)> = match (r.get(0)?, r.get(1)?) {
                 (Some(s), Some(m)) => Some((s, m)),
@@ -301,7 +304,8 @@ impl Store {
             }),
         )?;
 
-        let history = practice_history(&tx, ctx.content_id, ctx.activity_id(), None)?;
+        let history =
+            practice_history(&tx, ctx.content_id, ctx.module_id, ctx.activity_id(), None)?;
         tx.execute(
             "INSERT INTO attempts (attempt_uid, content_id, module_id, activity_id, activity_version, assessment_session_id,
                 response_json, status, score, max_score, passed, hints_used, started_at, submitted_at, local_date,
@@ -393,7 +397,13 @@ impl Store {
                 "this attempt has already been self-reviewed".into(),
             ));
         }
-        let history = practice_history(&tx, ctx.content_id, ctx.activity_id(), Some(attempt_id))?;
+        let history = practice_history(
+            &tx,
+            ctx.content_id,
+            ctx.module_id,
+            ctx.activity_id(),
+            Some(attempt_id),
+        )?;
         let event = now_event(
             &tx,
             ctx.content_id,
@@ -495,16 +505,18 @@ impl Store {
         Ok(hashchain::verify(&self.attempt_log(content_id)?))
     }
 
-    /// Practice progress for each listed activity of a course, in the same order.
+    /// Practice progress for each listed activity of a module, in the same order.
     pub fn activity_progress(
         &self,
         content_id: &str,
+        module_id: &str,
         activity_ids: &[&str],
         params: &Params,
     ) -> StoreResult<Vec<ActivityProgress>> {
         let mut awaiting = self.conn.prepare(
             "SELECT a.id FROM attempts a
-             WHERE a.content_id = ?1 AND a.activity_id = ?2 AND a.assessment_session_id IS NULL
+             WHERE a.content_id = ?1 AND a.module_id = ?2 AND a.activity_id = ?3
+               AND a.assessment_session_id IS NULL
                AND a.status = 'needs_review'
                AND a.id NOT IN (SELECT attempt_id FROM self_reviews)
                AND a.id NOT IN (SELECT attempt_id FROM attempt_voids)
@@ -513,7 +525,7 @@ impl Store {
         activity_ids
             .iter()
             .map(|id| {
-                let history = practice_history(&self.conn, content_id, id, None)?;
+                let history = practice_history(&self.conn, content_id, module_id, id, None)?;
                 let best_score = history.iter().filter_map(|a| a.score).max_by(|a, b| {
                     (u64::from(a.score) * u64::from(b.max))
                         .cmp(&(u64::from(b.score) * u64::from(a.max)))
@@ -525,7 +537,7 @@ impl Store {
                     mastered: mastery::activity_mastered(&history, params),
                     best_score,
                     awaiting_review: awaiting
-                        .query_row(params![content_id, id], |r| r.get(0))
+                        .query_row(params![content_id, module_id, id], |r| r.get(0))
                         .optional()?,
                 })
             })
@@ -540,10 +552,11 @@ impl Store {
         params: &Params,
     ) -> StoreResult<ProgressCounts> {
         let mut stmt = self.conn.prepare(
-            "SELECT DISTINCT activity_id FROM attempts WHERE content_id = ?1 AND assessment_session_id IS NULL",
+            "SELECT DISTINCT module_id, activity_id FROM attempts
+             WHERE content_id = ?1 AND assessment_session_id IS NULL",
         )?;
-        let ids: Vec<String> = stmt
-            .query_map([content_id], |r| r.get(0))?
+        let ids: Vec<(String, String)> = stmt
+            .query_map([content_id], |r| Ok((r.get(0)?, r.get(1)?)))?
             .collect::<Result<_, _>>()?;
         let mut counts = ProgressCounts {
             completed_modules: modules.completed,
@@ -551,8 +564,8 @@ impl Store {
             total_modules: modules.total,
             ..Default::default()
         };
-        for id in &ids {
-            let history = practice_history(&self.conn, content_id, id, None)?;
+        for (module_id, id) in &ids {
+            let history = practice_history(&self.conn, content_id, module_id, id, None)?;
             if history.iter().any(|a| a.passed) {
                 counts.passed_activities += 1;
             }

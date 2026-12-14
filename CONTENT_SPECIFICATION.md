@@ -314,7 +314,7 @@ A ready-made GitHub Actions workflow for course repositories is in
 
 A course repository should validate:
 1. JSON syntax and schema for every document.
-2. Unique course, module, activity, and assessment IDs in the correct scope.
+2. Unique course, module, activity, and assessment IDs in the correct scope. Activity IDs are unique within their module; two modules may both use `mc-1`, and the app tracks each separately.
 3. All referenced files exist.
 4. All paths remain inside the repository.
 5. All assessment activity references resolve.

@@ -432,7 +432,7 @@ fn activity_progress_summarizes_practice() {
     let a = mc();
     let sa = json!({"id": "sa", "type": "short-answer", "version": 1,
                     "rubric": [{"id": "r1", "criterion": "x"}]});
-    let empty = s.activity_progress(C, &["mc-1"], &P).unwrap();
+    let empty = s.activity_progress(C, "m1", &["mc-1"], &P).unwrap();
     assert_eq!(empty[0].attempts, 0);
     assert!(!empty[0].passed && empty[0].best_score.is_none());
 
@@ -445,7 +445,9 @@ fn activity_progress_summarizes_practice() {
         .submit_attempt(&ctx(&sa), &input(text, 0, "d1"), &P)
         .unwrap();
 
-    let progress = s.activity_progress(C, &["mc-1", "sa", "none"], &P).unwrap();
+    let progress = s
+        .activity_progress(C, "m1", &["mc-1", "sa", "none"], &P)
+        .unwrap();
     assert_eq!(progress[0].attempts, 2);
     assert!(progress[0].passed && !progress[0].mastered);
     assert_eq!(progress[0].best_score, Some(Score::new(1, 1)));
@@ -456,7 +458,28 @@ fn activity_progress_summarizes_practice() {
 
     s.record_self_review(&ctx(&sa), pending.attempt_id, &["r1".into()], T, &P)
         .unwrap();
-    let after = s.activity_progress(C, &["sa"], &P).unwrap();
+    let after = s.activity_progress(C, "m1", &["sa"], &P).unwrap();
     assert_eq!(after[0].awaiting_review, None);
     assert!(after[0].passed);
+}
+
+#[test]
+fn the_same_activity_id_in_two_modules_is_two_activities() {
+    let mut s = store();
+    let a = mc();
+    s.submit_attempt(&ctx(&a), &input(choose("b"), 0, "d1"), &P)
+        .unwrap();
+    let other = ActivityContext {
+        module_id: "m2",
+        ..ctx(&a)
+    };
+    assert!(!s.activity_progress(C, "m2", &["mc-1"], &P).unwrap()[0].passed);
+    let first_in_m2 = s
+        .submit_attempt(&other, &input(choose("b"), 0, "d1"), &P)
+        .unwrap();
+    assert!(
+        !first_in_m2.xp_awarded.is_empty(),
+        "a first pass in m2 earns XP"
+    );
+    assert!(s.activity_progress(C, "m2", &["mc-1"], &P).unwrap()[0].passed);
 }

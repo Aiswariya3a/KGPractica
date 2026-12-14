@@ -5,6 +5,7 @@
 pub mod activities;
 pub mod app;
 pub mod lessons;
+pub mod progress;
 pub mod runtimes;
 pub mod setup;
 
@@ -31,6 +32,14 @@ pub const REGISTERED_COMMANDS: &[&str] = &[
     "get_runtime_packs",
     "check_runtime_pack",
     "install_runtime_pack",
+    "get_course_progress",
+    "get_assessment",
+    "start_assessment",
+    "save_assessment_answer",
+    "review_assessment_answer",
+    "finish_assessment",
+    "get_accommodation",
+    "set_accommodation",
 ];
 
 #[cfg(test)]

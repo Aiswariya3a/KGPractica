@@ -1,0 +1,223 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
+import { MemoryRouter } from "react-router";
+import { describe, expect, it, vi } from "vitest";
+import { axe } from "vitest-axe";
+import type { CourseProgress } from "../../ipc/bindings/CourseProgress";
+import type { ModuleProgress } from "../../ipc/bindings/ModuleProgress";
+import { course, mockCommands } from "../../test/ipc";
+import { LearningPathScreen } from "../lesson/LearningPathScreen";
+import { AccommodationSetting } from "../shell/AccommodationSetting";
+import { HomeScreen } from "../shell/HomeScreen";
+import { AchievementsScreen } from "./AchievementsScreen";
+
+function module(id: string, title: string, extra: Partial<ModuleProgress> = {}): ModuleProgress {
+  return {
+    module_id: id,
+    title,
+    unlocked: true,
+    waiting_for: [],
+    activities_total: 3,
+    activities_passed: 0,
+    activities_mastered: 0,
+    required_total: 1,
+    required_passed: 0,
+    started: false,
+    has_assessment: true,
+    minimum_assessment_percent: 70,
+    best_assessment_percent: null,
+    complete: false,
+    mastered: false,
+    ...extra,
+  };
+}
+
+const BADGES = [
+  {
+    id: "first_steps" as const,
+    title: "First steps",
+    how_to_earn: "Pass your first activity.",
+    earned_at: "2026-12-13T10:00:00Z",
+  },
+  {
+    id: "module_complete" as const,
+    title: "Module complete",
+    how_to_earn: "Complete a module.",
+    earned_at: "2026-12-14T09:00:00Z",
+  },
+  {
+    id: "course_complete" as const,
+    title: "Course complete",
+    how_to_earn: "Complete every module.",
+    earned_at: null,
+  },
+];
+
+function progress(extra: Partial<CourseProgress> = {}): CourseProgress {
+  return {
+    content_id: "python-basics",
+    xp: 120,
+    completed_modules: 1,
+    modules: [
+      module("m1", "Values", {
+        complete: true,
+        mastered: true,
+        started: true,
+        required_passed: 1,
+        best_assessment_percent: 95,
+      }),
+      module("m2", "Loops", { started: true, required_passed: 0 }),
+      module("m3", "Functions", { unlocked: false, waiting_for: ["Loops"] }),
+    ],
+    achievements: BADGES,
+    next: { kind: "practice", module_id: "m2", title: "Loops", remaining: 1 },
+    ...extra,
+  };
+}
+
+function wrap(children: ReactNode) {
+  return render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <MemoryRouter>{children}</MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+describe("Home", () => {
+  it("suggests the next step and summarizes progress", async () => {
+    mockCommands({ get_course_progress: () => progress() });
+    const { container } = wrap(<HomeScreen course={course()} />);
+    expect(await screen.findByText(/required activity left/)).toHaveTextContent(
+      "Next: practise Loops (1 required activity left).",
+    );
+    expect(screen.getByRole("link", { name: "Continue practice" })).toHaveAttribute(
+      "href",
+      "/practice/m2",
+    );
+    expect(screen.getByText("1 of 3")).toBeInTheDocument();
+    expect(screen.getByText("120")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Module complete" })).toHaveAttribute(
+      "href",
+      "/achievements",
+    );
+    expect((await axe(container)).violations).toEqual([]);
+  });
+
+  it.each([
+    [{ kind: "lesson", module_id: "m1", title: "Values" }, "Open the lesson", "/lesson/m1"],
+    [
+      { kind: "assessment", module_id: "m2", title: "Loops" },
+      "Go to the assessment",
+      "/assessment/m2",
+    ],
+  ] as const)("links the %o step", async (next, label, href) => {
+    mockCommands({ get_course_progress: () => progress({ next }) });
+    wrap(<HomeScreen course={course()} />);
+    expect(await screen.findByRole("link", { name: label })).toHaveAttribute("href", href);
+  });
+
+  it("celebrates a finished course and explains failures", async () => {
+    mockCommands({ get_course_progress: () => progress({ next: { kind: "done" } }) });
+    const { unmount } = wrap(<HomeScreen course={course()} />);
+    expect(await screen.findByText(/completed every module/)).toBeInTheDocument();
+    unmount();
+    mockCommands({
+      get_course_progress: () => {
+        throw { code: "storage_unavailable", message: "The progress database could not be opened" };
+      },
+    });
+    wrap(<HomeScreen course={course()} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("could not be opened");
+  });
+});
+
+describe("Achievements", () => {
+  it("lists earned and upcoming badges with how to earn them", async () => {
+    mockCommands({ get_course_progress: () => progress() });
+    const { container } = wrap(<AchievementsScreen contentId="python-basics" />);
+    const earned = await screen.findByRole("region", { name: "Earned" });
+    expect(within(earned).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(earned).getByText(/Pass your first activity\. Earned/)).toBeInTheDocument();
+    const upcoming = screen.getByRole("region", { name: "Still to earn" });
+    expect(upcoming).toHaveTextContent("Course completeComplete every module.");
+    expect(screen.getByText(/never taken away/)).toBeInTheDocument();
+    expect((await axe(container)).violations).toEqual([]);
+  });
+});
+
+describe("Learning path states", () => {
+  it("shows each module's state in words and what a locked module waits for", async () => {
+    const outline = {
+      content_id: "python-basics",
+      title: "Python Basics",
+      description: "",
+      modules: ["m1", "m2", "m3"].map((id, i) => ({
+        id,
+        title: ["Values", "Loops", "Functions"][i] ?? id,
+        description: "",
+        order: i + 1,
+        estimated_minutes: 20,
+        difficulty: "beginner",
+        learning_objectives: [],
+        prerequisites: i === 2 ? ["m2"] : [],
+        activity_count: 3,
+        lesson_file: `modules/${id}/lesson.md`,
+      })),
+    };
+    mockCommands({ get_course_outline: () => outline, get_course_progress: () => progress() });
+    const { container } = wrap(<LearningPathScreen contentId="python-basics" />);
+    const cards = await screen.findAllByRole("listitem");
+    const card = (title: string) =>
+      cards.find((c) =>
+        within(c).queryByRole("heading", { name: new RegExp(title) }),
+      ) as HTMLElement;
+    await waitFor(() => expect(within(card("Values")).getByText("Mastered")).toBeInTheDocument());
+    expect(card("Values")).toHaveTextContent("Assessment: best 95% (needs 70%)");
+    expect(within(card("Loops")).getByText("In progress")).toBeInTheDocument();
+    expect(card("Loops")).toHaveTextContent("0 of 1 required activity passed");
+    expect(within(card("Loops")).getByRole("link", { name: "Assessment: Loops" })).toHaveAttribute(
+      "href",
+      "/assessment/m2",
+    );
+    const locked = card("Functions");
+    expect(within(locked).getByText("Locked")).toBeInTheDocument();
+    expect(locked).toHaveTextContent("Unlocks when you complete: Loops.");
+    expect(
+      within(locked).getByRole("link", { name: "Preview lesson: Functions" }),
+    ).toBeInTheDocument();
+    expect(within(locked).queryByRole("link", { name: /Practice/ })).toBeNull();
+    expect((await axe(container)).violations).toEqual([]);
+  });
+});
+
+describe("Accommodation setting", () => {
+  it("shows the current choice and saves a new one", async () => {
+    const save = vi.fn(() => Promise.resolve());
+    const { container } = wrap(
+      <AccommodationSetting load={() => Promise.resolve("150")} save={save} />,
+    );
+    // The choices appear (disabled) before the saved value has loaded.
+    await waitFor(() => expect(screen.getByRole("radio", { name: "1.5 × time" })).toBeChecked());
+    await userEvent.click(screen.getByRole("radio", { name: "No time limit" }));
+    expect(save).toHaveBeenCalledWith("none");
+    expect(await screen.findByText("Saved.")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "No time limit" })).toBeChecked();
+    expect((await axe(container)).violations).toEqual([]);
+  });
+
+  it("reports a failed save", async () => {
+    wrap(
+      <AccommodationSetting
+        load={() => Promise.resolve("100")}
+        save={() => Promise.reject(new Error("x"))}
+      />,
+    );
+    await waitFor(() => expect(screen.getByRole("radio", { name: "Standard time" })).toBeChecked());
+    await userEvent.click(screen.getByRole("radio", { name: "2 × time" }));
+    expect(await screen.findByText(/could not be saved/)).toBeInTheDocument();
+  });
+});

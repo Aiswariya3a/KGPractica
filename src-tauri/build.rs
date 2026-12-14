@@ -22,6 +22,14 @@ const APP_COMMANDS: &[&str] = &[
     "get_runtime_packs",
     "check_runtime_pack",
     "install_runtime_pack",
+    "get_course_progress",
+    "get_assessment",
+    "start_assessment",
+    "save_assessment_answer",
+    "review_assessment_answer",
+    "finish_assessment",
+    "get_accommodation",
+    "set_accommodation",
 ];
 
 fn main() {

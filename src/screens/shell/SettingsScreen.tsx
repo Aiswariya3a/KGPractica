@@ -1,6 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import type { CourseList } from "../../ipc/bindings/CourseList";
-import { getAppInfo, getRuntimePacks } from "../../ipc/commands";
+import {
+  getAccommodation,
+  getAppInfo,
+  getRuntimePacks,
+  setAccommodation,
+} from "../../ipc/commands";
+import { AccommodationSetting } from "./AccommodationSetting";
 import { Button } from "../../ui/components/Button";
 import { StatusBadge } from "../../ui/components/StatusBadge";
 import { runtime, runtimeLabel } from "../../runtime/runtimes";
@@ -42,6 +48,7 @@ export function SettingsScreen({
           <Button onClick={onAddCourse}>Add a course</Button>
         </div>
       </section>
+      <AccommodationSetting load={getAccommodation} save={setAccommodation} />
       <RuntimeCheck runtime={runtime} label={runtimeLabel} listPacks={getRuntimePacks} />
       <section className="card" aria-labelledby="about-title">
         <h2 id="about-title">About</h2>
