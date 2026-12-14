@@ -26,6 +26,7 @@ import type { LessonContextValue } from "../../markdown/context";
 import { Button } from "../../ui/components/Button";
 import { StateView } from "../../ui/components/StateView";
 import { useOutline } from "../lesson/useOutline";
+import { QuickSubmit } from "../submissions/QuickSubmit";
 
 function statusText(p: ActivityProgress): { icon: string; text: string; tone: string } {
   if (p.mastered) return { icon: "★", text: "Mastered", tone: "mastered" };
@@ -233,6 +234,16 @@ function PracticeView({
             registry={activityRegistry}
             onProgress={onProgress}
             onNext={index + 1 < list.length ? () => setChosen(index + 1) : undefined}
+            afterResult={
+              <QuickSubmit
+                contentId={contentId}
+                prompt={
+                  current.type === "short-answer" || current.type === "practical-task"
+                    ? "Project reviewed? Submit it so your trainer can see it."
+                    : "Done practising for now? Submit your progress."
+                }
+              />
+            }
           />
         </CoderServicesContext.Provider>
       </LessonContext.Provider>

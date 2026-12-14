@@ -35,8 +35,9 @@ export const TYPE_LABEL: Record<string, string> = {
   matching: "Matching",
   ordering: "Put in order",
   "predict-output": "Predict the output",
-  "free-text": "Written answer",
-  code: "Code",
+  "short-answer": "Written answer",
+  "practical-task": "Project",
+  "code-editor": "Code",
   debugging: "Find the bug",
   "sql-query": "SQL query",
   regex: "Regular expression",
@@ -82,6 +83,7 @@ export function ActivityHost({
   registry,
   onProgress,
   onNext,
+  afterResult,
 }: {
   contentId: string;
   moduleId: string;
@@ -89,6 +91,8 @@ export function ActivityHost({
   registry: ActivityRegistry;
   onProgress: (progress: ActivityProgress) => void;
   onNext?: (() => void) | undefined;
+  /** Shown under the result, e.g. the Submit to GitHub bar. */
+  afterResult?: React.ReactNode;
 }) {
   const idPrefix = useId().replace(/:/g, "");
   const renderer = registry.resolve(activity.type, activity.version);
@@ -319,6 +323,7 @@ export function ActivityHost({
           )}
         </div>
       )}
+      {result && afterResult}
     </article>
   );
 }

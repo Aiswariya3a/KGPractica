@@ -464,6 +464,7 @@ Required in this order (ADR-0019); the course opens only after step 4.
   - Summary scores are display values only.
   - It contains no tokens, local paths or logs; a test checks for paths.
   - The Submissions screen lists the exact files and sizes, the destination, the branch and public visibility before anything is sent.
+  - The same `submit_work` command also runs from the **Submit to GitHub** bar at the end of lessons, under practice and project results, and on checkpoint results (`src/screens/submissions/QuickSubmit.tsx`). The bar names the public fork and links to the full preview. It only ever runs on a click.
 - **Git** (`kgpractica-git/src/repo.rs`):
   - The allowlist gains `fetch`, `checkout`, `add`, `commit`, `push`, `merge-base`, `log` and `show`.
   - Revisions are only commit ids, `HEAD`, or `refs/remotes/origin/<branch>`, all built by the app; `add` and `log` take only `submissions`.

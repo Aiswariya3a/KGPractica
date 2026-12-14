@@ -150,6 +150,11 @@ describe("Practice", () => {
     await userEvent.click(screen.getByRole("radio", { name: "int" }));
     await userEvent.click(screen.getByRole("button", { name: "Check answer" }));
     expect(await screen.findByText("+25 XP")).toBeInTheDocument();
+    // Offered after a checked answer, never sent without a click.
+    expect(await screen.findByRole("region", { name: "Submit to GitHub" })).toHaveTextContent(
+      "Done practising for now?",
+    );
+    expect(calls).not.toContain("submit_work");
     expect(head).toHaveTextContent("2 of 3 passed");
     expect(meter).toHaveAttribute("aria-valuenow", "67");
     expect(within(nav).getByRole("button", { name: "Types, Passed" })).toBeInTheDocument();

@@ -7,6 +7,7 @@ import type { CoderServices } from "../../activities/coder/services";
 import { common, isObj, rubric } from "../../activities/guards";
 import { describeError } from "../../app/errors";
 import { routes } from "../../app/routes";
+import { QuickSubmit } from "../submissions/QuickSubmit";
 import { CheckCircleIcon, CircleIcon, PlayIcon, QuizIcon, XCircleIcon } from "../../ui/icons";
 import type { AppError } from "../../ipc/bindings/AppError";
 import type { AssessmentResult } from "../../ipc/bindings/AssessmentResult";
@@ -580,11 +581,13 @@ export function ScoreRing({ percent, passMark }: { percent: number; passMark: nu
 }
 
 function Result({
+  contentId,
   result,
   passMark,
   canRetake,
   onRetake,
 }: {
+  contentId: string;
   result: AssessmentResult;
   passMark: number;
   canRetake: boolean;
@@ -665,6 +668,10 @@ function Result({
         </Link>
         {canRetake && <Button onClick={onRetake}>Try the assessment again</Button>}
       </div>
+      <QuickSubmit
+        contentId={contentId}
+        prompt="Submit this checkpoint result so your trainer can see it."
+      />
     </section>
   );
 }
@@ -745,6 +752,7 @@ export function AssessmentScreen({ contentId }: { contentId: string }) {
       )}
       {resultToShow ? (
         <Result
+          contentId={contentId}
           result={resultToShow}
           passMark={view.data.passing_percent}
           canRetake={view.data.can_start}

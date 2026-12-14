@@ -3015,3 +3015,59 @@ h3[tabindex="-1"]:focus {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* "Submit to GitHub" where the learner finishes something */
+.quick-submit {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin: var(--space-6) 0 0;
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+.quick-submit-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--color-surface-raised);
+}
+.quick-submit-body {
+  flex: 1;
+  min-width: 0;
+}
+.quick-submit-body p {
+  margin: 0;
+}
+.quick-submit-body p + p {
+  margin-top: var(--space-1);
+}
+.quick-submit-title {
+  font-weight: 700;
+}
+.quick-submit-done p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  color: var(--color-success);
+  font-weight: 600;
+}
+.quick-submit-done p[role="note"] {
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+.quick-submit > .btn {
+  flex: none;
+}
+@media (max-width: 1199px) {
+  .quick-submit {
+    flex-wrap: wrap;
+  }
+}

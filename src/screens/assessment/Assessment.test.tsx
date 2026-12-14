@@ -210,6 +210,9 @@ describe("Assessment screen", () => {
     expect(ring).toHaveTextContent("50%");
     expect(screen.getByText(/Pass mark \d+%\./)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try the assessment again" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Submit to GitHub" })).toHaveTextContent(
+      "Submit this checkpoint result",
+    );
   });
 
   it("shows the result of an attempt that ran out of time while the app was closed", async () => {

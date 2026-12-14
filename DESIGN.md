@@ -117,7 +117,8 @@ Primary navigation is a top bar (KGPractica mark, then the links below, a "Saved
 - List encrypted integrity files as "Integrity record — encrypted, readable only by your trainer" (ADR-0012). Never hide a file from the preview.
 - Do not describe submissions as tamper-proof. Explain in plain language that the trainer receives answers and an attempt history, not just scores.
 - Preview changed files and allow excluding optional personal metadata.
-- Submission is explicit and user-initiated.
+- Submission is explicit and user-initiated: only a press of **Submit to GitHub** commits and pushes.
+- The same **Submit to GitHub** bar appears where the learner finishes something: the end of a lesson, under a checked practice result, after a project's self-review, and on checkpoint results. It names the public fork it sends to and links to this screen ("What is sent"). It runs the same submission (fork check, `submissions/` only); offline, it says nothing was sent and nothing is lost. Without a GitHub sign-in it links here instead of showing the button.
 - Clearly distinguish “saved locally”, “committed locally”, and “pushed to GitHub”.
 
 ### Settings and diagnostics

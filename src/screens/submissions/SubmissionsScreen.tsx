@@ -1,7 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { LinkProgress } from "../../ipc/bindings/LinkProgress";
-import type { IntegrityNotice } from "../../ipc/bindings/IntegrityNotice";
 import type { SubmitOutcome } from "../../ipc/bindings/SubmitOutcome";
 import type { SubmitProgress } from "../../ipc/bindings/SubmitProgress";
 import { Button } from "../../ui/components/Button";
@@ -11,6 +10,7 @@ import { errorText, GitHubConnect } from "../github/GitHubConnect";
 import { GITHUB_STATUS_KEY, LINK_STAGES } from "../github/services";
 import type { GitHubServices } from "../github/services";
 import { IntegrityBanner } from "../progress/IntegrityNotices";
+import { noticeText, shortSha, SUBMIT_STAGES } from "./submitText";
 
 export type { GitHubServices } from "../github/services";
 
@@ -170,17 +170,6 @@ function ForkCard({
   );
 }
 
-const SUBMIT_STAGES: Record<SubmitProgress["stage"], string> = {
-  checking: "Checking your fork on GitHub…",
-  preparing: "Preparing your work…",
-  pushing: "Sending to GitHub…",
-  done: "Done.",
-};
-
-function shortSha(sha: string): string {
-  return sha.slice(0, 7);
-}
-
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} bytes`;
   return `${(bytes / 1024).toFixed(1)} KB`;
@@ -192,20 +181,6 @@ function formatTime(rfc3339: string): string {
 }
 
 /** Plain, non-blaming wording for what the check before submitting found (ADR-0009). */
-function noticeText(notice: IntegrityNotice): string {
-  switch (notice.kind) {
-    case "restored":
-      return `Changes not made by KGPractica were found in your submissions folder (${
-        notice.foreign_commits.map(shortSha).join(", ") || "unknown commits"
-      }). KGPractica put your saved work back with a new commit. The earlier commits stay in the history, and the change is noted in your attempt record. Your progress here is unchanged.`;
-    case "history_rewritten":
-      return "Your fork's history changed since your last submission (for example, after a force-push). KGPractica added your saved work back with a new commit and noted the change in your attempt record. Your progress here is unchanged.";
-    case "database_restored":
-      return "The progress on this computer is older than what it already submitted, so it was changed or restored from an older copy. KGPractica put your submitted work back with a new commit, and the change is noted in your attempt record.";
-    case "installation_changed":
-      return "Your fork has a submission from another computer or installation of KGPractica. This submission was added after it, and the change is noted in your attempt record.";
-  }
-}
 
 function SubmitCard({ contentId, services }: { contentId: string; services: GitHubServices }) {
   const queryClient = useQueryClient();
