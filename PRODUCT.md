@@ -39,7 +39,8 @@ Take beginners from zero to a clear, stated outcome (for example, "write, run an
 ## Brand Commitments
 
 - Product name: **KGPractica**.
-- A college brand applies (logo and colours). **Open:** the details have not been given yet, so don't invent them; ask the user before any visual work that depends on them.
+- College brand: **KGiSL Institute of Technology (KiTE)**, tagline "co-Kreate your Genius". Brand colours, sampled from the official logo (`https://www.kgkite.ac.in/wp-content/uploads/2025/12/KiTE.png`): **navy `#2E276C`** (main) and **red `#DA2A28`** (accent, used sparingly). The user confirmed these as the colours to use.
+- The logo file itself is not bundled. Using the college logo in the app is an open decision.
 
 ## Evidence on Hand
 

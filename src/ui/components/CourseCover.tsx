@@ -1,13 +1,13 @@
 /** Colour pairs for generated covers; all keep white text readable (≥ 4.5:1). */
 const PALETTES: readonly [string, string][] = [
-  ["#1d4ed8", "#0f766e"],
-  ["#6d28d9", "#1d4ed8"],
-  ["#0f766e", "#166534"],
-  ["#9f1239", "#6d28d9"],
-  ["#b45309", "#9f1239"],
-  ["#0e7490", "#1e40af"],
-  ["#3730a3", "#0f766e"],
-  ["#166534", "#0e7490"],
+  ["#2e276c", "#4a3fb0"],
+  ["#221d52", "#3d35a0"],
+  ["#2e276c", "#0e7490"],
+  ["#2e276c", "#9f1f1d"],
+  ["#3d35a0", "#166534"],
+  ["#4a1d6b", "#2e276c"],
+  ["#1f3a6b", "#2e276c"],
+  ["#2e276c", "#7a2a5e"],
 ];
 
 function hash(text: string): number {
@@ -43,7 +43,7 @@ export function CourseCover({
   className?: string;
 }) {
   const h = hash(id);
-  const [from, to] = PALETTES[h % PALETTES.length] ?? ["#1d4ed8", "#0f766e"];
+  const [from, to] = PALETTES[h % PALETTES.length] ?? ["#2e276c", "#4a3fb0"];
   const gradient = `cover-${String(h % 100000)}`;
   const rotate = (h >> 8) % 360;
   return (

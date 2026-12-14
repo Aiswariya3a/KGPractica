@@ -1,26 +1,31 @@
 /*
- * KGPractica design tokens (DESIGN.md §2). Light is the default theme; Settings → Display can
+ * KGPractica design tokens (DESIGN.md §2), in the KiTE college colours (PRODUCT.md). Light is the default theme; Settings → Display can
  * choose Dark or follow the system (`data-theme` on <html>). Status is never shown by colour
  * alone: every status also has an icon and text.
  */
 :root {
   color-scheme: light;
 
-  --color-bg: #f4f6f9;
+  --color-bg: #f5f5f9;
   --color-surface: #ffffff;
-  --color-surface-raised: #f8fafc;
-  --color-surface-sunken: #eef1f5;
-  --color-border: #e1e5eb;
-  --color-border-strong: #c9d0da;
-  --color-text: #1b2430;
-  --color-text-muted: #556070;
+  --color-surface-raised: #f9f9fc;
+  --color-surface-sunken: #eeeef5;
+  --color-border: #e2e1ec;
+  --color-border-strong: #c9c7da;
+  --color-text: #1c1a36;
+  --color-text-muted: #55536e;
 
-  --color-primary: #2563eb;
-  --color-primary-strong: #1d4ed8;
-  --color-primary-soft: #e8effd;
+  --color-primary: #2e276c;
+  --color-primary-strong: #221d52;
+  --color-primary-soft: #ecebf6;
   --color-on-primary: #ffffff;
-  --color-accent: #1d4ed8;
-  --color-link: #1d4ed8;
+  /* KiTE brand (PRODUCT.md): navy is the primary above; the red is for the brand mark only, so
+     it is never mistaken for an error. */
+  --color-brand-navy: #2e276c;
+  --color-brand-red: #da2a28;
+  /* Text in the primary hue: links, current items, icons. Readable in every theme. */
+  --color-accent: #3d35a0;
+  --color-link: #3d35a0;
 
   --color-success: #15803d;
   --color-success-soft: #e7f6ec;
@@ -30,13 +35,13 @@
   --color-danger-soft: #fdecec;
   --color-info: #0b6fa4;
   --color-info-soft: #e5f3fb;
-  --color-focus: #2563eb;
+  --color-focus: #3d35a0;
 
-  --color-code-bg: #f5f7fa;
-  --color-code-text: #1b2430;
-  --color-console-bg: #10161f;
+  --color-code-bg: #f6f6fa;
+  --color-code-text: #1c1a36;
+  --color-console-bg: #12112a;
   --color-console-text: #e6eaf0;
-  --color-highlight: rgb(37 99 235 / 0.12);
+  --color-highlight: rgb(46 39 108 / 0.1);
 
   --shadow-1: 0 1px 2px rgb(16 24 40 / 0.06), 0 1px 3px rgb(16 24 40 / 0.08);
   --shadow-2: 0 6px 16px rgb(16 24 40 / 0.08), 0 2px 4px rgb(16 24 40 / 0.05);
@@ -72,19 +77,19 @@
 /* Dark theme: chosen in Settings, or "System" on a dark system. Kept in sync below. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-bg: #0e131a;
-  --color-surface: #151b24;
-  --color-surface-raised: #1b2330;
-  --color-surface-sunken: #0a0e14;
-  --color-border: #283141;
-  --color-border-strong: #3a4558;
-  --color-text: #e7ebf1;
-  --color-text-muted: #a4aebc;
-  --color-primary: #3b82f6;
-  --color-primary-strong: #2563eb;
-  --color-primary-soft: rgb(59 130 246 / 0.16);
-  --color-accent: #7fb0ff;
-  --color-link: #8ab8ff;
+  --color-bg: #0f0f1a;
+  --color-surface: #171729;
+  --color-surface-raised: #1e1e33;
+  --color-surface-sunken: #0a0a13;
+  --color-border: #2b2a44;
+  --color-border-strong: #3e3c5c;
+  --color-text: #eceaf5;
+  --color-text-muted: #aaa8c0;
+  --color-primary: #6159dc;
+  --color-primary-strong: #5149c8;
+  --color-primary-soft: rgb(140 133 235 / 0.16);
+  --color-accent: #a8a2ff;
+  --color-link: #a8a2ff;
   --color-success: #4ade80;
   --color-success-soft: rgb(74 222 128 / 0.12);
   --color-warning: #fbbf24;
@@ -93,11 +98,11 @@
   --color-danger-soft: rgb(248 113 113 / 0.12);
   --color-info: #38bdf8;
   --color-info-soft: rgb(56 189 248 / 0.12);
-  --color-focus: #93c5fd;
-  --color-code-bg: #0b0f15;
-  --color-code-text: #e7ebf1;
-  --color-console-bg: #070a0f;
-  --color-highlight: rgb(125 176 255 / 0.18);
+  --color-focus: #a8a2ff;
+  --color-code-bg: #0b0b16;
+  --color-code-text: #eceaf5;
+  --color-console-bg: #07070f;
+  --color-highlight: rgb(168 162 255 / 0.18);
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-2: 0 6px 16px rgb(0 0 0 / 0.35);
   --shadow-3: 0 16px 40px rgb(0 0 0 / 0.5);
@@ -106,19 +111,19 @@
 @media (prefers-color-scheme: dark) {
   :root[data-theme="system"] {
     color-scheme: dark;
-    --color-bg: #0e131a;
-    --color-surface: #151b24;
-    --color-surface-raised: #1b2330;
-    --color-surface-sunken: #0a0e14;
-    --color-border: #283141;
-    --color-border-strong: #3a4558;
-    --color-text: #e7ebf1;
-    --color-text-muted: #a4aebc;
-    --color-primary: #3b82f6;
-    --color-primary-strong: #2563eb;
-    --color-primary-soft: rgb(59 130 246 / 0.16);
-    --color-accent: #7fb0ff;
-    --color-link: #8ab8ff;
+    --color-bg: #0f0f1a;
+    --color-surface: #171729;
+    --color-surface-raised: #1e1e33;
+    --color-surface-sunken: #0a0a13;
+    --color-border: #2b2a44;
+    --color-border-strong: #3e3c5c;
+    --color-text: #eceaf5;
+    --color-text-muted: #aaa8c0;
+    --color-primary: #6159dc;
+    --color-primary-strong: #5149c8;
+    --color-primary-soft: rgb(140 133 235 / 0.16);
+    --color-accent: #a8a2ff;
+    --color-link: #a8a2ff;
     --color-success: #4ade80;
     --color-success-soft: rgb(74 222 128 / 0.12);
     --color-warning: #fbbf24;
@@ -127,11 +132,11 @@
     --color-danger-soft: rgb(248 113 113 / 0.12);
     --color-info: #38bdf8;
     --color-info-soft: rgb(56 189 248 / 0.12);
-    --color-focus: #93c5fd;
-    --color-code-bg: #0b0f15;
-    --color-code-text: #e7ebf1;
-    --color-console-bg: #070a0f;
-    --color-highlight: rgb(125 176 255 / 0.18);
+    --color-focus: #a8a2ff;
+    --color-code-bg: #0b0b16;
+    --color-code-text: #eceaf5;
+    --color-console-bg: #07070f;
+    --color-highlight: rgb(168 162 255 / 0.18);
     --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
     --shadow-2: 0 6px 16px rgb(0 0 0 / 0.35);
     --shadow-3: 0 16px 40px rgb(0 0 0 / 0.5);
@@ -168,7 +173,7 @@
   --color-text: #000000;
   --color-text-muted: #1a1a1a;
   --color-link: #0000c8;
-  --color-primary-strong: #0033b3;
+  --color-primary-strong: #1a1545;
 }
 :root[data-theme="dark"][data-contrast="more"] {
   --color-bg: #000000;

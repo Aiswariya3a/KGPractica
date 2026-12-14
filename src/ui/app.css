@@ -271,7 +271,7 @@ fieldset.field {
 .tok-variableName.tok-definition,
 .tok-function,
 .tok-propertyName.tok-definition {
-  color: #1d4ed8;
+  color: #3d35a0;
 }
 .tok-className,
 .tok-typeName {
@@ -358,7 +358,7 @@ fieldset.field {
   line-height: 1.35;
 }
 .toc a:hover {
-  color: var(--color-primary);
+  color: var(--color-accent);
 }
 .toc-sub a {
   padding-left: var(--space-3);
@@ -487,7 +487,7 @@ fieldset.field {
   height: 44px;
   border-radius: 50%;
   background: var(--color-surface);
-  color: var(--color-primary);
+  color: var(--color-accent);
   flex: none;
 }
 .lesson-pager {
@@ -527,7 +527,7 @@ fieldset.field {
 }
 .pager-title {
   font-weight: 700;
-  color: var(--color-primary);
+  color: var(--color-accent);
   line-height: 1.35;
 }
 .btn {
@@ -629,12 +629,12 @@ fieldset.field {
   cursor: pointer;
 }
 .code-action:hover {
-  color: var(--color-primary);
+  color: var(--color-accent);
   background: var(--color-surface);
   border-color: var(--color-border);
 }
 .code-action:first-child:not(:last-child) {
-  color: var(--color-primary);
+  color: var(--color-accent);
 }
 .code-block pre {
   margin: 0;
@@ -878,7 +878,7 @@ h3 > code {
 }
 .practice-seg:hover {
   border-color: var(--color-primary);
-  color: var(--color-primary);
+  color: var(--color-accent);
 }
 .seg-passed {
   background: var(--color-success-soft);
@@ -949,7 +949,7 @@ h3 > code {
   padding: 3px 10px;
   border-radius: 999px;
   background: var(--color-primary-soft);
-  color: var(--color-primary);
+  color: var(--color-accent);
 }
 .chip-success {
   background: var(--color-success-soft);
@@ -1797,7 +1797,7 @@ tr.changed,
   height: 52px;
   border-radius: var(--radius-md);
   background: var(--color-primary-soft);
-  color: var(--color-primary);
+  color: var(--color-accent);
 }
 .quiz-intro-icon .icon-svg {
   width: 26px;
@@ -1894,7 +1894,7 @@ tr.changed,
 .q-dot.is-answered {
   background: var(--color-primary-soft);
   border-color: var(--color-primary);
-  color: var(--color-primary);
+  color: var(--color-accent);
 }
 .q-dot[aria-current="step"] {
   background: var(--color-primary);
@@ -2011,7 +2011,7 @@ tr.changed,
   font-weight: 800;
   letter-spacing: 0.18em;
   margin: var(--space-1) 0 var(--space-3);
-  color: var(--color-primary);
+  color: var(--color-accent);
 }
 .device-code p {
   margin-top: 0;
@@ -2106,9 +2106,22 @@ tr.changed,
   width: 32px;
   height: 32px;
   border-radius: 9px;
-  background: linear-gradient(135deg, #2563eb, #0f766e);
+  position: relative;
+  background: var(--color-brand-navy);
   color: #ffffff;
   font-size: 1.05rem;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
+}
+/* The red square of the KiTE logo's "i". */
+.brand-mark::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--color-brand-red);
 }
 .topnav ul {
   display: flex;
@@ -2138,7 +2151,7 @@ tr.changed,
 }
 .topnav a[aria-current="page"],
 .topbar-settings[aria-current="page"] {
-  color: var(--color-primary);
+  color: var(--color-accent);
   border-bottom-color: var(--color-primary);
 }
 .topbar-end {
@@ -2375,7 +2388,7 @@ tr.changed,
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  color: var(--color-primary);
+  color: var(--color-accent);
   font-weight: 600;
 }
 .course-card-add {
@@ -2411,7 +2424,7 @@ tr.changed,
   height: 48px;
   border-radius: 50%;
   background: var(--color-primary-soft);
-  color: var(--color-primary);
+  color: var(--color-accent);
   font-size: 1.4rem;
 }
 .add-course .muted {
@@ -2551,7 +2564,7 @@ tr.changed,
   height: 44px;
   border-radius: 50%;
   background: var(--color-primary-soft);
-  color: var(--color-primary);
+  color: var(--color-accent);
   font-weight: 700;
   font-size: 1.1rem;
 }
@@ -2618,7 +2631,7 @@ a.module-item:hover {
   background: var(--color-surface-raised);
 }
 a.module-item:hover .item-title {
-  color: var(--color-primary);
+  color: var(--color-accent);
 }
 .module-item.is-locked {
   color: var(--color-text-muted);
@@ -2740,7 +2753,7 @@ a.module-item:hover .item-title {
   line-height: 1.3;
 }
 .side-course:hover {
-  color: var(--color-primary);
+  color: var(--color-accent);
 }
 .side-head .progress-text {
   font-size: 0.8rem;
@@ -2826,7 +2839,7 @@ a.module-item:hover .item-title {
 }
 .side-items a.active {
   background: var(--color-primary-soft);
-  color: var(--color-primary);
+  color: var(--color-accent);
   font-weight: 650;
 }
 .side-locked {

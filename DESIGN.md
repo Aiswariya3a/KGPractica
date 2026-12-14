@@ -14,11 +14,12 @@
 
 ## 2. Visual direction
 
-A bright, calm learning workspace: white cards on a light grey page, one blue for actions, and color reserved for meaning. Tokens live in `src/ui/tokens.css`; components use only tokens.
+A bright, calm learning workspace in the KiTE college colours (PRODUCT.md): white cards on a page tinted toward the college navy, navy for actions, and color reserved for meaning. Tokens live in `src/ui/tokens.css`; components use only tokens.
 
-- **Theme:** Light by default. Settings → Display offers **Light**, **Dark**, and **Same as my computer**. Dark uses deep navy / charcoal surfaces with the same roles. Higher-contrast variants exist for both.
-- Base surfaces: page `#f4f6f9`, cards white with a subtle border and soft shadow.
-- Primary action: KGPractica blue (`#2563eb`); soft blue tints mark the current item.
+- **Theme:** Light by default. Settings → Display offers **Light**, **Dark**, and **Same as my computer**. Dark uses deep navy surfaces with the same roles. Higher-contrast variants exist for both.
+- Base surfaces: page `#f5f5f9`, cards white with a subtle border and soft shadow.
+- Primary action: KiTE navy (`#2e276c`); soft navy tints mark the current item. Text in that hue uses `--color-accent`, which stays readable in dark mode.
+- KiTE red (`#da2a28`) appears only on the brand mark (the small square of the logo's "i"), never on controls, so red always means a problem.
 - Positive feedback: emerald. Attention / caution: amber. Error: red. Each always comes with text or an icon.
 - Course covers are generated from the course id (gradient, pattern, title initials); nothing is downloaded for them.
 - Code: syntax-highlighted with a light (or dark) code background; program output uses a terminal-style block.
