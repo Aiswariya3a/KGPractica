@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { activityRegistry } from "../../activities";
 import { ActivityHost } from "../../activities/ActivityHost";
 import { describeError } from "../../app/errors";
@@ -55,6 +55,7 @@ function titleOf(activity: ActivityView, index: number): string {
  */
 export function PracticeScreen({ contentId }: { contentId: string }) {
   const { moduleId = "" } = useParams();
+  const [search] = useSearchParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const outline = useOutline(contentId);
@@ -134,6 +135,8 @@ export function PracticeScreen({ contentId }: { contentId: string }) {
   }
   return (
     <PracticeView
+      key={search.get("activity") ?? ""}
+      startAt={search.get("activity")}
       data={activities.data}
       moduleId={moduleId}
       contentId={contentId}
@@ -151,7 +154,9 @@ function PracticeView({
   context,
   coder,
   onProgress,
+  startAt,
 }: {
+  startAt: string | null;
   data: ModuleActivities;
   contentId: string;
   moduleId: string;
@@ -161,12 +166,16 @@ function PracticeView({
 }) {
   const list = data.activities;
   // Start at the first activity not yet passed, chosen once: passing it must not move on.
-  const [chosen, setChosen] = useState(() =>
-    Math.max(
-      0,
-      list.findIndex((a) => !a.progress.passed),
-    ),
-  );
+  // Or at the activity the link asked for.
+  const [chosen, setChosen] = useState(() => {
+    const asked = startAt ? list.findIndex((a) => a.id === startAt) : -1;
+    return asked >= 0
+      ? asked
+      : Math.max(
+          0,
+          list.findIndex((a) => !a.progress.passed),
+        );
+  });
   const index = Math.min(chosen, list.length - 1);
   const current = list[index];
   if (!current) return null;

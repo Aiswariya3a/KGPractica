@@ -13,6 +13,7 @@ pub mod integrity;
 pub mod lessons;
 pub mod profile;
 pub mod progression;
+pub mod projects;
 pub mod runtime_packs;
 pub mod settings;
 pub mod snapshot;

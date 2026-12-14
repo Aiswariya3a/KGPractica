@@ -40,6 +40,7 @@ pub const REGISTERED_COMMANDS: &[&str] = &[
     "install_runtime_pack",
     "get_course_progress",
     "get_course_outcome",
+    "get_project",
     "get_assessment",
     "start_assessment",
     "save_assessment_answer",

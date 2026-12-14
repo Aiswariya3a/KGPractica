@@ -19,6 +19,24 @@
       "minLength": 1,
       "maxLength": 500
     },
+    "project": {
+      "description": "The guided project built step by step across the modules (ADR-0022). Its steps are project-step activities.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "summary"],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/id" },
+        "title": { "$ref": "common.schema.json#/$defs/title" },
+        "summary": {
+          "description": "What the learner will build, in plain words.",
+          "$ref": "common.schema.json#/$defs/text"
+        },
+        "result": {
+          "description": "What the finished program does, for example a sample run.",
+          "$ref": "common.schema.json#/$defs/markdown"
+        }
+      }
+    },
     "skills": {
       "description": "The outcome split into skills, each taught by one or more modules (module.json skills). A skill reaches 'Can do' when every module teaching it has its checkpoint passed.",
       "type": "array",

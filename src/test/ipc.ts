@@ -39,8 +39,10 @@ const DEFAULTS: Record<string, Handler> = {
     checkpoints: [],
     modules_complete: 0,
     modules_total: 0,
+    project: null,
     course_complete: false,
   }),
+  get_project: () => null,
   get_app_update_status: () => ({
     configured: false,
     auto_check: false,

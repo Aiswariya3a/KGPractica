@@ -20,6 +20,7 @@ pub const SUPPORTED_FEATURES: &[&str] = &[
     "activity:predict-output@1",
     "activity:debugging@1",
     "activity:practical-task@1",
+    "activity:project-step@1",
     "activity:sql-query@1",
     "activity:regex@1",
     "activity:tdd@1",

@@ -39,6 +39,7 @@ export const TYPE_LABEL: Record<string, string> = {
   "practical-task": "Project",
   "code-editor": "Code",
   debugging: "Find the bug",
+  "project-step": "Project step",
   "sql-query": "SQL query",
   regex: "Regular expression",
   tdd: "Write the tests",

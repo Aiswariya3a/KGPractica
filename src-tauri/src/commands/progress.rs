@@ -50,6 +50,22 @@ pub async fn get_course_outcome(
     .await
 }
 
+/// The guided project and the learner's progress through it (ADR-0022); `None` without one.
+#[tauri::command]
+pub async fn get_project(
+    state: State<'_, AppState>,
+    content_id: String,
+) -> AppResult<Option<crate::services::projects::ProjectView>> {
+    let state = state.inner().clone();
+    blocking(move || {
+        let model = state
+            .models
+            .get(state.store_mutex()?, &state.paths, &content_id)?;
+        crate::services::projects::project(&*state.store()?, &model)
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn get_assessment(
     state: State<'_, AppState>,

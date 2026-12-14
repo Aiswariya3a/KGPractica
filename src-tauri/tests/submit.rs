@@ -412,6 +412,15 @@ fn the_outcome_and_skills_are_submitted_for_the_trainer() {
         kgpractica_content::loader::load_course(&root, &kgpractica_content::loader::app_version())
             .model
             .unwrap();
+    // The learner's project code so far is sent as one runnable file (ADR-0022).
+    kgpractica_lib::services::activities::save_draft(
+        &pc.store.lock().unwrap(),
+        &model,
+        "m2-data",
+        "gb-1",
+        "mark = input()\nprint(mark)\n",
+    )
+    .unwrap();
     let mut with_model = env(&world, &pc);
     with_model.model = Some(&model);
     assert!(matches!(
@@ -428,6 +437,13 @@ fn the_outcome_and_skills_are_submitted_for_the_trainer() {
     assert_eq!(outcome["skills"].as_array().unwrap().len(), 3);
     assert_eq!(outcome["skills"][0]["state"], "not_started");
     assert_eq!(outcome["course_complete"], false);
+    assert_eq!(outcome["project"]["title"], "Grade Book");
+    assert_eq!(outcome["project"]["steps_total"], 2);
+    assert_eq!(
+        world.remote_file("submissions/project/grade-book.py"),
+        "mark = input()\nprint(mark)",
+        "git output is trimmed"
+    );
 }
 
 #[test]

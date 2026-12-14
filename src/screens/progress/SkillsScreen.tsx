@@ -96,6 +96,11 @@ export function SkillsScreen({ contentId }: { contentId: string }) {
               </strong>{" "}
               modules complete
             </li>
+            {o.project && (
+              <li>
+                <strong>{o.project.title}</strong> project finished
+              </li>
+            )}
           </ul>
           <QuickSubmit
             contentId={contentId}

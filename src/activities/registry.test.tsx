@@ -15,6 +15,7 @@ describe("activity registry", () => {
       "activity:ordering@1",
       "activity:practical-task@1",
       "activity:predict-output@1",
+      "activity:project-step@1",
       "activity:regex@1",
       "activity:short-answer@1",
       "activity:sql-query@1",

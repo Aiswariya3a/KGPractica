@@ -2,6 +2,7 @@ import { NavLink, Navigate, Route, Routes, useParams } from "react-router";
 import { routes } from "../../app/routes";
 import {
   BookIcon,
+  BuildIcon,
   HomeIcon,
   SaveIcon,
   SettingsIcon,
@@ -22,6 +23,7 @@ import { checkIntegrity } from "../../ipc/commands";
 
 import { AchievementsScreen } from "../progress/AchievementsScreen";
 import { SkillsScreen } from "../progress/SkillsScreen";
+import { ProjectScreen, useProject } from "../project/ProjectScreen";
 import { AssessmentScreen } from "../assessment/AssessmentScreen";
 import { SettingsScreen } from "./SettingsScreen";
 import { IntegrityCheck } from "../progress/IntegrityNotices";
@@ -31,6 +33,7 @@ import { APP_UPDATE_SERVICES } from "./appUpdateServices";
 const SECTIONS = [
   { path: routes.home, label: "Home", Icon: HomeIcon },
   { path: routes.course, label: "Course", Icon: BookIcon },
+  { path: routes.project, label: "My project", Icon: BuildIcon },
   { path: routes.skills, label: "My skills", Icon: TargetIcon },
   { path: routes.achievements, label: "Achievements", Icon: TrophyIcon },
   { path: routes.submissions, label: "Submissions", Icon: UploadIcon },
@@ -56,6 +59,9 @@ export function Shell({
 }) {
   useStartupUpdateCheck(APP_UPDATE_SERVICES);
   const id = course.content_id;
+  // "My project" shows only for a course with a guided project (ADR-0022).
+  const hasProject = useProject(id).data != null;
+  const sections = SECTIONS.filter((s) => s.path !== routes.project || hasProject);
   return (
     <div className="app">
       <header className="topbar">
@@ -67,7 +73,7 @@ export function Shell({
         </NavLink>
         <nav className="topnav" aria-label="Main">
           <ul>
-            {SECTIONS.map(({ path, label, Icon }) => (
+            {sections.map(({ path, label, Icon }) => (
               <li key={path}>
                 <NavLink to={path}>
                   <Icon />
@@ -128,6 +134,7 @@ export function Shell({
             }
           />
           <Route path={routes.skills} element={<SkillsScreen contentId={id} />} />
+          <Route path={routes.project} element={<ProjectScreen contentId={id} />} />
           <Route path={routes.achievements} element={<AchievementsScreen contentId={id} />} />
           <Route
             path={routes.submissions}

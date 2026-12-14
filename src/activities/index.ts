@@ -6,6 +6,7 @@ import { practicalTask, shortAnswer } from "./renderers/FreeText";
 import { matching } from "./renderers/Matching";
 import { ordering } from "./renderers/Ordering";
 import { predictOutput } from "./renderers/PredictOutput";
+import { projectStep } from "./renderers/ProjectStep";
 import { regex } from "./renderers/Regex";
 import { sqlQuery } from "./renderers/SqlQuery";
 import { tdd } from "./renderers/Tdd";
@@ -22,6 +23,7 @@ export const activityRegistry = new ActivityRegistry()
   .register(predictOutput)
   .register(codeEditor)
   .register(debugging)
+  .register(projectStep)
   .register(sqlQuery)
   .register(regex)
   .register(tdd);

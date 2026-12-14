@@ -323,6 +323,9 @@ pub struct CourseOutcome {
     pub checkpoints: Vec<CheckpointResult>,
     pub modules_complete: u32,
     pub modules_total: u32,
+    /// The guided project (ADR-0022), when the course has one.
+    pub project: Option<crate::services::projects::ProjectSummary>,
+    /// Every module complete and, when there is one, the project finished.
     pub course_complete: bool,
 }
 
@@ -373,6 +376,9 @@ pub fn course_outcome(store: &Store, model: &CourseModel) -> AppResult<CourseOut
         })
         .collect();
     let modules_complete = progress.iter().filter(|m| m.complete).count() as u32;
+    let project = crate::services::projects::project(store, model)?
+        .map(|p| crate::services::projects::summary(&p));
+    let project_done = project.as_ref().is_none_or(|p| p.finished);
     Ok(CourseOutcome {
         content_id: model.manifest.content_id.clone(),
         title: model.course.title.clone(),
@@ -395,7 +401,8 @@ pub fn course_outcome(store: &Store, model: &CourseModel) -> AppResult<CourseOut
             .collect(),
         modules_complete,
         modules_total: progress.len() as u32,
-        course_complete: modules_complete as usize == progress.len(),
+        course_complete: modules_complete as usize == progress.len() && project_done,
+        project,
     })
 }
 

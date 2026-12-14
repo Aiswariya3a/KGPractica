@@ -202,6 +202,16 @@ pub(super) fn check_activity(
         "practical-task" => {
             c.ids(activity, "rubric");
         }
+        "project-step" => {
+            // ADR-0022: order, numbering and the project id are checked across the course.
+            let language = activity["language"].as_str().unwrap_or_default();
+            usage.record(format!("runtime:{language}@1"), place.clone());
+            c.ids(activity, "tests");
+            check_tests(&mut c, activity, language);
+            if language == "sql" {
+                c.fail("/language", "project steps use `python` or `c`");
+            }
+        }
         "code-editor" | "debugging" => {
             let language = activity["language"].as_str().unwrap_or_default();
             usage.record(format!("runtime:{language}@1"), place.clone());

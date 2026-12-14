@@ -42,6 +42,19 @@ pub struct Course {
     pub outcome: Option<String>,
     #[serde(default)]
     pub skills: Vec<Skill>,
+    /// The guided project (ADR-0022).
+    #[serde(default)]
+    pub project: Option<Project>,
+}
+
+/// The course's guided project. Its steps are `project-step` activities in the modules.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Project {
+    pub id: String,
+    pub title: String,
+    pub summary: String,
+    #[serde(default)]
+    pub result: Option<String>,
 }
 
 /// One skill of the course outcome, e.g. "I can repeat steps with a loop" (ADR-0020).

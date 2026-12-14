@@ -35,13 +35,21 @@ pub const RENDERED_TYPES: &[&str] = &[
     "predict-output",
     "code-editor",
     "debugging",
+    "project-step",
     "sql-query",
     "regex",
     "tdd",
 ];
 
 /// Activities edited in the coder workspace, whose drafts are saved.
-pub const CODE_TYPES: &[&str] = &["code-editor", "debugging", "sql-query", "regex", "tdd"];
+pub const CODE_TYPES: &[&str] = &[
+    "code-editor",
+    "debugging",
+    "project-step",
+    "sql-query",
+    "regex",
+    "tdd",
+];
 /// Regex patterns follow the schema's `starter_pattern` limit.
 const MAX_PATTERN_CHARS: usize = 1000;
 
@@ -194,7 +202,7 @@ pub fn learner_view(activity: &Activity, seed: u64) -> Value {
         }
         // Tests are not secret (CONTENT_SPECIFICATION §7): the runner needs stdin, files and
         // `check`, and a failing test shows its expected output.
-        "code-editor" | "debugging" => {}
+        "code-editor" | "debugging" | "project-step" => {}
         "sql-query" => {
             data.remove("expected");
         }
@@ -318,11 +326,16 @@ pub fn module_activities(
             } else {
                 None
             };
+            let mut data = learner_view(activity, random_seed());
+            // ADR-0022: a project step continues from the learner's code of the step before.
+            crate::services::projects::fill_starting_code(
+                store, model, module_id, activity, &mut data,
+            )?;
             Ok(ActivityView {
                 id: activity.id.clone(),
                 kind: activity.kind.clone(),
                 version: activity.version,
-                data: learner_view(activity, random_seed()),
+                data,
                 progress,
                 draft,
                 earlier_version: store.has_earlier_version_attempts(

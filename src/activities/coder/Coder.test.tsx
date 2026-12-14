@@ -352,6 +352,43 @@ describe("Coder workspace", () => {
     expect(editor).toHaveValue("a = int(input())\nb = int(input())\n");
   });
 
+  it("shows a project step with Learn, then Build, continuing from the step before (ADR-0022)", async () => {
+    const { client } = fakeClient(sumEngine);
+    const step: ActivityView = {
+      ...PY_ACTIVITY,
+      id: "gb-2",
+      type: "project-step",
+      data: {
+        ...(PY_ACTIVITY.data as Record<string, unknown>),
+        id: "gb-2",
+        type: "project-step",
+        title: "Add two marks",
+        prompt: "Print the total of the two marks.",
+        learn: "Use `+` to add two numbers.",
+        project: "grade-book",
+        step: 2,
+        // Filled in by the app from the learner's step 1 code.
+        starter_code: "a = int(input())\nb = int(input())\n",
+      },
+    };
+    const { submits, container } = setup(step, { runtime: () => client });
+    expect(screen.getByText("Project step")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Step 2 of your project\. Your code from the step before is already here/),
+    ).toBeInTheDocument();
+    const learn = screen.getByRole("region", { name: "Learn" });
+    expect(learn).toHaveTextContent("Use + to add two numbers.");
+    expect(screen.getByRole("heading", { name: "Build" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Python code" })).toHaveValue(
+      "a = int(input())\nb = int(input())\n",
+    );
+    await typeCode("print(a + b)");
+    await userEvent.click(screen.getByRole("button", { name: "Submit for checking" }));
+    await waitFor(() => expect(submits).toHaveLength(1));
+    expect(submits[0]).toMatchObject({ activityId: "gb-2" });
+    expect((await axe(container)).violations).toEqual([]);
+  });
+
   it("supports the keyboard shortcuts", async () => {
     const { client, runs } = fakeClient(sumEngine);
     setup(PY_ACTIVITY, { runtime: () => client });

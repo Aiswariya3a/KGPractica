@@ -5,6 +5,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import type { AppError } from "./bindings/AppError";
 import type { AppInfo } from "./bindings/AppInfo";
 import type { CourseOutcome } from "./bindings/CourseOutcome";
+import type { ProjectView } from "./bindings/ProjectView";
 import type { StudentProfile } from "./bindings/StudentProfile";
 import type { StudentProfileView } from "./bindings/StudentProfileView";
 import type { CourseList } from "./bindings/CourseList";
@@ -73,6 +74,7 @@ export const COMMAND_NAMES = [
   "install_runtime_pack",
   "get_course_progress",
   "get_course_outcome",
+  "get_project",
   "get_assessment",
   "start_assessment",
   "save_assessment_answer",
@@ -389,6 +391,10 @@ export async function githubDisconnect(): Promise<void> {
 }
 
 /** The course outcome and the learner's skills, worked out by the app (ADR-0020). */
+export function getProject(contentId: string): Promise<ProjectView | null> {
+  return call<ProjectView | null>("get_project", { contentId });
+}
+
 export function getCourseOutcome(contentId: string): Promise<CourseOutcome> {
   return call<CourseOutcome>("get_course_outcome", { contentId });
 }

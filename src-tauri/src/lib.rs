@@ -66,6 +66,7 @@ pub fn run() {
             commands::runtimes::install_runtime_pack,
             commands::progress::get_course_progress,
             commands::progress::get_course_outcome,
+            commands::progress::get_project,
             commands::progress::get_assessment,
             commands::progress::start_assessment,
             commands::progress::save_assessment_answer,

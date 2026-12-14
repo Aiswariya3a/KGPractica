@@ -281,6 +281,7 @@ describe("Course overview", () => {
         checkpoints: [],
         modules_complete: 1,
         modules_total: 3,
+        project: null,
         course_complete: false,
       }),
     });

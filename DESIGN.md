@@ -112,6 +112,13 @@ Primary navigation is a top bar (KGPractica mark, then the links below, a "Saved
 - When the course is complete: a completion summary (skills, checkpoints, modules) with the Submit to GitHub bar.
 - The course overview shows the goal and links here.
 
+### My project
+- Shown in the top bar only when the course has a guided project (ADR-0022).
+- What you will build, "N of M steps done", and one button: Start step 1 / Continue with step N.
+- Steps in order, each with its state in words (Done, Up next, Not started, Locked) and "Learn it in <module>" or "Unlocks with <module>". A locked step is not a link.
+- The finished result and "Your code so far".
+- In practice, a project step shows "Step N of your project", a **Learn** box with the one idea, then **Build** with the editor, which starts from the code of the step before.
+
 ### Achievements
 - Show earned and upcoming achievements.
 - Explain the behavior required to earn each achievement.

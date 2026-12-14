@@ -42,6 +42,7 @@ function outcome(extra: Partial<CourseOutcome> = {}): CourseOutcome {
     ],
     modules_complete: 1,
     modules_total: 3,
+    project: null,
     course_complete: false,
     ...extra,
   };

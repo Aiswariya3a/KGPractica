@@ -51,5 +51,52 @@
         }
       }
     ]
+  },
+  {
+    "id": "gb-1",
+    "type": "project-step",
+    "version": 1,
+    "title": "Ask for a mark",
+    "prompt": "Ask for one mark and print it back.",
+    "learn": "`input()` reads what the user types.",
+    "project": "grade-book",
+    "step": 1,
+    "language": "python",
+    "starter_code": "# Grade Book\n",
+    "hints": [
+      "Use `input()`."
+    ],
+    "tests": [
+      {
+        "id": "t1",
+        "name": "Echo",
+        "stdin": "90\n",
+        "expected": {
+          "stdout": "90"
+        },
+        "compare": "trimmed"
+      }
+    ]
+  },
+  {
+    "id": "gb-2",
+    "type": "project-step",
+    "version": 1,
+    "title": "Add two marks",
+    "prompt": "Ask for two marks and print their total.",
+    "project": "grade-book",
+    "step": 2,
+    "language": "python",
+    "tests": [
+      {
+        "id": "t1",
+        "name": "Total",
+        "stdin": "90\n80\n",
+        "expected": {
+          "stdout": "170"
+        },
+        "compare": "trimmed"
+      }
+    ]
   }
 ]

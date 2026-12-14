@@ -381,7 +381,7 @@ pub fn score(activity: &Value, response: &Response) -> Result<Scored, ScoringErr
                 }],
             ))
         }
-        ("code-editor" | "debugging", Response::TestRun { results }) => {
+        ("code-editor" | "debugging" | "project-step", Response::TestRun { results }) => {
             score_tests(activity, results)
         }
         ("sql-query", Response::QueryResult { columns, rows }) => {
@@ -473,8 +473,8 @@ pub fn score(activity: &Value, response: &Response) -> Result<Scored, ScoringErr
         }
         (
             "multiple-choice" | "multi-select" | "fill-blanks" | "matching" | "ordering"
-            | "predict-output" | "code-editor" | "debugging" | "sql-query" | "regex" | "tdd"
-            | "short-answer" | "practical-task",
+            | "predict-output" | "code-editor" | "debugging" | "project-step" | "sql-query"
+            | "regex" | "tdd" | "short-answer" | "practical-task",
             _,
         ) => Err(mismatch()),
         (other, _) => Err(ScoringError::UnsupportedActivity(other.to_owned())),

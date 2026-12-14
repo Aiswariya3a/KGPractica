@@ -48,6 +48,7 @@ pub const BUNDLED: &[(&str, &str)] = bundled![
     "activities/predict-output.v1.schema.json",
     "activities/debugging.v1.schema.json",
     "activities/practical-task.v1.schema.json",
+    "activities/project-step.v1.schema.json",
     "activities/sql-query.v1.schema.json",
     "activities/regex.v1.schema.json",
     "activities/tdd.v1.schema.json",

@@ -200,6 +200,73 @@ fn skills_must_be_known_unique_and_taught() {
     assert_rejected(&c, "schema_violation");
 }
 
+const ACTS2: &str = "modules/m2-data/activities.json";
+
+fn step_mut<'a>(acts: &'a mut Value, id: &str) -> &'a mut Value {
+    acts.as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|a| a["id"] == id)
+        .unwrap()
+}
+
+#[test]
+fn project_steps_are_numbered_ordered_and_belong_to_the_project() {
+    // ADR-0022: the fixture's Grade Book has steps 1 and 2 in m2.
+    let model = Course::new().load().model.expect("loads");
+    assert_eq!(model.course.project.as_ref().unwrap().id, "grade-book");
+
+    // A gap in the numbering.
+    let c = Course::new();
+    c.edit_json(ACTS2, |a| step_mut(a, "gb-2")["step"] = json!(3));
+    assert_rejected(&c, "project_steps");
+
+    // Step 1 needs starter code.
+    let c = Course::new();
+    c.edit_json(ACTS2, |a| {
+        step_mut(a, "gb-1")
+            .as_object_mut()
+            .unwrap()
+            .remove("starter_code");
+    });
+    assert_rejected(&c, "project_steps");
+
+    // A step for another project.
+    let c = Course::new();
+    c.edit_json(ACTS2, |a| step_mut(a, "gb-2")["project"] = json!("other"));
+    assert_rejected(&c, "unknown_reference");
+
+    // Steps without a course project.
+    let c = Course::new();
+    c.edit_json("course.json", |m| {
+        m.as_object_mut().unwrap().remove("project");
+    });
+    assert_rejected(&c, "unknown_reference");
+
+    // A project without steps.
+    let c = Course::new();
+    c.edit_json(ACTS2, |a| {
+        a.as_array_mut()
+            .unwrap()
+            .retain(|x| x["type"] != "project-step");
+    });
+    assert_rejected(&c, "project_steps");
+
+    // Step 2 before step 1 in course order.
+    let c = Course::new();
+    c.edit_json(ACTS2, |a| {
+        let list = a.as_array_mut().unwrap();
+        let n = list.len();
+        list.swap(n - 1, n - 2);
+    });
+    assert_rejected(&c, "project_steps");
+
+    // SQL is not a project language.
+    let c = Course::new();
+    c.edit_json(ACTS2, |a| step_mut(a, "gb-2")["language"] = json!("sql"));
+    assert_rejected(&c, "inconsistent_activity");
+}
+
 #[test]
 fn missing_root_is_reported() {
     let outcome = load_course(Path::new("definitely/not/here"), &app_version());

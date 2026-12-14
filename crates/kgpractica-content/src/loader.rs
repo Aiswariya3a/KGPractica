@@ -142,6 +142,7 @@ impl Loader<'_> {
         }
         loader.check_prerequisites(&modules, &module_ids, &manifest.course_file);
         loader.check_skills(&course, &modules, &manifest.course_file);
+        loader.check_project(&course, &modules, &manifest.course_file);
 
         // 9: features, all reported together.
         loader
@@ -519,6 +520,75 @@ impl Loader<'_> {
                     format!("no module teaches skill `{}`", skill.id),
                 );
             }
+        }
+    }
+
+    /// ADR-0022: project steps belong to the course project, are numbered 1..N without gaps,
+    /// follow module order, and step 1 has starter code.
+    fn check_project(&mut self, course: &Course, modules: &[Module], course_file: &str) {
+        let mut ordered: Vec<&Module> = modules.iter().collect();
+        ordered.sort_by_key(|m| m.descriptor.order);
+        let mut steps: Vec<(String, String, u64, bool)> = Vec::new();
+        for module in ordered {
+            let file = format!("{}/{}", module.dir, module.descriptor.activities_file);
+            for (i, activity) in module.activities.iter().enumerate() {
+                if activity.kind != "project-step" {
+                    continue;
+                }
+                let project = activity.data["project"].as_str().unwrap_or_default();
+                match &course.project {
+                    Some(p) if p.id == project => {}
+                    Some(p) => self.diags.error_at(
+                        codes::UNKNOWN_REFERENCE,
+                        &file,
+                        format!("/{i}/project"),
+                        format!("the course project is `{}`, not `{project}`", p.id),
+                    ),
+                    None => self.diags.error_at(
+                        codes::UNKNOWN_REFERENCE,
+                        &file,
+                        format!("/{i}/project"),
+                        "course.json has no `project` for this step",
+                    ),
+                }
+                steps.push((
+                    file.clone(),
+                    format!("/{i}/step"),
+                    activity.data["step"].as_u64().unwrap_or(0),
+                    activity.data.get("starter_code").is_some(),
+                ));
+            }
+        }
+        if course.project.is_some() && steps.is_empty() {
+            self.diags.error(
+                codes::PROJECT_STEPS,
+                Some(course_file),
+                "the project has no steps: add `project-step` activities to the modules",
+            );
+            return;
+        }
+        let mut last = 0;
+        for (file, pointer, step, has_starter) in &steps {
+            if *step != last + 1 {
+                self.diags.error_at(
+                    codes::PROJECT_STEPS,
+                    file,
+                    pointer.clone(),
+                    format!(
+                        "project steps must be numbered 1, 2, 3… in course order; expected step {}, found {step}",
+                        last + 1
+                    ),
+                );
+            }
+            if *step == 1 && !has_starter {
+                self.diags.error_at(
+                    codes::PROJECT_STEPS,
+                    file,
+                    pointer.clone(),
+                    "step 1 needs `starter_code`",
+                );
+            }
+            last = *step;
         }
     }
 

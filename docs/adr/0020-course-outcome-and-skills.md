@@ -41,6 +41,7 @@ badges, which say how much a learner did, not what they can do.
 
 - A trainer reads one small file per student to see what each one can do. See
   [Reading student work](../guides/reading-student-work.md).
-- Guided projects (step 4 of the plan) will add to this outcome when a course has one.
+- A guided project (ADR-0022), when the course has one, is part of this outcome: the course is
+  complete only when the project is finished too.
 - A learner controls their computer, so these results are evidence, not proof (AGENTS.md
   invariant 7). The attempt log behind them is tamper-evident, not tamper-proof.

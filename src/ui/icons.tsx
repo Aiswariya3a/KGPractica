@@ -78,6 +78,14 @@ export const TargetIcon = () => (
     <circle cx="12" cy="12" r="0.8" />
   </Icon>
 );
+export const BuildIcon = () => (
+  <Icon>
+    <path d="M4 20h16" />
+    <rect x="6" y="13" width="5" height="7" />
+    <rect x="13" y="9" width="5" height="11" />
+    <path d="M8.5 13V9.5L12 6l3.5 3" />
+  </Icon>
+);
 export const LockIcon = () => (
   <Icon>
     <rect x="5" y="10.5" width="14" height="10" rx="2" />
