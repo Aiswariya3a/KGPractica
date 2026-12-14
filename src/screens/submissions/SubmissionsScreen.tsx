@@ -6,7 +6,12 @@ import type { DeviceStart } from "../../ipc/bindings/DeviceStart";
 import type { ForkRecord } from "../../ipc/bindings/ForkRecord";
 import type { GitHubStatus } from "../../ipc/bindings/GitHubStatus";
 import type { LinkProgress } from "../../ipc/bindings/LinkProgress";
+import type { IntegrityNotice } from "../../ipc/bindings/IntegrityNotice";
 import type { SignInPoll } from "../../ipc/bindings/SignInPoll";
+import type { SubmissionPreview } from "../../ipc/bindings/SubmissionPreview";
+import type { SubmissionStatus } from "../../ipc/bindings/SubmissionStatus";
+import type { SubmitOutcome } from "../../ipc/bindings/SubmitOutcome";
+import type { SubmitProgress } from "../../ipc/bindings/SubmitProgress";
 import { Button } from "../../ui/components/Button";
 import { Dialog } from "../../ui/components/Dialog";
 import { StatusBadge } from "../../ui/components/StatusBadge";
@@ -21,6 +26,12 @@ export interface GitHubServices {
   linkFork: (contentId: string, onProgress: (p: LinkProgress) => void) => Promise<ForkRecord>;
   openUrl: (url: string) => Promise<void>;
   copy: (text: string) => Promise<void>;
+  submissionStatus: (contentId: string) => Promise<SubmissionStatus>;
+  submissionPreview: (contentId: string) => Promise<SubmissionPreview>;
+  submitWork: (
+    contentId: string,
+    onProgress: (p: SubmitProgress) => void,
+  ) => Promise<SubmitOutcome>;
 }
 
 function isAppError(e: unknown): e is AppError {
@@ -279,6 +290,179 @@ function ForkCard({
   );
 }
 
+const SUBMIT_STAGES: Record<SubmitProgress["stage"], string> = {
+  checking: "Checking your fork on GitHub…",
+  preparing: "Preparing your work…",
+  pushing: "Sending to GitHub…",
+  done: "Done.",
+};
+
+function shortSha(sha: string): string {
+  return sha.slice(0, 7);
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} bytes`;
+  return `${(bytes / 1024).toFixed(1)} KB`;
+}
+
+function formatTime(rfc3339: string): string {
+  const d = new Date(rfc3339);
+  return Number.isNaN(d.getTime()) ? rfc3339 : d.toLocaleString();
+}
+
+/** Plain, non-blaming wording for what the check before submitting found (ADR-0009). */
+function noticeText(notice: IntegrityNotice): string {
+  switch (notice.kind) {
+    case "restored":
+      return `Changes not made by KGPractica were found in your submissions folder (${
+        notice.foreign_commits.map(shortSha).join(", ") || "unknown commits"
+      }). KGPractica put your saved work back with a new commit. The earlier commits stay in the history, and the change is noted in your attempt record. Your progress here is unchanged.`;
+    case "history_rewritten":
+      return "Your fork's history changed since your last submission (for example, after a force-push). KGPractica added your saved work back with a new commit and noted the change in your attempt record. Your progress here is unchanged.";
+    case "installation_changed":
+      return "Your fork has a submission from another computer or installation of KGPractica. This submission was added after it, and the change is noted in your attempt record.";
+  }
+}
+
+function SubmitCard({ contentId, services }: { contentId: string; services: GitHubServices }) {
+  const queryClient = useQueryClient();
+  const status = useQuery({
+    queryKey: ["submission-status", contentId],
+    queryFn: () => services.submissionStatus(contentId),
+  });
+  const linked = status.data?.fork != null;
+  const preview = useQuery({
+    queryKey: ["submission-preview", contentId],
+    queryFn: () => services.submissionPreview(contentId),
+    enabled: linked,
+  });
+  const [progress, setProgress] = useState<SubmitProgress | null>(null);
+  const [outcome, setOutcome] = useState<SubmitOutcome | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit() {
+    setError(null);
+    setOutcome(null);
+    setProgress({ stage: "checking" });
+    try {
+      setOutcome(await services.submitWork(contentId, setProgress));
+    } catch (e: unknown) {
+      setError(errorText(e));
+    } finally {
+      setProgress(null);
+      void queryClient.invalidateQueries({ queryKey: ["submission-status", contentId] });
+      void queryClient.invalidateQueries({ queryKey: ["submission-preview", contentId] });
+    }
+  }
+
+  if (status.isPending) return <p role="status">Checking your submissions…</p>;
+  if (status.isError) return <p role="alert">{errorText(status.error)}</p>;
+  if (!linked) return null;
+  const s = status.data;
+  const p = preview.data;
+
+  return (
+    <section className="card" aria-labelledby="submit-title">
+      <h2 id="submit-title">Submit your work</h2>
+      {s.last ? (
+        <p>
+          <StatusBadge tone="success">Submitted</StatusBadge> Last submitted{" "}
+          {formatTime(s.last.confirmed_at)}, commit{" "}
+          <a
+            href={`${s.last.remote_url}/commit/${s.last.commit_sha}`}
+            onClick={(e) => {
+              e.preventDefault();
+              void services.openUrl(
+                `${s.last?.remote_url ?? ""}/commit/${s.last?.commit_sha ?? ""}`,
+              );
+            }}
+          >
+            {shortSha(s.last.commit_sha)}
+          </a>
+          .
+        </p>
+      ) : (
+        <p>You haven&apos;t submitted yet.</p>
+      )}
+      {s.pending && !outcome && (
+        <p role="note">
+          <StatusBadge tone="warning">Not sent</StatusBadge> Your last submission didn&apos;t reach
+          GitHub
+          {s.pending.last_error ? ` (${s.pending.last_error})` : ""}. Your work is saved on this
+          computer. Submit again to retry.
+        </p>
+      )}
+      {preview.isError && <p role="alert">{errorText(preview.error)}</p>}
+      {p && (
+        <>
+          <h3>What will be sent</h3>
+          <p>
+            To <strong>{p.destination}</strong>, branch <code>{p.branch}</code>.{" "}
+            <strong>Public:</strong> anyone, including your trainer, can see it.
+            {s.last &&
+              (p.new_events > 0
+                ? ` ${p.new_events} new ${p.new_events === 1 ? "record" : "records"} since your last submission.`
+                : " Nothing new since your last submission, apart from saved code.")}
+          </p>
+          <ul className="file-list" aria-label="Files to submit">
+            {p.files.map((f) => (
+              <li key={f.path}>
+                <code>{f.path}</code> <span className="muted">({formatBytes(f.bytes)})</span>
+              </li>
+            ))}
+          </ul>
+          <p className="muted">
+            Your trainer receives your answers, code and attempt history, not just scores. The
+            record is tamper-evident, not tamper-proof: changes to it can be noticed, but not
+            prevented. Nothing outside the <code>submissions/</code> folder is changed, and nothing
+            is ever deleted.
+          </p>
+        </>
+      )}
+      <div className="btn-row">
+        <Button variant="primary" onClick={() => void submit()} disabled={progress !== null || !p}>
+          {progress ? "Submitting…" : "Submit to GitHub"}
+        </Button>
+      </div>
+      {progress && (
+        <p role="status" className="muted">
+          {SUBMIT_STAGES[progress.stage]}
+        </p>
+      )}
+      {outcome?.status === "submitted" && (
+        <div role="status">
+          <p>
+            <StatusBadge tone="success">Submitted</StatusBadge> Your work is on GitHub as commit{" "}
+            <a
+              href={outcome.commit_url}
+              onClick={(e) => {
+                e.preventDefault();
+                void services.openUrl(outcome.commit_url);
+              }}
+            >
+              {shortSha(outcome.record.commit_sha)}
+            </a>
+            .
+          </p>
+          {outcome.notice && (
+            <p role="note">
+              <StatusBadge tone="info">Note</StatusBadge> {noticeText(outcome.notice)}
+            </p>
+          )}
+        </div>
+      )}
+      {outcome?.status === "pending" && (
+        <p role="alert">
+          GitHub couldn&apos;t be reached, so nothing was sent. Nothing is lost: your work is saved
+          on this computer. Submit again when you&apos;re online.
+        </p>
+      )}
+      {error && <p role="alert">{error}</p>}
+    </section>
+  );
+}
+
 /** Submissions (ARCHITECTURE §9): GitHub account and the learner's fork. */
 export function SubmissionsScreen({
   contentId,
@@ -299,10 +483,7 @@ export function SubmissionsScreen({
       {status.data?.account && (
         <ForkCard contentId={contentId} login={status.data.account.login} services={services} />
       )}
-      <section className="card" aria-labelledby="submit-title">
-        <h2 id="submit-title">Submit your work</h2>
-        <p className="muted">Submitting arrives in the next update of KGPractica.</p>
-      </section>
+      {status.data?.account && <SubmitCard contentId={contentId} services={services} />}
     </>
   );
 }

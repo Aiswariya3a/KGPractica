@@ -4,7 +4,10 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
 import type { GitHubStatus } from "../../ipc/bindings/GitHubStatus";
+import type { IntegrityNotice } from "../../ipc/bindings/IntegrityNotice";
 import type { SignInPoll } from "../../ipc/bindings/SignInPoll";
+import type { SubmitOutcome } from "../../ipc/bindings/SubmitOutcome";
+import type { SubmitProgress } from "../../ipc/bindings/SubmitProgress";
 import { SubmissionsScreen } from "./SubmissionsScreen";
 import type { GitHubServices } from "./SubmissionsScreen";
 
@@ -16,6 +19,31 @@ const FORK = {
   default_branch: "main",
   linked_at: "2026-12-14T10:00:00Z",
 };
+
+const PREVIEW = {
+  files: [
+    { path: "submissions/snapshot.json", bytes: 900 },
+    { path: "submissions/attempts.jsonl", bytes: 4096 },
+    { path: "submissions/work/basics/sum.py", bytes: 40 },
+  ],
+  destination: "ada/python-basics",
+  html_url: "https://github.com/ada/python-basics",
+  branch: "main",
+  log_events: 12,
+  new_events: 3,
+};
+const RECORD = {
+  snapshot_id: "s1",
+  commit_sha: "abcdef1234567890abcdef1234567890abcdef12",
+  tree_sha: "t".repeat(40),
+  remote_url: "https://github.com/ada/python-basics",
+  branch: "main",
+  log_head_seq: 12,
+  log_head_hash: "h".repeat(64),
+  submitted_at: "2026-12-14T10:00:00Z",
+  confirmed_at: "2026-12-14T10:00:05Z",
+};
+const LINKED = { configured: true, persistent: true, account: ACCOUNT };
 
 function services(extra: Partial<GitHubServices> = {}): GitHubServices {
   return {
@@ -33,6 +61,9 @@ function services(extra: Partial<GitHubServices> = {}): GitHubServices {
     linkFork: () => Promise.resolve(FORK),
     openUrl: vi.fn(() => Promise.resolve()),
     copy: vi.fn(() => Promise.resolve()),
+    submissionStatus: () => Promise.resolve({ fork: null, last: null, pending: null }),
+    submissionPreview: () => Promise.resolve(PREVIEW),
+    submitWork: () => Promise.reject(new Error("not scripted")),
     ...extra,
   };
 }
@@ -189,5 +220,154 @@ describe("Submissions", () => {
       await screen.findByRole("button", { name: "Create my submission repository" }),
     );
     expect(await screen.findByRole("alert")).toHaveTextContent("not a fork of this course");
+  });
+
+  describe("submitting", () => {
+    it("shows exactly what will be sent before submitting, then the commit", async () => {
+      let submitted = false;
+      const submitWork = vi.fn((_id: string, onProgress: (p: SubmitProgress) => void) => {
+        onProgress({ stage: "pushing" });
+        submitted = true;
+        return Promise.resolve<SubmitOutcome>({
+          status: "submitted",
+          record: RECORD,
+          commit_url: `${RECORD.remote_url}/commit/${RECORD.commit_sha}`,
+          notice: null,
+        });
+      });
+      const s = services({
+        status: () => Promise.resolve(LINKED),
+        getFork: () => Promise.resolve(FORK),
+        submissionStatus: () =>
+          Promise.resolve({ fork: FORK, last: submitted ? RECORD : null, pending: null }),
+        submitWork,
+      });
+      const { container } = setup(s);
+      const card = (await screen.findByRole("heading", { name: "Submit your work" })).closest(
+        "section",
+      ) as HTMLElement;
+      const files = await within(card).findByRole("list", { name: "Files to submit" });
+      expect(
+        within(files)
+          .getAllByRole("listitem")
+          .map((li) => li.textContent),
+      ).toEqual([
+        "submissions/snapshot.json (900 bytes)",
+        "submissions/attempts.jsonl (4.0 KB)",
+        "submissions/work/basics/sum.py (40 bytes)",
+      ]);
+      expect(card).toHaveTextContent("ada/python-basics");
+      expect(card).toHaveTextContent("Public");
+      expect(card).toHaveTextContent("tamper-evident, not tamper-proof");
+      expect(submitWork).not.toHaveBeenCalled();
+      expect((await axe(container)).violations).toEqual([]);
+
+      await userEvent.click(within(card).getByRole("button", { name: "Submit to GitHub" }));
+      expect(submitWork).toHaveBeenCalledWith("python-basics", expect.any(Function));
+      const link = await within(card).findAllByRole("link", { name: "abcdef1" });
+      await userEvent.click(link[link.length - 1] as HTMLElement);
+      expect(s.openUrl).toHaveBeenCalledWith(`${RECORD.remote_url}/commit/${RECORD.commit_sha}`);
+      expect(within(card).queryByRole("note")).toBeNull();
+    });
+
+    it.each([
+      [
+        { kind: "restored", foreign_commits: ["1234567890abcdef"] },
+        /Changes not made by KGPractica.*1234567.*progress here is unchanged/,
+      ],
+      [{ kind: "history_rewritten" }, /history changed since your last submission/],
+      [{ kind: "installation_changed" }, /another computer or installation/],
+    ] as const)("explains what the check found (%o) without blame", async (notice, text) => {
+      setup(
+        services({
+          status: () => Promise.resolve(LINKED),
+          getFork: () => Promise.resolve(FORK),
+          submissionStatus: () => Promise.resolve({ fork: FORK, last: RECORD, pending: null }),
+          submitWork: () =>
+            Promise.resolve<SubmitOutcome>({
+              status: "submitted",
+              record: RECORD,
+              commit_url: `${RECORD.remote_url}/commit/${RECORD.commit_sha}`,
+              notice: notice as IntegrityNotice,
+            }),
+        }),
+      );
+      await userEvent.click(await screen.findByRole("button", { name: "Submit to GitHub" }));
+      expect(await screen.findByRole("note")).toHaveTextContent(text);
+    });
+
+    it("keeps work safe when GitHub can't be reached, and says how to retry", async () => {
+      let pending = false;
+      setup(
+        services({
+          status: () => Promise.resolve(LINKED),
+          getFork: () => Promise.resolve(FORK),
+          submissionStatus: () =>
+            Promise.resolve({
+              fork: FORK,
+              last: null,
+              pending: pending
+                ? {
+                    id: 1,
+                    kind: "submit",
+                    state: "failed" as const,
+                    tries: 1,
+                    last_error: "GitHub could not be reached",
+                    payload: {},
+                    created_at: "2026-12-14T10:00:00Z",
+                    updated_at: "2026-12-14T10:00:00Z",
+                  }
+                : null,
+            }),
+          submitWork: () => {
+            pending = true;
+            return Promise.resolve<SubmitOutcome>({
+              status: "pending",
+              reason: "GitHub could not be reached",
+            });
+          },
+        }),
+      );
+      expect(await screen.findByText("You haven't submitted yet.")).toBeInTheDocument();
+      await userEvent.click(await screen.findByRole("button", { name: "Submit to GitHub" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("Nothing is lost");
+      expect(screen.getByRole("button", { name: "Submit to GitHub" })).toBeEnabled();
+    });
+
+    it("shows a submission that did not reach GitHub last time", async () => {
+      setup(
+        services({
+          status: () => Promise.resolve(LINKED),
+          getFork: () => Promise.resolve(FORK),
+          submissionStatus: () =>
+            Promise.resolve({
+              fork: FORK,
+              last: RECORD,
+              pending: {
+                id: 2,
+                kind: "submit",
+                state: "failed" as const,
+                tries: 2,
+                last_error: "GitHub could not be reached",
+                payload: {},
+                created_at: "2026-12-14T10:00:00Z",
+                updated_at: "2026-12-14T10:00:00Z",
+              },
+            }),
+        }),
+      );
+      expect(await screen.findByRole("note")).toHaveTextContent(
+        "didn't reach GitHub (GitHub could not be reached)",
+      );
+      expect(
+        await screen.findByText(/3 new records since your last submission/),
+      ).toBeInTheDocument();
+    });
+
+    it("is not offered before the submission repository exists", async () => {
+      setup(services({ status: () => Promise.resolve(LINKED) }));
+      await screen.findByRole("heading", { name: "Submission repository" });
+      expect(screen.queryByRole("heading", { name: "Submit your work" })).toBeNull();
+    });
   });
 });

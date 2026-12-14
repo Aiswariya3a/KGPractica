@@ -30,6 +30,10 @@ import type { ForkRecord } from "./bindings/ForkRecord";
 import type { GitHubStatus } from "./bindings/GitHubStatus";
 import type { LinkProgress } from "./bindings/LinkProgress";
 import type { SignInPoll } from "./bindings/SignInPoll";
+import type { SubmissionPreview } from "./bindings/SubmissionPreview";
+import type { SubmissionStatus } from "./bindings/SubmissionStatus";
+import type { SubmitOutcome } from "./bindings/SubmitOutcome";
+import type { SubmitProgress } from "./bindings/SubmitProgress";
 
 export const COMMAND_NAMES = [
   "get_app_info",
@@ -67,6 +71,9 @@ export const COMMAND_NAMES = [
   "github_disconnect",
   "get_fork",
   "link_fork",
+  "submission_status",
+  "submission_preview",
+  "submit_work",
 ] as const;
 export type CommandName = (typeof COMMAND_NAMES)[number];
 
@@ -359,4 +366,24 @@ export function linkFork(
   const channel = new Channel<LinkProgress>();
   channel.onmessage = onProgress;
   return call<ForkRecord>("link_fork", { contentId, onProgress: channel });
+}
+
+/** Offline: the last confirmed submission and any submission still waiting for GitHub. */
+export function submissionStatus(contentId: string): Promise<SubmissionStatus> {
+  return call<SubmissionStatus>("submission_status", { contentId });
+}
+
+/** Offline: the exact files a submission would send, and where. */
+export function submissionPreview(contentId: string): Promise<SubmissionPreview> {
+  return call<SubmissionPreview>("submission_preview", { contentId });
+}
+
+/** Checks the fork, then commits and pushes `submissions/`. Always an explicit learner action. */
+export function submitWork(
+  contentId: string,
+  onProgress: (p: SubmitProgress) => void,
+): Promise<SubmitOutcome> {
+  const channel = new Channel<SubmitProgress>();
+  channel.onmessage = onProgress;
+  return call<SubmitOutcome>("submit_work", { contentId, onProgress: channel });
 }

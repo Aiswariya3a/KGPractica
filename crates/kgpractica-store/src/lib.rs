@@ -9,6 +9,7 @@ pub mod error;
 pub mod forks;
 pub mod migrate;
 pub mod progress;
+pub mod submissions;
 
 use std::path::Path;
 

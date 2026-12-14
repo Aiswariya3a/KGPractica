@@ -15,6 +15,9 @@ import {
   githubStatus,
   linkFork,
   openExternalUrl,
+  submissionPreview,
+  submissionStatus,
+  submitWork,
 } from "../../ipc/commands";
 
 const GITHUB_SERVICES: GitHubServices = {
@@ -27,6 +30,9 @@ const GITHUB_SERVICES: GitHubServices = {
   // Rust checks every address before opening the system browser.
   openUrl: openExternalUrl,
   copy: (text) => navigator.clipboard.writeText(text),
+  submissionStatus,
+  submissionPreview,
+  submitWork,
 };
 import { AchievementsScreen } from "../progress/AchievementsScreen";
 import { AssessmentScreen } from "../assessment/AssessmentScreen";

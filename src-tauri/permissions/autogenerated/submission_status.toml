@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-submission-status"
+description = "Enables the submission_status command without any pre-configured scope."
+commands.allow = ["submission_status"]
+
+[[permission]]
+identifier = "deny-submission-status"
+description = "Denies the submission_status command without any pre-configured scope."
+commands.deny = ["submission_status"]

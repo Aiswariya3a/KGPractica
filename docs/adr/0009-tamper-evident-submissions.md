@@ -110,3 +110,9 @@ Rejected:
   row above. Integration tests: web-UI edit, force-push, "Sync fork", second installation,
   interrupted push.
 - Trainer-side verification is a separate decision (ADR-0010).
+
+## Implementation notes (v1)
+
+- **Installation changed, with a record.** A fork can hold a well-formed snapshot from another `installation_id` while this installation still has a record. For example, the learner submitted from a second computer and then returned to the first. This is classified as *installation changed*, not *external modification*: an honest action must not look like tampering (ADR-0014 lists installation changes as non-triggers). The event is still logged, and it will be sealed for the trainer (ADR-0012). A hand-edited `installation_id` therefore avoids the external-modification classification; this is one of the limits in §6.
+- **Interrupted push.** A pushed commit that was never recorded is recognised by its presence in the fork's history (`sync_operations` keeps the would-be record), and recorded then. It is not treated as a foreign change.
+

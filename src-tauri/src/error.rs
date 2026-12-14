@@ -78,7 +78,10 @@ impl From<GitError> for AppError {
             GitError::RepositoryNotFound => ErrorCode::RepositoryNotFound,
             GitError::RefNotFound(_) => ErrorCode::RefNotFound,
             GitError::Network => ErrorCode::Network,
-            GitError::Failed { .. } | GitError::Io(_) => ErrorCode::Internal,
+            GitError::Rejected => ErrorCode::Network,
+            GitError::Failed { .. } | GitError::Io(_) | GitError::NothingToCommit => {
+                ErrorCode::Internal
+            }
         };
         Self::new(code, e.to_string())
     }

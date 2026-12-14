@@ -45,7 +45,8 @@ async fn blocking<T: Send + 'static>(
         .map_err(|_| AppError::new(ErrorCode::Internal, "the operation was interrupted"))?
 }
 
-fn account(state: &AppState) -> AppResult<Option<Account>> {
+/// The signed-in account, when a token is stored. Offline.
+pub fn current_account(state: &AppState) -> AppResult<Option<Account>> {
     if state.github.tokens.get().is_none() {
         return Ok(None);
     }
@@ -61,7 +62,7 @@ pub fn github_status(state: State<'_, AppState>) -> AppResult<GitHubStatus> {
     Ok(GitHubStatus {
         configured: GitHubConfig::from_build().is_some(),
         persistent: state.github.tokens.persistent(),
-        account: account(state.inner())?,
+        account: current_account(state.inner())?,
     })
 }
 
@@ -161,7 +162,7 @@ pub async fn link_fork(
     let state = state.inner().clone();
     blocking(move || {
         let token = state.github.tokens.get().ok_or_else(not_connected)?;
-        let account = account(&state)?.ok_or_else(not_connected)?;
+        let account = current_account(&state)?.ok_or_else(not_connected)?;
         let result = fork::link_fork(
             &HttpGitHub::new()?,
             &*state.store()?,

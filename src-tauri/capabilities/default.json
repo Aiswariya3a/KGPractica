@@ -40,6 +40,9 @@
     "allow-github-sign-in-poll",
     "allow-github-disconnect",
     "allow-get-fork",
-    "allow-link-fork"
+    "allow-link-fork",
+    "allow-submission-status",
+    "allow-submission-preview",
+    "allow-submit-work"
   ]
 }

@@ -30,6 +30,9 @@ pub const BUNDLED: &[(&str, &str)] = bundled![
     "test-case.schema.json",
     // Produced by the app's tracer, not course content; bundled so it is compiled and checked.
     "execution-trace.schema.json",
+    // Written by the app into the learner's fork (ADR-0003, ADR-0009).
+    "snapshot.schema.json",
+    "attempt-event.schema.json",
     "activities/multiple-choice.v1.schema.json",
     "activities/multi-select.v1.schema.json",
     "activities/fill-blanks.v1.schema.json",

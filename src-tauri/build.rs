@@ -36,6 +36,9 @@ const APP_COMMANDS: &[&str] = &[
     "github_disconnect",
     "get_fork",
     "link_fork",
+    "submission_status",
+    "submission_preview",
+    "submit_work",
 ];
 
 fn main() {

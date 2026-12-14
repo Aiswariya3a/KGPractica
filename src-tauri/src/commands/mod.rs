@@ -9,6 +9,7 @@ pub mod lessons;
 pub mod progress;
 pub mod runtimes;
 pub mod setup;
+pub mod submissions;
 
 /// Command names registered with `generate_handler!`, in registration order.
 pub const REGISTERED_COMMANDS: &[&str] = &[
@@ -47,6 +48,9 @@ pub const REGISTERED_COMMANDS: &[&str] = &[
     "github_disconnect",
     "get_fork",
     "link_fork",
+    "submission_status",
+    "submission_preview",
+    "submit_work",
 ];
 
 #[cfg(test)]

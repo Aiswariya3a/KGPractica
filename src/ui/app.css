@@ -1170,3 +1170,12 @@ tr.changed,
   letter-spacing: 0.15em;
   margin-left: var(--space-2);
 }
+
+.file-list {
+  list-style: none;
+  padding: 0;
+  margin: var(--space-2) 0;
+}
+.file-list li {
+  padding: var(--space-1) 0;
+}

@@ -18,12 +18,21 @@ use crate::version::GitVersion;
 
 /// The ADR-0006 subcommand allowlist (amended: `ls-remote`, read-only, for course preview).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Subcommand {
+pub(crate) enum Subcommand {
     Version,
     LsRemote,
     Clone,
     RevParse,
     Status,
+    // The learner's fork (ADR-0009, ADR-0011): only `submissions/` is ever written.
+    Fetch,
+    Checkout,
+    Add,
+    Commit,
+    Push,
+    MergeBase,
+    Log,
+    Show,
 }
 
 impl Subcommand {
@@ -34,6 +43,14 @@ impl Subcommand {
             Self::Clone => "clone",
             Self::RevParse => "rev-parse",
             Self::Status => "status",
+            Self::Fetch => "fetch",
+            Self::Checkout => "checkout",
+            Self::Add => "add",
+            Self::Commit => "commit",
+            Self::Push => "push",
+            Self::MergeBase => "merge-base",
+            Self::Log => "log",
+            Self::Show => "show",
         }
     }
 }
@@ -63,11 +80,16 @@ pub enum GitError {
     },
     #[error("file system error: {0}")]
     Io(String),
+    /// The remote has commits this push does not include (someone else pushed first).
+    #[error("GitHub refused the push because the repository changed; trying again usually helps")]
+    Rejected,
+    #[error("there is nothing new to commit")]
+    NothingToCommit,
 }
 
-struct Output {
-    stdout: String,
-    stderr: String,
+pub(crate) struct Output {
+    pub(crate) stdout: String,
+    pub(crate) stderr: String,
 }
 
 /// Branches and tags advertised by a remote.
@@ -117,7 +139,24 @@ impl Git {
         out
     }
 
-    fn command(&self, sub: Subcommand, cwd: Option<&Path>, allow_local: bool) -> Command {
+    pub(crate) fn command(
+        &self,
+        sub: Subcommand,
+        cwd: Option<&Path>,
+        allow_local: bool,
+    ) -> Command {
+        self.command_with(sub, cwd, allow_local, Vec::new())
+    }
+
+    /// Like `command`, with extra configuration passed through the environment, never through
+    /// arguments (so secrets such as an auth header never appear in a process listing).
+    pub(crate) fn command_with(
+        &self,
+        sub: Subcommand,
+        cwd: Option<&Path>,
+        allow_local: bool,
+        extra: Vec<(&'static str, OsString)>,
+    ) -> Command {
         let mut cmd = Command::new(&self.program);
         for (key, _) in std::env::vars_os() {
             let k = key.to_string_lossy().to_ascii_uppercase();
@@ -150,6 +189,7 @@ impl Git {
         if allow_local {
             config.push(("protocol.file.allow", "always".into()));
         }
+        config.extend(extra);
         cmd.env("GIT_CONFIG_COUNT", config.len().to_string());
         for (i, (key, value)) in config.into_iter().enumerate() {
             cmd.env(format!("GIT_CONFIG_KEY_{i}"), key)
@@ -171,12 +211,28 @@ impl Git {
         cmd
     }
 
-    fn run(
+    pub(crate) fn run(
+        &self,
+        sub: Subcommand,
+        cmd: Command,
+        timeout: Duration,
+    ) -> Result<Output, GitError> {
+        let (code, output) = self.run_code(sub, cmd, timeout)?;
+        if code == 0 {
+            Ok(output)
+        } else {
+            Err(self.classify(sub, &format!("{}\n{}", output.stdout, output.stderr)))
+        }
+    }
+
+    /// Runs and returns the exit code, for commands whose non-zero codes carry meaning
+    /// (`merge-base --is-ancestor`, `rev-parse --verify --quiet`).
+    pub(crate) fn run_code(
         &self,
         sub: Subcommand,
         mut cmd: Command,
         timeout: Duration,
-    ) -> Result<Output, GitError> {
+    ) -> Result<(i32, Output), GitError> {
         let mut child = cmd.spawn().map_err(|e| match e.kind() {
             std::io::ErrorKind::NotFound => GitError::NotInstalled,
             other => GitError::Io(other.to_string()),
@@ -189,16 +245,21 @@ impl Git {
         let status = status.ok_or(GitError::Timeout {
             operation: sub.name(),
         })?;
-        let output = Output { stdout, stderr };
-        if status.success() {
-            Ok(output)
-        } else {
-            Err(self.classify(sub, &output.stderr))
-        }
+        Ok((status.code().unwrap_or(-1), Output { stdout, stderr }))
     }
 
     fn classify(&self, sub: Subcommand, stderr: &str) -> GitError {
         let lower = stderr.to_ascii_lowercase();
+        if sub == Subcommand::Push
+            && (lower.contains("[rejected]")
+                || lower.contains("non-fast-forward")
+                || lower.contains("fetch first"))
+        {
+            return GitError::Rejected;
+        }
+        if sub == Subcommand::Commit && lower.contains("nothing to commit") {
+            return GitError::NothingToCommit;
+        }
         if lower.contains("repository not found")
             || lower.contains("could not read username")
             || lower.contains("authentication failed")

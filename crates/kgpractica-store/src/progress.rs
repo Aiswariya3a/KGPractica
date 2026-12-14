@@ -110,7 +110,7 @@ pub struct ModuleTotals {
     pub total: u32,
 }
 
-fn now_event(
+pub(crate) fn now_event(
     tx: &Transaction<'_>,
     content_id: &str,
     event_type: &str,

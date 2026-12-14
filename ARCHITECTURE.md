@@ -456,6 +456,34 @@ Use an OAuth flow suitable for installed desktop apps (for example, GitHub Devic
   - An existing clone is never replaced, because it may hold unpushed submission commits.
   - The link is recorded in `forks` (migration 0003; updated, never deleted).
 
+### Implementation (v1): submitting
+
+- **Snapshot** (`services/snapshot.rs`):
+  - Built only from SQLite: `snapshot.json` (`schemas/snapshot.schema.json`), `attempts.jsonl` (every chain event, `schemas/attempt-event.schema.json`), and `work/<module>/<activity>.<ext>` holding the saved code of code activities.
+  - Summary scores are display values only.
+  - It contains no tokens, local paths or logs; a test checks for paths.
+  - The Submissions screen lists the exact files and sizes, the destination, the branch and public visibility before anything is sent.
+- **Git** (`kgpractica-git/src/repo.rs`):
+  - The allowlist gains `fetch`, `checkout`, `add`, `commit`, `push`, `merge-base`, `log` and `show`.
+  - Revisions are only commit ids, `HEAD`, or `refs/remotes/origin/<branch>`, all built by the app; `add` and `log` take only `submissions`.
+  - The token reaches Git as an `http.extraheader` set through the environment of that one process. It never appears in arguments, URLs, `.git/config` or logs, and its `Debug` output is redacted.
+  - Commits use `<login> <id+login@users.noreply.github.com>`. Pushes are never forced; a moved fork gives `Rejected`, and the app checks again and builds on top (up to three rounds).
+- **Check before each submission** (`services/submission.rs`, ADR-0009 §4): fetch, then compare with the latest `submission_records` row.
+  - The `submissions/` tree differs: external modification, listing the commits that touched `submissions/`.
+  - The recorded commit is no longer in history: history rewritten.
+  - The fork holds a well-formed snapshot from another `installation_id`: installation changed.
+  - Edits outside `submissions/`, such as GitHub "Sync fork", are clean.
+- **Mismatch flow:**
+  - Append the event to the attempt log, once per fork state.
+  - Rebuild `submissions/` on top of the remote head with `restore_of` and a `KGPractica-Restore` trailer.
+  - Push normally. Foreign commits stay in history, and progress is unchanged.
+  - The learner sees a plain, non-blaming note.
+- **Recording and retry:**
+  - Each submission is a `sync_operations` row: queued, then committed locally (with the would-be record), then pushed.
+  - A confirmed push inserts `submission_records`.
+  - If the app stops after GitHub accepted a push but before recording it, the next check finds that commit in the fork's history and records it, instead of treating it as a foreign change.
+  - When offline (network error or timeout), the row is marked failed and the outcome is `pending`. Nothing is lost, and the screen shows the failure until the learner submits again.
+
 ### Manual submission
 
 1. Fetch the fork and run the integrity check against the latest `submission_records` row (ADR-0009): compare the `submissions/` tree ID and confirm the recorded commit is still in the remote history.

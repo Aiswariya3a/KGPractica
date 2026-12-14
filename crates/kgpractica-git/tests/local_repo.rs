@@ -174,3 +174,170 @@ fn clone_branch_keeps_full_history() {
         Err(GitError::Io(_))
     ));
 }
+
+mod fork_operations {
+    use super::*;
+    use kgpractica_git::Identity;
+    use kgpractica_git::repo::tracking;
+
+    /// A bare "GitHub fork" with one course commit, plus the app's clone of it.
+    fn fork(root: &Path) -> (std::path::PathBuf, std::path::PathBuf, Git) {
+        let src = source_repo(root);
+        let bare = root.join("fork.git");
+        let out = Command::new("git")
+            .args(["clone", "--bare", "-q"])
+            .arg(&src)
+            .arg(&bare)
+            .output()
+            .unwrap();
+        assert!(out.status.success());
+        let g = git(root);
+        let remote = Remote::parse(&format!("local:{}", bare.display())).unwrap();
+        let clone = root.join("clone");
+        g.clone_branch(&remote, &RefName::parse("main").unwrap(), &clone)
+            .unwrap();
+        (bare, clone, g)
+    }
+
+    /// Someone else's change to the fork (the GitHub web editor, another computer).
+    fn outside_commit(root: &Path, bare: &Path, file: &str, text: &str) {
+        let other = root.join(format!("other-{}", file.replace('/', "-")));
+        setup_git(
+            root,
+            &[
+                "clone",
+                "-q",
+                &bare.to_string_lossy(),
+                &other.to_string_lossy(),
+            ],
+        );
+        let path = other.join(file);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, text).unwrap();
+        setup_git(&other, &["add", "-A"]);
+        setup_git(&other, &["commit", "-q", "-m", "outside edit"]);
+        setup_git(&other, &["push", "-q", "origin", "HEAD:main"]);
+    }
+
+    fn submit(g: &Git, clone: &Path, text: &str) -> String {
+        let main = RefName::parse("main").unwrap();
+        g.fetch(clone, &main, None).unwrap();
+        g.checkout_detached(clone, &tracking(&main)).unwrap();
+        fs::create_dir_all(clone.join("submissions")).unwrap();
+        fs::write(clone.join("submissions/snapshot.json"), text).unwrap();
+        g.add_submissions(clone).unwrap();
+        let sha = g
+            .commit(
+                clone,
+                "Submit\n\nKGPractica-Snapshot: s1",
+                &Identity::github("ada", 42),
+            )
+            .unwrap();
+        g.push(clone, &main, None).unwrap();
+        sha
+    }
+
+    #[test]
+    fn submit_detect_and_never_force() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (bare, clone, g) = fork(tmp.path());
+        let main = RefName::parse("main").unwrap();
+        let first = submit(&g, &clone, "{\"n\":1}");
+        g.fetch(&clone, &main, None).unwrap();
+        let remote = tracking(&main);
+        assert_eq!(
+            g.resolve(&clone, &remote, None).unwrap().as_deref(),
+            Some(first.as_str())
+        );
+        let tree = g
+            .resolve(&clone, &first, Some("submissions"))
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            g.show_snapshot(&clone, &remote).unwrap().as_deref(),
+            Some("{\"n\":1}")
+        );
+        let author = Command::new("git")
+            .args(["log", "-1", "--format=%an <%ae>|%B"])
+            .current_dir(&clone)
+            .output()
+            .unwrap();
+        let author = String::from_utf8_lossy(&author.stdout).to_string();
+        assert!(
+            author.starts_with("ada <42+ada@users.noreply.github.com>|Submit"),
+            "{author}"
+        );
+        assert!(author.contains("KGPractica-Snapshot: s1"));
+
+        // Nothing changed: nothing to commit.
+        g.checkout_detached(&clone, &remote).unwrap();
+        g.add_submissions(&clone).unwrap();
+        assert_eq!(
+            g.commit(&clone, "again", &Identity::github("ada", 42)),
+            Err(GitError::NothingToCommit)
+        );
+
+        // A web-UI edit inside submissions/ changes the tree and is listed.
+        outside_commit(
+            tmp.path(),
+            &bare,
+            "submissions/snapshot.json",
+            "{\"n\":999}",
+        );
+        g.fetch(&clone, &main, None).unwrap();
+        assert!(g.is_ancestor(&clone, &first, &remote).unwrap());
+        let now = g
+            .resolve(&clone, &remote, Some("submissions"))
+            .unwrap()
+            .unwrap();
+        assert_ne!(now, tree);
+        assert_eq!(
+            g.commits_touching_submissions(&clone, &first, &remote)
+                .unwrap()
+                .len(),
+            1
+        );
+
+        // An edit outside submissions/ ("Sync fork", README) is not listed.
+        outside_commit(tmp.path(), &bare, "README.md", "hello");
+        g.fetch(&clone, &main, None).unwrap();
+        assert_eq!(
+            g.commits_touching_submissions(&clone, &first, &remote)
+                .unwrap()
+                .len(),
+            1
+        );
+
+        // A stale push is rejected, never forced.
+        let stale = tmp.path().join("stale");
+        let remote_url = Remote::parse(&format!("local:{}", bare.display())).unwrap();
+        g.clone_branch(&remote_url, &main, &stale).unwrap();
+        outside_commit(tmp.path(), &bare, "submissions/x.txt", "moved");
+        fs::write(stale.join("submissions/snapshot.json"), "{\"n\":2}").unwrap();
+        g.add_submissions(&stale).unwrap();
+        g.commit(&stale, "stale", &Identity::github("ada", 42))
+            .unwrap();
+        assert_eq!(g.push(&stale, &main, None), Err(GitError::Rejected));
+
+        // A force-push elsewhere rewrites history: the recorded commit is gone from it.
+        let rewriter = tmp.path().join("rewriter");
+        setup_git(
+            tmp.path(),
+            &[
+                "clone",
+                "-q",
+                &bare.to_string_lossy(),
+                &rewriter.to_string_lossy(),
+            ],
+        );
+        setup_git(&rewriter, &["reset", "-q", "--hard", "HEAD~4"]);
+        setup_git(&rewriter, &["push", "-q", "--force", "origin", "HEAD:main"]);
+        g.fetch(&clone, &main, None).unwrap();
+        assert!(!g.is_ancestor(&clone, &first, &remote).unwrap());
+        assert!(
+            g.resolve(&clone, &remote, Some("submissions"))
+                .unwrap()
+                .is_none()
+        );
+    }
+}

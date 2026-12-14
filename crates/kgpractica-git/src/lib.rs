@@ -11,10 +11,12 @@ compile_error!("the `test-remotes` feature must not be enabled in release builds
 pub mod redact;
 pub mod refs;
 pub mod remote;
+pub mod repo;
 pub mod runner;
 pub mod version;
 
 pub use refs::RefName;
 pub use remote::Remote;
+pub use repo::{Identity, PushAuth};
 pub use runner::{Git, GitError, RemoteRefs};
 pub use version::{GitVersion, MINIMUM_GIT_VERSION};

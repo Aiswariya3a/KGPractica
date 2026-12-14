@@ -52,3 +52,4 @@ ts-rs.workspace = true
 [dev-dependencies]
 kgpractica-git = { path = "../crates/kgpractica-git", features = ["test-remotes"] }
 tempfile = "3.27.0"
+jsonschema = { version = "0.66.0", default-features = false }

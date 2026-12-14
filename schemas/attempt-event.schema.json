@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.kgpractica.invalid/v1/attempt-event.schema.json",
+  "title": "One line of submissions/attempts.jsonl (ADR-0003, ADR-0009 §2)",
+  "description": "hash = SHA-256 of the RFC 8785 canonical JSON of the event without `hash`; the first event's prev_hash is 64 zeros. The chain uses no secret: it detects casual edits only.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "seq",
+    "type",
+    "at",
+    "activity_id",
+    "activity_version",
+    "payload",
+    "prev_hash",
+    "hash"
+  ],
+  "properties": {
+    "seq": { "type": "integer", "minimum": 1 },
+    "type": {
+      "enum": [
+        "attempt",
+        "self_review",
+        "assessment_start",
+        "assessment_finish",
+        "module_complete",
+        "external_modification_detected",
+        "history_rewritten",
+        "installation_changed"
+      ]
+    },
+    "at": { "type": "string", "format": "date-time" },
+    "activity_id": { "type": ["string", "null"] },
+    "activity_version": { "type": ["integer", "null"], "minimum": 1 },
+    "payload": { "type": "object" },
+    "prev_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+  }
+}

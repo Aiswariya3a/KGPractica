@@ -9,3 +9,5 @@ pub mod github;
 pub mod lessons;
 pub mod progression;
 pub mod runtime_packs;
+pub mod snapshot;
+pub mod submission;

@@ -65,6 +65,9 @@ pub fn run() {
             commands::github::github_disconnect,
             commands::github::get_fork,
             commands::github::link_fork,
+            commands::submissions::submission_status,
+            commands::submissions::submission_preview,
+            commands::submissions::submit_work,
         ])
         .run(tauri::generate_context!())
         .expect("error while running KGPractica");
