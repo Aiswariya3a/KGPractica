@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { describeError } from "../../app/errors";
 import type { AppError } from "../../ipc/bindings/AppError";
 import type { InstalledCourse } from "../../ipc/bindings/InstalledCourse";
@@ -91,9 +91,12 @@ function DiffSummary({ diff }: { diff: UpdateDiff }) {
 export function ContentUpdates({
   course,
   services,
+  autoCheck = false,
 }: {
   course: InstalledCourse;
   services: UpdateServices;
+  /** Check at once: the learner already asked, e.g. with "Check for updates" on the course page. */
+  autoCheck?: boolean;
 }) {
   const queryClient = useQueryClient();
   const [state, setState] = useState<State>({ kind: "idle" });
@@ -141,6 +144,16 @@ export function ContentUpdates({
       await services.cancel(id);
       setState({ kind: "idle" });
     });
+
+  const started = useRef(false);
+  useEffect(() => {
+    if (autoCheck && !started.current) {
+      started.current = true;
+      void check();
+    }
+    // `check` is recreated each render; this runs once, when the panel opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoCheck]);
 
   const busy =
     state.kind === "checking" || state.kind === "downloading" || state.kind === "applying";

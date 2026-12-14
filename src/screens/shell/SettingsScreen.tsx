@@ -3,7 +3,6 @@ import { Link } from "react-router";
 import { routes } from "../../app/routes";
 import type { CourseList } from "../../ipc/bindings/CourseList";
 import {
-  applyContentUpdate,
   backupProgress,
   checkGit,
   getDiagnostics,
@@ -12,16 +11,13 @@ import {
   openDataFolder,
   saveDiagnostics,
   setDisplaySettings,
-  cancelContentUpdate,
-  checkContentUpdate,
   getAccommodation,
   getAppInfo,
   getRuntimePacks,
-  prepareContentUpdate,
-  rollbackContentUpdate,
   setAccommodation,
 } from "../../ipc/commands";
 import { ContentUpdates, type UpdateServices } from "./ContentUpdates";
+import { CONTENT_UPDATE_SERVICES } from "./contentUpdateServices";
 import { AppUpdates, type AppUpdateServices } from "./AppUpdates";
 import { APP_UPDATE_SERVICES } from "./appUpdateServices";
 import { DisplaySetting } from "./DisplaySetting";
@@ -36,13 +32,6 @@ const SUPPORT_SERVICES: SupportServices = {
   copy: (text) => navigator.clipboard.writeText(text),
 };
 
-const UPDATE_SERVICES: UpdateServices = {
-  check: checkContentUpdate,
-  prepare: prepareContentUpdate,
-  apply: applyContentUpdate,
-  cancel: cancelContentUpdate,
-  rollback: rollbackContentUpdate,
-};
 import { AccommodationSetting } from "./AccommodationSetting";
 import { Button } from "../../ui/components/Button";
 import { StatusBadge } from "../../ui/components/StatusBadge";
@@ -54,7 +43,7 @@ export function SettingsScreen({
   courses,
   onSelectCourse,
   onAddCourse,
-  updates = UPDATE_SERVICES,
+  updates = CONTENT_UPDATE_SERVICES,
   support = SUPPORT_SERVICES,
   appUpdates = APP_UPDATE_SERVICES,
 }: {

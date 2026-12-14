@@ -3586,3 +3586,28 @@ a.level-pip.is-current:hover {
   padding-left: var(--space-6);
   padding-right: var(--space-10);
 }
+
+/* Course updates from the course page: the version, and a quiet way to check for a newer one. */
+.course-version {
+  font-weight: 500;
+}
+.link-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.link-button:hover {
+  color: var(--color-accent);
+}
+.course-updates {
+  margin-bottom: var(--space-8);
+}
+.course-updates > .card {
+  margin-bottom: var(--space-2);
+}

@@ -85,6 +85,7 @@ The page fills the first screen at 1366×768 in three bands, then a footer row:
 - "Your path": each module is a numbered stage on one road, with title, description, time, "N of M levels done" and state in words (Ready to start, In progress, Complete, Mastered, Locked).
 - Each stage shows its levels as a row of markers ending in the checkpoint: done (tick), current (filled navy, larger), open, locked (dashed, not a link). Every marker is named for screen readers ("Level 2: Types, your next level").
 - Each stage links to its whole lesson.
+- The banner shows the course version and **Check for updates**. Pressing it opens the same update panel as Settings, right there: it checks GitHub for a newer release (only when pressed), and offers to review and apply it. Progress is never changed, and the previous version is kept.
 - Show prerequisite relationships.
 - Permit review of completed modules.
 - Do not block a learner from revisiting content.

@@ -11,6 +11,7 @@ import type { ModuleProgress } from "../../ipc/bindings/ModuleProgress";
 import type { PathModule } from "../../ipc/bindings/PathModule";
 import { course, mockCommands } from "../../test/ipc";
 import { CourseScreen } from "../course/CourseScreen";
+import type { UpdateServices } from "../shell/ContentUpdates";
 import { AccommodationSetting } from "../shell/AccommodationSetting";
 import { HomeScreen } from "../shell/HomeScreen";
 import { AchievementsScreen } from "./AchievementsScreen";
@@ -475,6 +476,47 @@ describe("Course overview", () => {
       "/learn/m2/level?activity=loop-2",
     );
     expect((await axe(container)).violations).toEqual([]);
+  });
+
+  it("checks for a newer course release only when asked, then offers the update", async () => {
+    mockCommands({
+      get_course_outline: () => OUTLINE,
+      get_course_progress: () => progress(),
+      get_course_path: () => PATH,
+    });
+    const check = vi.fn(() =>
+      Promise.resolve({
+        current: {
+          ref_name: "v1.0.0",
+          commit_sha: "a".repeat(40),
+          content_version: "1.0.0",
+        },
+        follows_release: true,
+        newer_releases: ["v2.0.0"],
+        branch_moved: false,
+        previous: null,
+      }),
+    );
+    const services = {
+      check,
+      prepare: vi.fn(),
+      apply: vi.fn(),
+      cancel: vi.fn(),
+      rollback: vi.fn(),
+    } as unknown as UpdateServices;
+    const { container } = wrap(<CourseScreen course={course()} updates={services} />);
+    const button = await screen.findByRole("button", { name: "Check for updates" });
+    expect(screen.getByText(/Version 1\.0\.0/)).toBeInTheDocument();
+    // Nothing is checked until the learner asks.
+    expect(check).not.toHaveBeenCalled();
+    await userEvent.click(button);
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    expect(await screen.findByRole("button", { name: "Review v2.0.0" })).toBeInTheDocument();
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(check).toHaveBeenCalledWith("python-basics");
+    expect((await axe(container)).violations).toEqual([]);
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("button", { name: "Review v2.0.0" })).toBeNull();
   });
 
   it("offers the placement test before the course starts, and notes where it placed you", async () => {

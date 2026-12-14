@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router";
 import { describeError } from "../../app/errors";
 import { routes } from "../../app/routes";
@@ -25,6 +26,8 @@ import { coursePercent, duration } from "../progress/coursePercent";
 import { useCourseOutcome } from "../progress/SkillsScreen";
 import { useCourseProgress } from "../progress/useCourseProgress";
 import { useProject } from "../project/ProjectScreen";
+import { ContentUpdates, type UpdateServices } from "../shell/ContentUpdates";
+import { CONTENT_UPDATE_SERVICES } from "../shell/contentUpdateServices";
 import { LevelTrack, useCoursePath } from "../level/LevelScreen";
 
 /** A module's state in words, never colour alone (DESIGN §2). */
@@ -181,7 +184,16 @@ function PlacementOffer({ count }: { count: number }) {
 }
 
 /** Course overview (DESIGN §4): a banner, then every module as a card with its steps. */
-export function CourseScreen({ course }: { course: InstalledCourse }) {
+export function CourseScreen({
+  course,
+  updates = CONTENT_UPDATE_SERVICES,
+}: {
+  course: InstalledCourse;
+  /** Course updates (Settings has the same panel); tests substitute fakes. */
+  updates?: UpdateServices;
+}) {
+  // Checking contacts GitHub, so it starts only when the learner asks (AGENTS.md invariant 4).
+  const [checking, setChecking] = useState(false);
   const outline = useOutline(course.content_id);
   const progress = useCourseProgress(course.content_id);
   const goal = useCourseOutcome(course.content_id);
@@ -237,6 +249,18 @@ export function CourseScreen({ course }: { course: InstalledCourse }) {
                 <SignalIcon /> {levels[0].charAt(0).toUpperCase() + levels[0].slice(1)}
               </li>
             )}
+            <li className="course-version">
+              Version {course.content_version}
+              <button
+                type="button"
+                className="link-button"
+                aria-expanded={checking}
+                aria-controls="course-updates"
+                onClick={() => setChecking(true)}
+              >
+                Check for updates
+              </button>
+            </li>
           </ul>
           {progress.data && (
             <div className="banner-progress">
@@ -255,6 +279,14 @@ export function CourseScreen({ course }: { course: InstalledCourse }) {
       <div className="page">
         {progress.isError && (
           <p role="alert">Progress could not be loaded: {describeError(progress.error)}</p>
+        )}
+        {checking && (
+          <div id="course-updates" className="course-updates">
+            <ContentUpdates course={course} services={updates} autoCheck />
+            <Button variant="ghost" onClick={() => setChecking(false)}>
+              Close
+            </Button>
+          </div>
         )}
         {building && (
           <section className="card goal-card" aria-labelledby="building-title">
