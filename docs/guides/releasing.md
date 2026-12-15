@@ -9,11 +9,6 @@ Releases are built by `.github/workflows/release.yml` when a maintainer pushes a
 3. **Environment secrets** (private):
    - `TAURI_SIGNING_PRIVATE_KEY`: the contents of `kgpractica-updater.key`.
    - `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: its password.
-   - Optional macOS signing and notarization: `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`. Without them macOS shows an "unidentified developer" warning.
-     - Leave **all** of them unset to build unsigned. Signing starts as soon as `APPLE_CERTIFICATE` has any value.
-     - `APPLE_CERTIFICATE` is the **base64 text** of a "Developer ID Application" certificate exported from Keychain Access as `.p12` (certificate and private key). Encode it on macOS with `base64 -i certificate.p12 | pbcopy`, or in PowerShell with `[Convert]::ToBase64String([IO.File]::ReadAllBytes("certificate.p12")) | Set-Clipboard`, and paste the result.
-     - `APPLE_CERTIFICATE_PASSWORD` is the password chosen when exporting the `.p12`.
-     - "SecKeychainItemImport: Unable to decode the provided data" in the macOS job means one of these two is wrong.
 4. **Environment variables** (public, compiled into the app):
    - `KGPRACTICA_UPDATER_PUBLIC_KEY`: the public key from step 1 (`kgpractica-updater.key.pub`).
    - `KGPRACTICA_GITHUB_CLIENT_ID`: the GitHub OAuth App client id ([how to register it](github-oauth-app.md)). Required: without it, setup cannot finish (ADR-0019).
@@ -28,7 +23,7 @@ The update address is derived from the repository: `https://github.com/<owner>/<
 3. The workflow runs:
    - checks that the tag matches every version field;
    - runs the tests;
-   - builds Windows (NSIS and MSI), macOS (universal dmg) and Linux (AppImage and deb) in the `release` environment;
+   - builds Windows (NSIS and MSI) and Linux (AppImage and deb) in the `release` environment (macOS is not supported, ADR-0028);
    - signs the updater artifacts and creates the draft release;
    - runs the smoke test on Windows and Linux in a separate job without access to the secrets. The smoke test launches the built app, waits for the Welcome screen, and checks that the Git check works over IPC.
 4. Approve the `release` environment when asked, and wait for all jobs to pass.
@@ -36,13 +31,7 @@ The update address is derived from the repository: `https://github.com/<owner>/<
 
 ## Manual checks before publishing
 
-**macOS** (no WebDriver for the macOS webview):
-
-- [ ] The dmg opens and the app starts; Welcome shows "Welcome to KGPractica" and asks for a course address (Git found).
-- [ ] Install a real course, open a lesson, and complete one activity.
-- [ ] Settings → Help and diagnostics shows the report, with no folder names from the Mac.
-
-**Upgrade from the previous release** (at least on Windows; ideally on all three systems):
+**Upgrade from the previous release** (at least on Windows; ideally on Linux too):
 
 - [ ] Install the previous published release, install a course, complete activities, start and finish an assessment, and submit once.
 - [ ] Settings → App updates → Check: the new version is offered, with its notes.

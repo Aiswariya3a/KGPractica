@@ -6,7 +6,7 @@
 
 web
 
-(A Tauri 2 desktop app for Windows, macOS and Linux; its interface is a web view built with React.)
+(A Tauri 2 desktop app for Windows and Linux; its interface is a web view built with React.)
 
 ## Users
 

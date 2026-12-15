@@ -5,8 +5,7 @@
 //
 // Usage: node scripts/smoke.mjs <path-to-kgpractica-binary>
 // Needs `tauri-driver` on PATH, plus the platform's WebDriver: msedgedriver on Windows,
-// WebKitWebDriver on Linux. macOS has no WebDriver for WKWebView; it uses a manual checklist
-// (docs/guides/releasing.md).
+// WebKitWebDriver on Linux. macOS is not supported (ADR-0028).
 //
 // No npm dependencies: plain fetch against the WebDriver HTTP API.
 

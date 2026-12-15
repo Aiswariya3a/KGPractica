@@ -3,8 +3,8 @@ name: Release
 # Builds signed installers and signed updater metadata for a version tag (ARCHITECTURE §10).
 # Runs only for `v*` tags pushed by maintainers, never for pull requests, and only in the
 # protected `release` environment, which holds the updater signing key. The result is a DRAFT
-# GitHub Release: a maintainer checks the smoke results and the macOS checklist
-# (docs/guides/releasing.md) before publishing it.
+# GitHub Release: a maintainer checks the smoke results and the manual checklist
+# (docs/guides/releasing.md) before publishing it. Windows and Linux only (ADR-0028).
 #
 # Required in the `release` environment:
 #   secret   TAURI_SIGNING_PRIVATE_KEY            (from `npm run tauri signer generate`)
@@ -15,9 +15,6 @@ name: Release
 # Optional variables (ADR-0021; defaults fit register numbers like 711726UCS123):
 #   variable KGPRACTICA_REGISTER_NUMBER_FORMAT    (e.g. 999999AAA999: 9 digit, A letter, | or)
 #   variable KGPRACTICA_REGISTER_NUMBER_EXAMPLE   (e.g. 711726UCS123)
-# Optional (code signing; unsigned builds still work but show OS warnings):
-#   secrets  APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY,
-#            APPLE_ID, APPLE_PASSWORD, APPLE_TEAM_ID
 on:
   push:
     tags: ["v*"]
@@ -60,10 +57,6 @@ jobs:
             os: windows-latest
             args: ""
             smoke: true
-          - name: macOS (universal)
-            os: macos-latest
-            args: "--target universal-apple-darwin"
-            smoke: false
           - name: Linux
             os: ubuntu-22.04
             args: ""
@@ -94,8 +87,6 @@ jobs:
           cache: npm
 
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
       - run: npm ci
 
@@ -108,12 +99,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         with:
           tagName: ${{ github.ref_name }}
           releaseName: KGPractica ${{ github.ref_name }}

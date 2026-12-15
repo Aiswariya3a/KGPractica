@@ -8,7 +8,7 @@
 
 ### Goals
 
-- Cross-platform desktop application for Windows, macOS, and Linux.
+- Desktop application for Windows and Linux (ADR-0028; macOS is not supported).
 - Offline-first learning after a course has been downloaded.
 - Course-neutral rendering driven by versioned repository content.
 - Gamified lessons, practice, coding activities, assessments, progress, and achievements.
@@ -569,8 +569,8 @@ Application updates and course updates are independent.
 - Use Tauri updater signature verification.
 - Keep private signing keys outside source control and protected build infrastructure.
 - Preserve SQLite database, course checkouts, and student workspaces during installation.
-- Provide platform-specific packaging: Windows installer, macOS disk image/package, Linux AppImage/deb as supported.
-- Test upgrade from the previous supported release on all three operating systems.
+- Provide platform-specific packaging: Windows installer (NSIS and MSI) and Linux AppImage/deb (ADR-0028).
+- Test upgrade from the previous supported release on Windows and Linux.
 - Content may declare `minimum_app_version` and `required_features`; prompt for an app update if necessary.
 
 GitHub Releases are subject to GitHub policies and limits. Do not treat them as guaranteed unlimited hosting.

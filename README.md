@@ -20,7 +20,6 @@ every learner without a server. Learners never need to use Git themselves.
 - Rust (stable) via [rustup](https://rustup.rs)
 - Platform build tools for Tauri 2:
   - **Windows:** Visual Studio 2022 with "Desktop development with C++" (MSVC + Windows SDK), WebView2 (preinstalled on Windows 11)
-  - **macOS:** Xcode Command Line Tools
   - **Linux:** `libwebkit2gtk-4.1-dev build-essential file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`
 - Git 2.34 or newer (also required by learners at runtime, ADR-0006)
 
@@ -66,7 +65,7 @@ To create the key pair, run `node scripts/runtime-pack.mjs keygen` once. Then:
 
 The manual **Runtime packs** workflow (`.github/workflows/runtime-packs.yml`) builds, signs and publishes the packs.
 
-App releases are built by `.github/workflows/release.yml` from a `v*` tag. Key setup, the release steps, and the manual macOS and upgrade checks are in [docs/guides/releasing.md](docs/guides/releasing.md). `node scripts/smoke.mjs <binary>` launches a built app through `tauri-driver` and checks that the Welcome screen and the Git check work.
+App releases are built by `.github/workflows/release.yml` from a `v*` tag. Key setup, the release steps, and the manual upgrade checks are in [docs/guides/releasing.md](docs/guides/releasing.md). `node scripts/smoke.mjs <binary>` launches a built app through `tauri-driver` and checks that the Welcome screen and the Git check work.
 
 ## Repository layout
 

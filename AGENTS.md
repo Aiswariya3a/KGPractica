@@ -4,7 +4,7 @@ These instructions apply to the entire `kgpractica-app` repository unless a more
 
 ## Product invariants
 
-1. KGPractica is a cross-platform, offline-first desktop application for trainer-led, self-paced learning and assessment.
+1. KGPractica is an offline-first desktop application for Windows and Linux (ADR-0028; macOS is not supported) for trainer-led, self-paced learning and assessment.
 2. The application must not require a hosted KGPractica backend, hosted database, or always-running local HTTP server.
 3. Course content is data. Do not hardcode Python-course lessons, module names, examples, or assessment questions in application UI code.
 4. The app must remain useful offline after course content has been downloaded. Network access is limited to explicitly user-authorized GitHub operations, software updates, course Python packages the learner downloads during setup or on request (ADR-0023), and optional external resources.
@@ -89,7 +89,7 @@ Technology choices may be changed only through a documented architecture decisio
 - Test sealed records (ADR-0012): encryption round trip, chain gaps, disabled without recipients, no plaintext persisted.
 - Test content update conflict cases and unsupported feature/version behavior.
 - Test signed update verification and preservation of SQLite/workspace data.
-- Run platform packaging smoke tests on Windows, macOS, and Linux before release.
+- Run platform packaging smoke tests on Windows and Linux before release.
 - Do not weaken or delete tests merely to make a build pass. Explain any skipped test and why.
 
 ## Definition of done

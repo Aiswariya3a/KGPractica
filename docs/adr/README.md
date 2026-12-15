@@ -33,6 +33,7 @@ not edited in substance; a later ADR supersedes them.
 | [0025](0025-level-by-level-path.md) | A level-by-level course path | Accepted |
 | [0026](0026-placement-test.md) | An optional placement test | Accepted |
 | [0027](0027-automatic-sending.md) | Sending work automatically after each passed level | Accepted |
+| [0028](0028-windows-and-linux-only.md) | Windows and Linux only; macOS is not supported | Accepted |
 
 ## Open questions
 
