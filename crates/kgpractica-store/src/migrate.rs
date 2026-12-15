@@ -52,11 +52,25 @@ pub const MIGRATIONS: &[Migration] = &[
     },
 ];
 
-fn checksum(sql: &str) -> String {
-    Sha256::digest(sql.as_bytes())
+fn sha256_hex(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect()
+}
+
+/// A migration's checksum, over its text with line endings normalized to `\n`: a build from a
+/// Windows checkout (CRLF) and one from CI (LF) embed the same migration with different bytes.
+fn checksum(sql: &str) -> String {
+    sha256_hex(sql.replace("\r\n", "\n").as_bytes())
+}
+
+/// Whether a stored checksum belongs to this migration. Databases created before checksums were
+/// normalized stored the checksum of the raw bytes, which were either LF or CRLF; both are
+/// accepted. Any other difference is a real change to an applied migration.
+fn same_migration(stored: &str, sql: &str) -> bool {
+    let lf = sql.replace("\r\n", "\n");
+    stored == checksum(sql) || stored == sha256_hex(lf.replace('\n', "\r\n").as_bytes())
 }
 
 /// Brings the database up to date with `migrations`, each in its own transaction.
@@ -95,7 +109,7 @@ pub fn migrate(
             )
             .optional()?;
         match applied {
-            Some(sum) if sum == checksum(migration.sql) => continue,
+            Some(sum) if same_migration(&sum, migration.sql) => continue,
             Some(_) => {
                 return Err(StoreError::MigrationAltered {
                     version: migration.version,
@@ -228,6 +242,47 @@ mod tests {
             migrate(&mut conn, &altered, NOW).unwrap_err(),
             StoreError::MigrationAltered { version: 1 }
         ));
+    }
+
+    /// The same migrations with every line ending as CRLF (a Windows checkout) or LF (CI).
+    fn with_line_endings(crlf: bool) -> Vec<Migration> {
+        MIGRATIONS
+            .iter()
+            .map(|m| {
+                let lf = m.sql.replace("\r\n", "\n");
+                let text = if crlf { lf.replace('\n', "\r\n") } else { lf };
+                Migration {
+                    version: m.version,
+                    name: m.name,
+                    sql: Box::leak(text.into_boxed_str()),
+                }
+            })
+            .collect()
+    }
+
+    #[test]
+    fn line_endings_do_not_count_as_a_change() {
+        for (made_with, opened_with) in [(true, false), (false, true)] {
+            let mut conn = Connection::open_in_memory().unwrap();
+            migrate(&mut conn, &with_line_endings(made_with), NOW).unwrap();
+            assert_eq!(
+                migrate(&mut conn, &with_line_endings(opened_with), NOW).unwrap(),
+                MIGRATIONS.len() as u32
+            );
+        }
+        // A database made before checksums were normalized stored the raw CRLF checksum.
+        let mut conn = Connection::open_in_memory().unwrap();
+        migrate(&mut conn, &with_line_endings(false), NOW).unwrap();
+        let first = &with_line_endings(true)[0];
+        conn.execute(
+            "UPDATE schema_migrations SET checksum = ?1 WHERE version = 1",
+            [sha256_hex(first.sql.as_bytes())],
+        )
+        .unwrap();
+        assert_eq!(
+            migrate(&mut conn, &with_line_endings(false), NOW).unwrap(),
+            MIGRATIONS.len() as u32
+        );
     }
 
     #[test]
