@@ -18,6 +18,7 @@ import {
 } from "../../ipc/commands";
 import { ContentUpdates, type UpdateServices } from "./ContentUpdates";
 import { CONTENT_UPDATE_SERVICES } from "./contentUpdateServices";
+import { SendingSetting } from "./SendingSetting";
 import { AppUpdates, type AppUpdateServices } from "./AppUpdates";
 import { APP_UPDATE_SERVICES } from "./appUpdateServices";
 import { DisplaySetting } from "./DisplaySetting";
@@ -64,6 +65,7 @@ export function SettingsScreen({
         New here? Read <Link to={routes.help}>how KGPractica works</Link>.
       </p>
       <YourDetails />
+      {courses.active && <SendingSetting contentId={courses.active} />}
       <section className="card" aria-labelledby="courses-title">
         <h2 id="courses-title">Courses</h2>
         <ul className="steps">

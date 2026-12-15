@@ -137,7 +137,11 @@ export function ProjectsScreen({ courses }: { courses: InstalledCourse[] }) {
                     <ProgressBar
                       percent={p.steps.length === 0 ? 0 : (100 * p.steps_passed) / p.steps.length}
                       label={`${p.title} steps done`}
-                      text={`${String(p.steps_passed)} of ${String(p.steps.length)} steps done`}
+                      text={
+                        p.steps_passed === 0
+                          ? "Not started"
+                          : `${String(p.steps_passed)} of ${String(p.steps.length)} steps done`
+                      }
                       size="sm"
                     />
                   </li>
@@ -187,6 +191,7 @@ export function ProjectScreen({
   const isActive = contentId === activeId;
   const next = p.steps.find((s) => !s.passed);
   const file = p.files.find((f) => f.path === open);
+  const first = p.steps[0];
 
   return (
     <>
@@ -215,6 +220,13 @@ export function ProjectScreen({
           text={`${String(p.steps_passed)} of ${String(total)} steps done`}
         />
       )}
+      {p.steps_passed === 0 && !p.files.some((f) => f.edited) && first && (
+        <p className="notice project-not-started" role="note">
+          You haven&apos;t started this project yet. Its first step is in{" "}
+          <strong>{first.module_title}</strong>: “{first.title}”. Your own code will show here as
+          you work on it.
+        </p>
+      )}
       {!finished(p) && next && isActive && next.unlocked && (
         <p className="btn-row">
           <Link className="btn btn-primary" to={routes.level(next.module_id, next.activity_id)}>
@@ -237,6 +249,9 @@ export function ProjectScreen({
                 >
                   {name}
                   {name === p.entry && <span className="muted"> (runs)</span>}
+                  {p.files.find((f) => f.path === name && !f.edited) && (
+                    <span className="file-tag">starter</span>
+                  )}
                 </button>
               </li>
             ))}
@@ -248,10 +263,19 @@ export function ProjectScreen({
               <LessonMarkdown markdown={aboutMarkdown(p, course.title)} />
             </div>
           ) : (
-            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- long code scrolls; focusable for keyboard users (WCAG 2.1.1)
-            <pre className="project-code" tabIndex={0} aria-label={`Contents of ${file.path}`}>
-              <code>{file.content}</code>
-            </pre>
+            <>
+              <p className={`file-origin${file.edited ? " is-yours" : ""}`}>
+                {file.edited
+                  ? "Your code, as you last saved it."
+                  : `Starter code from the course. Your own code replaces it when you work on ${
+                      next ? `step ${String(next.step)}` : "the project"
+                    }.`}
+              </p>
+              {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- long code scrolls; focusable for keyboard users (WCAG 2.1.1) */}
+              <pre className="project-code" tabIndex={0} aria-label={`Contents of ${file.path}`}>
+                <code>{file.content}</code>
+              </pre>
+            </>
           )}
         </div>
       </section>

@@ -44,7 +44,7 @@ Primary navigation is a top bar (KGPractica mark, then the links below, a "Saved
 - **Home** — continue learning, progress tiles, every installed course as a card, sync/update status.
 - **Course** — the course overview: modules, their steps (lesson, practice, checkpoint), prerequisites, completion state.
 - **Achievements** — XP, badges, streak, milestones.
-- **Submissions** — local snapshots and GitHub submission history.
+- **Submissions** — not in the top bar: work is sent automatically (ADR-0027). Reached from Settings → Sending to your trainer, the "connect GitHub" prompts and the integrity notice; it has the details, the history and "Send now".
 - **Settings** — course source, GitHub connection, appearance, accessibility, updates, diagnostics.
 
 ## 4. Core screens
@@ -67,7 +67,7 @@ The page fills the first screen at 1366×768 in three bands, then a footer row:
 - **Continue card** (white): the navy course cover, the course title, its goal, the next step in words ("Next: level 4 of …"), course progress, and one **Continue** button. Text keeps a readable width (46rem); at 1100px and below the button sits under the text.
 - **Your progress**: three tiles with display-size numbers: XP (points for practice), modules complete (links to the course), badges with the latest one.
 - **My courses**: one card per installed course (cover, module count, time, level, progress, Start / Resume / Review), and an **Add a course** card.
-- **Footer row** above a thin rule: where to send work (Submissions), any app update, and "How KGPractica works".
+- **Footer row** above a thin rule: any app update, and "How KGPractica works".
 - The top bar shows a quiet "Saved" with a green tick at every width (the local-save indicator).
 
 ### Top bar
@@ -146,6 +146,7 @@ The page fills the first screen at 1366×768 in three bands, then a footer row:
 
 ### Projects
 - Always in the top bar. A showcase of the projects the learner **finished**, one card per project across all their courses: the navy cover, "Finished", the title, the course, a short summary and "N files · Python". Projects not finished yet are listed below with their steps done.
+- Each file says whether it is the learner's own code ("Your code, as you last saved it") or the course's starter code, which the file list also tags "starter". A project with no step done says so and names its first step.
 - A card opens the project: **About this project** first (what it does, the file that runs, what it prints when finished), then each file in a viewer beside the file list, then the steps with their state. "Continue with step N" appears only for the course that is open.
 - Submissions include `project/<id>/README.md` with the same explanation for the trainer, unless the course provides its own README.
 - In practice, a project step shows "Step N of your project" and the files it adds, a **Learn** box with the one idea, then **Build**: a file list (the entry file marked "runs") above the editor. Each file saves as the learner types; "Reset this file" is offered only for files this step adds.
@@ -157,6 +158,7 @@ The page fills the first screen at 1366×768 in three bands, then a footer row:
 - XP rules must be documented and consistent (ADR-0007), and explained in plain language on this screen.
 
 ### Submission center
+- Not in the top bar (ADR-0027): sending is automatic after passed levels and checkpoints. Settings shows how sending stands (connected account, last sent, anything waiting) and links here.
 - Explain exactly which files will be committed and pushed.
 - Show repository destination, branch, and visibility. Submissions to a fork of a public course are public (ADR-0004).
 - Only files under `submissions/` are committed (ADR-0003).

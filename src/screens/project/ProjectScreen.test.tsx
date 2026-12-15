@@ -19,8 +19,8 @@ function project(extra: Partial<ProjectView> = {}): ProjectView {
     entry: "main.py",
     is_course: false,
     files: [
-      { path: "main.py", content: "mark = input()\nprint(mark)" },
-      { path: "marks.txt", content: "90" },
+      { path: "main.py", content: "mark = input()\nprint(mark)", edited: true },
+      { path: "marks.txt", content: "90", edited: false },
     ],
     steps_passed: 1,
     steps: [
@@ -139,6 +139,11 @@ describe("One project", () => {
     expect(screen.getByText(/is the one that runs/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /^main\.py/ }));
     expect(screen.getByLabelText("Contents of main.py")).toHaveTextContent("mark = input()");
+    expect(screen.getByText("Your code, as you last saved it.")).toBeInTheDocument();
+    // A file the learner hasn't changed says it is the course's starter code.
+    await userEvent.click(screen.getByRole("button", { name: /^marks\.txt/ }));
+    expect(screen.getByRole("button", { name: /^marks\.txt/ })).toHaveTextContent("starter");
+    expect(screen.getByText(/Starter code from the course/)).toHaveTextContent("step 2");
     expect(screen.getByRole("link", { name: /Continue with step 2/ })).toHaveAttribute(
       "href",
       "/learn/m2/level?activity=gb-2",
@@ -148,6 +153,22 @@ describe("One project", () => {
     expect(within(steps).getAllByText("Done")).toHaveLength(1);
     expect(within(steps).getByText("Locked")).toBeInTheDocument();
     expect((await axe(container)).violations).toEqual([]);
+  });
+
+  it("says plainly when the project hasn't been started", async () => {
+    mockCommands({
+      get_project: () =>
+        project({
+          steps_passed: 0,
+          steps: project().steps.map((s) => ({ ...s, passed: false })),
+          files: [{ path: "main.py", content: "# starter", edited: false }],
+        }),
+    });
+    wrap(<ProjectScreen courses={[PY]} activeId="python-basics" />, "/project/python-basics");
+    expect(await screen.findByRole("note")).toHaveTextContent(
+      "You haven't started this project yet. Its first step is in Basics: “Ask for a mark”.",
+    );
+    expect(screen.getByRole("link", { name: /Start step 1/ })).toBeInTheDocument();
   });
 
   it("offers no step link for a course that isn't open", async () => {

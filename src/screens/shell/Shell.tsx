@@ -32,7 +32,6 @@ const SECTIONS = [
   { path: routes.project, label: "Projects" },
   { path: routes.skills, label: "My skills" },
   { path: routes.achievements, label: "Achievements" },
-  { path: routes.submissions, label: "Submissions" },
 ] as const;
 
 /** Old addresses (0.1.0) still work: they forward to the new ones. */

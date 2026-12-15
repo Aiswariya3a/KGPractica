@@ -52,6 +52,8 @@ pub fn steps(model: &CourseModel) -> Vec<StepRef<'_>> {
 pub struct ProjectFile {
     pub path: String,
     pub content: String,
+    /// The learner has saved their own version; `false` is the course's starter code.
+    pub edited: bool,
 }
 
 /// A safe relative path inside the project folder. The schema already checks this; it is
@@ -76,14 +78,14 @@ pub fn workspace(store: &Store, model: &CourseModel, upto: u64) -> AppResult<Vec
     let Some(project) = &model.course.project else {
         return Ok(Vec::new());
     };
-    let mut files: BTreeMap<String, String> = BTreeMap::new();
+    let mut files: BTreeMap<String, (String, bool)> = BTreeMap::new();
     for s in steps(model).iter().filter(|s| s.step <= upto) {
         if let Some(declared) = s.activity.data["files"].as_object() {
             for (path, content) in declared {
                 if safe_path(path) {
                     files.insert(
                         path.clone(),
-                        content.as_str().unwrap_or_default().to_owned(),
+                        (content.as_str().unwrap_or_default().to_owned(), false),
                     );
                 }
             }
@@ -91,13 +93,17 @@ pub fn workspace(store: &Store, model: &CourseModel, upto: u64) -> AppResult<Vec
     }
     for (path, content) in store.project_files(&model.manifest.content_id, &project.id)? {
         if safe_path(&path) {
-            files.insert(path, content);
+            files.insert(path, (content, true));
         }
     }
     // The entry file first, then the rest by path.
     let mut list: Vec<ProjectFile> = files
         .into_iter()
-        .map(|(path, content)| ProjectFile { path, content })
+        .map(|(path, (content, edited))| ProjectFile {
+            path,
+            content,
+            edited,
+        })
         .collect();
     list.sort_by_key(|f| (f.path != project.entry, f.path.clone()));
     Ok(list)
@@ -355,6 +361,20 @@ mod tests {
                 ("report.py", "def total(marks):\n    return 0\n"),
             ]),
             "step 2 continues from the learner's main.py and adds report.py"
+        );
+        // The learner's own file is marked as theirs; the others are the course's starter code.
+        let edited: Vec<(String, bool)> = workspace(&store, &model, 2)
+            .unwrap()
+            .into_iter()
+            .map(|f| (f.path, f.edited))
+            .collect();
+        assert_eq!(
+            edited,
+            [
+                ("main.py".to_owned(), true),
+                ("marks.txt".to_owned(), false),
+                ("report.py".to_owned(), false)
+            ]
         );
         // Only files of the project, inside its folder, can be saved.
         for bad in ["other.py", "../main.py", "/main.py", "a\\b.py"] {

@@ -52,9 +52,10 @@ export function HelpScreen() {
         <section aria-labelledby="help-offline">
           <h2 id="help-offline">Working offline and sending your work</h2>
           <p>
-            Everything you do is saved on this computer, and works without the internet. When you
-            are ready, send your work to your trainer from{" "}
-            <Link to={routes.submissions}>Submissions</Link>. Nothing is sent until you press send.
+            Everything you do is saved on this computer, and works without the internet. Each time
+            you pass a level or finish a checkpoint, your work is sent to your trainer by itself.
+            Without the internet it waits, and goes when you are back online. You can see what is
+            sent on the <Link to={routes.submissions}>Submissions</Link> page, from Settings.
           </p>
         </section>
       </div>
