@@ -14,6 +14,7 @@ import { Button } from "../../ui/components/Button";
 import { Dialog } from "../../ui/components/Dialog";
 import { StatusBadge } from "../../ui/components/StatusBadge";
 import { Tabs } from "../../ui/components/Tabs";
+import { InfoIcon, PlayIcon } from "../../ui/icons";
 import { CodeEditor } from "./CodeEditor";
 import { languageForPath } from "./languages";
 import type { CodeEditorHandle, CodeLanguage } from "./CodeEditor";
@@ -324,11 +325,25 @@ function CoderBody({
 
   return (
     <section className="coder" aria-label="Code workspace">
-      <p id={hintId} className="muted coder-hint">
-        {debugging ? "Find and fix the bug. " : ""}
-        Ctrl+Enter runs, Ctrl+Shift+Enter runs the tests. Tab and Escape leave the editor; Ctrl+]
-        indents.
-      </p>
+      {debugging && <p className="coder-hint">Find and fix the bug.</p>}
+      <div className="coder-head">
+        {/* The runtime's name already says the language ("Python", "SQL", …). */}
+        <span className="coder-lang coder-runtime">{services.runtimeLabel(kind)}</span>
+        <span className="info-tip">
+          <button
+            type="button"
+            className="info-tip-button"
+            aria-label="Keyboard shortcuts"
+            aria-describedby={hintId}
+          >
+            <InfoIcon />
+          </button>
+          <span id={hintId} role="tooltip" className="info-tip-text">
+            Ctrl+Enter runs. Ctrl+Shift+Enter runs the tests. Tab and Escape leave the editor;
+            Ctrl+] indents.
+          </span>
+        </span>
+      </div>
       {project && (
         <nav className="project-files" aria-label="Project files">
           <ul>
@@ -367,15 +382,6 @@ function CoderBody({
         onRun={() => void doRun()}
         onRunTests={() => void doTests(false)}
       />
-      <div className="coder-bar">
-        <span className="muted">{services.runtimeLabel(kind)}</span>
-        <span className="muted" aria-live="polite">
-          {saving.status === "saving" && "Saving…"}
-          {saving.status === "saved" && "Saved on this computer"}
-          {saving.status === "unsaved" && "Unsaved changes"}
-          {saving.status === "failed" && "Not saved. It will retry when you edit again."}
-        </span>
-      </div>
       {!(client.interactive && readsInput(data.language)) && (
         <details className="stdin-box">
           <summary>Input for Run</summary>
@@ -389,9 +395,9 @@ function CoderBody({
           />
         </details>
       )}
-      <div className="btn-row">
+      <div className="coder-actions">
         <Button onClick={() => void doRun()} disabled={locked} aria-keyshortcuts="Control+Enter">
-          Run
+          <PlayIcon /> Run
         </Button>
         <Button
           onClick={() => void doTests(false)}
@@ -399,9 +405,6 @@ function CoderBody({
           aria-keyshortcuts="Control+Shift+Enter"
         >
           Run tests
-        </Button>
-        <Button variant="primary" onClick={() => void doTests(true)} disabled={locked}>
-          {busy && typeof busy === "object" && busy.submit ? "Checking…" : "Submit for checking"}
         </Button>
         {canReset && (
           <Button variant="ghost" onClick={() => setConfirmReset(true)} disabled={locked}>
@@ -421,6 +424,15 @@ function CoderBody({
             Stop
           </Button>
         )}
+        <span className="muted coder-save" aria-live="polite">
+          {saving.status === "saving" && "Saving…"}
+          {saving.status === "saved" && "Saved"}
+          {saving.status === "unsaved" && "Unsaved changes"}
+          {saving.status === "failed" && "Not saved. It will retry when you edit again."}
+        </span>
+        <Button variant="primary" onClick={() => void doTests(true)} disabled={locked}>
+          {busy && typeof busy === "object" && busy.submit ? "Checking…" : "Submit for checking"}
+        </Button>
       </div>
       <p className="muted" role="status">
         {status}

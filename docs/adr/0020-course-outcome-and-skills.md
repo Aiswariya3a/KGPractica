@@ -15,7 +15,7 @@ badges, which say how much a learner did, not what they can do.
 1. **A course states one outcome and its skills** in `course.json`:
    - `outcome`: one or two plain sentences, for example "Write, run and explain your own Grade
      Book program in Python."
-   - `skills`: 1–30 items `{ "id", "title" }`. The title is written as the learner would say it:
+   - `skills`: 1–300 items (raised from 30 on 2026-12-15; the My skills page groups them by module and filters them) `{ "id", "title" }`. The title is written as the learner would say it:
      "I can repeat steps with a loop".
    - Both are optional, so existing courses still load, but `skills` requires `outcome`. Courses
      that use them need KGPractica 0.3.0 or newer.

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { InlineMarkdown } from "../../markdown/InlineMarkdown";
 import { Button } from "../../ui/components/Button";
-import { common, items } from "../guards";
+import { common, items, optStr } from "../guards";
 import type { Common, Item } from "../guards";
 import { defineRenderer } from "../registry";
 import type { RendererProps } from "../types";
@@ -9,16 +9,24 @@ import { feedbackFor, Mark } from "./shared";
 
 interface OrderingData extends Common {
   items: Item[];
+  /** The items are lines of code: shown exactly, indentation included. */
+  code: boolean;
 }
 
 function parse(data: unknown): OrderingData | null {
   const c = common(data);
   const list = c && items(c.raw, "items");
-  return c && list ? { ...c, items: list } : null;
+  if (!c || !list) return null;
+  // `language` marks lines of code; lines that start with spaces are code too, because Markdown
+  // would drop the indentation that Python needs.
+  const code = optStr(c.raw, "language") !== undefined || list.some((i) => /^[ \t]/.test(i.text));
+  return { ...c, items: list, code };
 }
 
-function plain(markdown: string): string {
-  return markdown.replace(/[`*_~]/g, "");
+function plain(text: string, code: boolean): string {
+  if (!code) return text.replace(/[`*_~]/g, "");
+  const indent = text.length - text.trimStart().length;
+  return indent > 0 ? `${text.trim()} (indented ${String(indent)} spaces)` : text.trim();
 }
 
 /** Move up / move down buttons, with each move announced (no drag required). */
@@ -49,7 +57,7 @@ function Ordering({ data, idPrefix, disabled, feedback, onChange }: RendererProp
     setOrder(next);
     onChange({ kind: "order", order: next.map((i) => i.id) });
     setAnnouncement(
-      `${plain(item.text)} moved to position ${String(target + 1)} of ${String(order.length)}.`,
+      `${plain(item.text, data.code)} moved to position ${String(target + 1)} of ${String(order.length)}.`,
     );
     const atEdge = target === 0 || target === order.length - 1;
     const button = atEdge ? (delta === -1 ? "down" : "up") : delta === -1 ? "up" : "down";
@@ -65,7 +73,11 @@ function Ordering({ data, idPrefix, disabled, feedback, onChange }: RendererProp
               {i + 1}
             </span>
             <span className="order-text">
-              <InlineMarkdown>{item.text}</InlineMarkdown>
+              {data.code ? (
+                <code className="order-code">{item.text}</code>
+              ) : (
+                <InlineMarkdown>{item.text}</InlineMarkdown>
+              )}
             </span>
             <Mark correct={feedbackFor(feedback, item.id)} />
             <span className="btn-row">
@@ -73,7 +85,7 @@ function Ordering({ data, idPrefix, disabled, feedback, onChange }: RendererProp
                 id={`${idPrefix}-${item.id}-up`}
                 variant="ghost"
                 disabled={disabled || i === 0}
-                aria-label={`Move up: ${plain(item.text)}`}
+                aria-label={`Move up: ${plain(item.text, data.code)}`}
                 onClick={() => move(i, -1)}
               >
                 ↑
@@ -82,7 +94,7 @@ function Ordering({ data, idPrefix, disabled, feedback, onChange }: RendererProp
                 id={`${idPrefix}-${item.id}-down`}
                 variant="ghost"
                 disabled={disabled || i === order.length - 1}
-                aria-label={`Move down: ${plain(item.text)}`}
+                aria-label={`Move down: ${plain(item.text, data.code)}`}
                 onClick={() => move(i, 1)}
               >
                 ↓

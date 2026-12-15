@@ -215,9 +215,8 @@ describe("Course overview and lessons", () => {
     await userEvent.click(screen.getByRole("link", { name: "Next: Loops" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Loops" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Previous: Values" })).toBeInTheDocument();
-    expect(await screen.findByRole("region", { name: "Submit to GitHub" })).toHaveTextContent(
-      "Finished this lesson? Submit your progress.",
-    );
+    // No separate submit box: work is sent after passed levels (ADR-0027).
+    expect(screen.queryByRole("region", { name: "Submit to GitHub" })).toBeNull();
     expect(screen.queryByRole("link", { name: /Next:/ })).toBeNull();
 
     await userEvent.click(screen.getByRole("link", { name: "values" }));

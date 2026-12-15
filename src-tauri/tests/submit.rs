@@ -459,6 +459,12 @@ fn the_outcome_and_skills_are_submitted_for_the_trainer() {
     assert_eq!(placement["start_module"], "m1-basics", "ms-1 was skipped");
     assert_eq!(placement["answers"][0]["correct"], true);
     assert_eq!(placement["answers"][1]["correct"], false);
+    let readme = world.remote_file("submissions/project/grade-book/README.md");
+    assert!(readme.starts_with("# Grade Book"), "{readme}");
+    assert!(
+        readme.contains("`main.py` is the one that runs"),
+        "{readme}"
+    );
     assert_eq!(
         world.remote_file("submissions/project/grade-book/main.py"),
         "print(open('marks.txt').read())"

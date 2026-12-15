@@ -7,7 +7,9 @@ import type { CoderServices } from "../../activities/coder/services";
 import { common, isObj, rubric } from "../../activities/guards";
 import { describeError } from "../../app/errors";
 import { routes } from "../../app/routes";
-import { QuickSubmit } from "../submissions/QuickSubmit";
+import { useGitHubServices } from "../github/services";
+import { requestSend } from "../submissions/autoSubmit";
+import { SendStatus } from "../submissions/SendStatus";
 import { CheckCircleIcon, CircleIcon, PlayIcon, QuizIcon, XCircleIcon } from "../../ui/icons";
 import type { AppError } from "../../ipc/bindings/AppError";
 import type { AssessmentResult } from "../../ipc/bindings/AssessmentResult";
@@ -668,10 +670,7 @@ function Result({
         </Link>
         {canRetake && <Button onClick={onRetake}>Try the assessment again</Button>}
       </div>
-      <QuickSubmit
-        contentId={contentId}
-        prompt="Submit this checkpoint result so your trainer can see it."
-      />
+      <SendStatus contentId={contentId} />
     </section>
   );
 }
@@ -691,8 +690,11 @@ export function AssessmentScreen({ contentId }: { contentId: string }) {
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const github = useGitHubServices();
   const onFinished = useCallback(
     (r: AssessmentResult) => {
+      // A finished checkpoint is sent to the trainer by itself (ADR-0027).
+      void requestSend(contentId, github);
       setSession(null);
       setResult(r);
       // The cached view still holds the open session until it reloads.
@@ -700,7 +702,7 @@ export function AssessmentScreen({ contentId }: { contentId: string }) {
       void queryClient.invalidateQueries({ queryKey });
       void queryClient.invalidateQueries({ queryKey: ["course-progress"] });
     },
-    [queryClient, queryKey],
+    [queryClient, queryKey, contentId, github],
   );
 
   if (view.isPending) return <StateView kind="loading" title="Loading the assessment…" />;

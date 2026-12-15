@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
@@ -73,12 +74,27 @@ describe("My skills (ADR-0020)", () => {
       "33",
     );
     expect(screen.getByText("1 of 3 skills you can do")).toBeInTheDocument();
+    // Skills are grouped by the module that first teaches them.
+    const groups = [...container.querySelectorAll("details.skill-group")] as HTMLElement[];
+    expect(groups.map((g) => g.querySelector("summary")?.textContent)).toEqual([
+      "Basics1 of 2 can do",
+      "Files0 of 1 can do",
+    ]);
     const items = screen.getAllByRole("listitem").filter((li) => li.classList.contains("skill"));
     expect(items.map((li) => li.textContent)).toEqual([
-      expect.stringMatching(/store a value.*Can do.*Basics \(checkpoint passed\)/),
-      expect.stringMatching(/repeat steps.*Practising.*Basics \(checkpoint passed\), Loops$/),
-      expect.stringMatching(/read a file.*Not started.*Files$/),
+      expect.stringMatching(/store a value.*Can do$/),
+      expect.stringMatching(/repeat steps.*Practising.*Also taught in Loops$/),
+      expect.stringMatching(/read a file.*Not started$/),
     ]);
+    // A filter narrows the list, with counts on each choice.
+    await userEvent.click(screen.getByRole("button", { name: "Practising 1" }));
+    expect(screen.getByRole("button", { name: "Practising 1" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    const shown = screen.getAllByRole("listitem").filter((li) => li.classList.contains("skill"));
+    expect(shown).toHaveLength(1);
+    expect(shown[0]).toHaveTextContent("I can repeat steps with a loop");
     const table = screen.getByRole("table");
     expect(within(table).getByRole("row", { name: /Basics 90% 70% .*Passed/ })).toBeInTheDocument();
     expect(
@@ -111,9 +127,7 @@ describe("My skills (ADR-0020)", () => {
     expect(card).toHaveTextContent("3 of 3 skills you can do");
     expect(card).toHaveTextContent("1 of 2 checkpoints passed");
     expect(card).toHaveTextContent("3 of 3 modules complete");
-    expect(
-      await within(card).findByRole("button", { name: "Submit to GitHub" }),
-    ).toBeInTheDocument();
+    expect(within(card).queryByRole("button", { name: "Submit to GitHub" })).toBeNull();
   });
 
   it("says so when the course has not listed skills", async () => {

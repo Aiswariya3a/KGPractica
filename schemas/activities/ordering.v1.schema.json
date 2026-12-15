@@ -28,6 +28,10 @@
     "explanation": {
       "$ref": "../common.schema.json#/$defs/markdown"
     },
+    "language": {
+      "description": "The items are lines of code in this language: shown exactly as written, indentation included. Lines that start with spaces are shown as code even without it.",
+      "$ref": "../common.schema.json#/$defs/codeLanguage"
+    },
     "items": {
       "type": "array",
       "minItems": 2,

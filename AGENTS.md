@@ -77,7 +77,7 @@ Technology choices may be changed only through a documented architecture decisio
 - XP, mastery, and hint rules are defined in ADR-0007 and computed only by the application service.
 - Keep student data and course content changes separable. Detect conflicts and require a safe resolution path.
 - Failed network operations remain queued/retryable without blocking learning.
-- GitHub push is a manual, explicit student action unless a later product decision explicitly changes this.
+- Work is sent to the student's fork automatically after each passed level and each finished checkpoint, and retried when offline (ADR-0027). Otherwise a push is an explicit student action ("Send now" on the Submissions page). Never send on every keystroke.
 
 ## Testing requirements
 

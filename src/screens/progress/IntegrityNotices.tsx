@@ -1,3 +1,5 @@
+import { Link } from "react-router";
+import { routes } from "../../app/routes";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { describeError } from "../../app/errors";
@@ -58,7 +60,7 @@ export function IntegrityBanner({ flags }: { flags: IntegrityFlag[] }) {
       </ul>
       <p className="muted">
         This note is permanent and is included in your submissions. Everything else you have done is
-        kept.
+        kept. The details are on the <Link to={routes.submissions}>Submissions</Link> page.
       </p>
       <details className="tech-details">
         <summary>Why am I seeing this?</summary>

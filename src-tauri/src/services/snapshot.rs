@@ -236,6 +236,30 @@ pub fn build(store: &Store, request: &SnapshotRequest<'_>) -> AppResult<Snapshot
         if let Some(project) = crate::services::projects::project(store, model)?
             && safe_id(&project.id)
         {
+            // A short explanation for the trainer, unless the course gives its own README.
+            if !project
+                .files
+                .iter()
+                .any(|f| f.path.eq_ignore_ascii_case("README.md"))
+            {
+                let mut readme = format!(
+                    "# {}\n\n{}\n\nThe file `{}` is the one that runs. Steps done: {} of {}.\n",
+                    project.title,
+                    project.summary,
+                    project.entry,
+                    project.steps_passed,
+                    project.steps.len()
+                );
+                if let Some(result) = &project.result {
+                    readme.push_str("\n## What it does when it's finished\n\n");
+                    readme.push_str(result);
+                    readme.push('\n');
+                }
+                files.push(SnapshotFile {
+                    path: format!("project/{}/README.md", project.id),
+                    bytes: readme.into_bytes(),
+                });
+            }
             for file in project.files {
                 if crate::services::projects::safe_path(&file.path) {
                     files.push(SnapshotFile {

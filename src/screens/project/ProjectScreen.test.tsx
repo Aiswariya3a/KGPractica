@@ -1,11 +1,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router";
 import { describe, expect, it } from "vitest";
 import { axe } from "vitest-axe";
 import type { ProjectView } from "../../ipc/bindings/ProjectView";
 import { mockCommands } from "../../test/ipc";
-import { ProjectScreen } from "./ProjectScreen";
+import { course } from "../../test/ipc";
+import { ProjectScreen, ProjectsScreen } from "./ProjectScreen";
 
 function project(extra: Partial<ProjectView> = {}): ProjectView {
   return {
@@ -57,68 +59,101 @@ function project(extra: Partial<ProjectView> = {}): ProjectView {
   };
 }
 
-function show() {
+const PY = course("python-basics", "Python Basics");
+const WEB = course("flask-blog", "Flask Blog");
+
+function wrap(ui: React.ReactNode, at = "/project") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[at]}>
         <main>
-          <ProjectScreen contentId="python-basics" />
+          <Routes>
+            <Route path="/project" element={ui} />
+            <Route path="/project/:contentId" element={ui} />
+          </Routes>
         </main>
       </MemoryRouter>
     </QueryClientProvider>,
   );
 }
 
-describe("My project (ADR-0022)", () => {
-  it("shows what to build, each step's state, the next step and the code so far", async () => {
-    mockCommands({ get_project: () => project() });
-    const { container } = show();
+const DONE = () =>
+  project({
+    steps_passed: 3,
+    steps: project().steps.map((s) => ({ ...s, passed: true, unlocked: true })),
+  });
+
+describe("Projects showcase (ADR-0022)", () => {
+  it("shows every finished project as a card, across courses, and the rest in progress", async () => {
+    mockCommands({
+      get_project: (args) =>
+        args.contentId === "python-basics"
+          ? DONE()
+          : project({ id: "blog", title: "My blog", steps_passed: 1 }),
+    });
+    const { container } = wrap(<ProjectsScreen courses={[PY, WEB]} />);
+    const finished = await screen.findByRole("region", { name: "Finished" });
+    const card = within(finished).getByRole("listitem");
+    expect(card).toHaveTextContent("Grade Book");
+    expect(card).toHaveTextContent("Python Basics");
+    expect(card).toHaveTextContent("2 files · Python");
     expect(
-      await screen.findByRole("heading", { level: 1, name: "My project: Grade Book" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("1 of 3 steps done")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Continue with step 2" })).toHaveAttribute(
-      "href",
-      "/learn/m2/level?activity=gb-2",
-    );
-    const items = screen
-      .getAllByRole("listitem")
-      .filter((li) => li.classList.contains("project-step-item"));
-    expect(items.map((li) => li.textContent)).toEqual([
-      expect.stringMatching(/Step 1: Ask for a mark.*Learn it in Basics\..*Done/),
-      expect.stringMatching(/Step 2: Add two marks.*Up next/),
-      expect.stringMatching(/Step 3: Report the grade.*Unlocks with Functions\..*Locked/),
-    ]);
-    // A locked step is not a link.
-    expect(within(items[2] as HTMLElement).queryByRole("link")).toBeNull();
-    expect(screen.getByLabelText("Contents of main.py")).toHaveTextContent("print(mark)");
-    expect(screen.getByText("marks.txt")).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "When it's finished" })).toHaveTextContent(
-      "Total: 170",
-    );
+      within(card).getByRole("link", { name: "Grade Book, from Python Basics" }),
+    ).toHaveAttribute("href", "/project/python-basics");
+    const going = screen.getByRole("region", { name: "In progress" });
+    expect(going).toHaveTextContent("My blog");
+    expect(going).toHaveTextContent("1 of 3 steps done");
     expect((await axe(container)).violations).toEqual([]);
   });
 
-  it("congratulates when every step is done", async () => {
-    mockCommands({
-      get_project: () =>
-        project({
-          steps_passed: 3,
-          steps: project().steps.map((s) => ({ ...s, unlocked: true, passed: true })),
-        }),
-    });
-    show();
-    expect(await screen.findByText("You finished your project. Well done!")).toHaveAttribute(
-      "role",
-      "status",
+  it("says where finished projects will appear, and when a course has none", async () => {
+    mockCommands({ get_project: () => project() });
+    const { unmount } = wrap(<ProjectsScreen courses={[PY]} />);
+    expect(await screen.findByText(/Finish a project and it appears here/)).toBeInTheDocument();
+    unmount();
+    mockCommands({ get_project: () => null });
+    wrap(<ProjectsScreen courses={[PY]} />);
+    expect(
+      await screen.findByRole("heading", { name: "Your courses have no projects yet" }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("One project", () => {
+  it("opens with what the project is, then shows each file and the steps", async () => {
+    mockCommands({ get_project: () => project() });
+    const { container } = wrap(
+      <ProjectScreen courses={[PY]} activeId="python-basics" />,
+      "/project/python-basics",
     );
-    expect(screen.queryByRole("link", { name: /Continue with step/ })).toBeNull();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Grade Book" }),
+    ).toBeInTheDocument();
+    // The explanation comes first.
+    expect(screen.getByRole("button", { name: "About this project" })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    expect(screen.getByText(/reads marks and reports the total/)).toBeInTheDocument();
+    expect(screen.getByText(/is the one that runs/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /^main\.py/ }));
+    expect(screen.getByLabelText("Contents of main.py")).toHaveTextContent("mark = input()");
+    expect(screen.getByRole("link", { name: /Continue with step 2/ })).toHaveAttribute(
+      "href",
+      "/learn/m2/level?activity=gb-2",
+    );
+    const steps = screen.getByRole("heading", { name: "Steps" }).nextElementSibling as HTMLElement;
+    expect(steps).toHaveTextContent("1. Ask for a mark");
+    expect(within(steps).getAllByText("Done")).toHaveLength(1);
+    expect(within(steps).getByText("Locked")).toBeInTheDocument();
+    expect((await axe(container)).violations).toEqual([]);
   });
 
-  it("says so when the course has no project", async () => {
-    mockCommands({ get_project: () => null });
-    show();
-    expect(await screen.findByText("This course has no project")).toBeInTheDocument();
+  it("offers no step link for a course that isn't open", async () => {
+    mockCommands({ get_project: () => project() });
+    wrap(<ProjectScreen courses={[PY, WEB]} activeId="flask-blog" />, "/project/python-basics");
+    await screen.findByRole("heading", { level: 1, name: "Grade Book" });
+    expect(screen.queryByRole("link", { name: /Continue with step/ })).toBeNull();
   });
 });

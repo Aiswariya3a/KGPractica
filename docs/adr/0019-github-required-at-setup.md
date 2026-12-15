@@ -32,7 +32,7 @@ The product owner decided that every learner must sign in and have a fork before
    can switch to another course from there. Local progress is untouched.
 6. **Unchanged:**
    - Learning stays fully offline after setup; the fork check at start-up reads SQLite only.
-   - Submitting stays a manual, explicit action (AGENTS.md). Setup creates and clones the fork
+   - Submitting stays a manual, explicit action (AGENTS.md). Amended by ADR-0027: work is now sent automatically after each passed level and checkpoint. Setup creates and clones the fork
      but commits and pushes nothing.
    - Disconnecting GitHub later does not lock the course; Submissions asks to connect again.
    - Nothing here is tamper-proof (AGENTS.md, ADR-0009).

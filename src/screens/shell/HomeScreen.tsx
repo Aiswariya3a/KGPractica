@@ -185,7 +185,6 @@ export function HomeScreen({
     <div className="page">
       <header className="page-header">
         <h1>{name ? `Welcome back, ${name}` : "Welcome back"}</h1>
-        <p className="muted">Your next step is ready. Everything works offline.</p>
       </header>
 
       {progress.data && <IntegrityBanner flags={progress.data.integrity_flags} />}
@@ -274,9 +273,6 @@ export function HomeScreen({
       </section>
 
       <footer className="home-footer">
-        <p className="muted">
-          Send your work to your trainer from <Link to={routes.submissions}>Submissions</Link>.
-        </p>
         <ul>
           <AppUpdateStatus />
           <li>

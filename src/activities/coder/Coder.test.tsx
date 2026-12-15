@@ -239,7 +239,7 @@ describe("Coder workspace", () => {
   it("runs code with the given input and shows the output", async () => {
     const { client, runs } = fakeClient(sumEngine);
     const { container } = setup(PY_ACTIVITY, { runtime: () => client });
-    expect(screen.getByText("Python", { selector: ".coder-bar span" })).toBeInTheDocument();
+    expect(screen.getByText("Python", { selector: ".coder-runtime" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Check answer" })).toBeNull();
     expect((await axe(container)).violations).toEqual([]);
 
@@ -341,7 +341,7 @@ describe("Coder workspace", () => {
       () => expect(drafts.at(-1)).toEqual(["code-py", "a = int(input())\nb = int(input())\nx"]),
       { timeout: 2000 },
     );
-    expect(await screen.findByText("Saved on this computer")).toBeInTheDocument();
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
   });
 
   it("starts from the saved draft and can reset to the starter code", async () => {

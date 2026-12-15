@@ -1,3 +1,4 @@
+import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -19,7 +20,11 @@ const FLAG: IntegrityFlag = {
 
 describe("IntegrityBanner", () => {
   it("states what was detected, when, and what is void, with no dismiss control", async () => {
-    const { container } = render(<IntegrityBanner flags={[FLAG]} />);
+    const { container } = render(
+      <MemoryRouter>
+        <IntegrityBanner flags={[FLAG]} />
+      </MemoryRouter>,
+    );
     const banner = screen.getByRole("region", { name: "A note about your work" });
     expect(banner).toHaveTextContent(
       "Changes not made by KGPractica were found in your submissions on GitHub.",
@@ -34,24 +39,26 @@ describe("IntegrityBanner", () => {
 
   it("explains flags with nothing affected and flags recorded elsewhere", () => {
     render(
-      <IntegrityBanner
-        flags={[
-          {
-            ...FLAG,
-            flag_uid: "c",
-            kind: "local_content_modified",
-            voided_assessments: 0,
-            frozen_xp: 0,
-          },
-          {
-            ...FLAG,
-            flag_uid: "d",
-            kind: "local_db_modified",
-            imported_from_fork: true,
-            voided_assessments: 1,
-          },
-        ]}
-      />,
+      <MemoryRouter>
+        <IntegrityBanner
+          flags={[
+            {
+              ...FLAG,
+              flag_uid: "c",
+              kind: "local_content_modified",
+              voided_assessments: 0,
+              frozen_xp: 0,
+            },
+            {
+              ...FLAG,
+              flag_uid: "d",
+              kind: "local_db_modified",
+              imported_from_fork: true,
+              voided_assessments: 1,
+            },
+          ]}
+        />
+      </MemoryRouter>,
     );
     expect(screen.getByText(/put the original files back/)).toBeInTheDocument();
     expect(screen.getByText("No checkpoint results or XP were affected.")).toBeInTheDocument();
@@ -60,7 +67,11 @@ describe("IntegrityBanner", () => {
   });
 
   it("renders nothing without flags", () => {
-    const { container } = render(<IntegrityBanner flags={[]} />);
+    const { container } = render(
+      <MemoryRouter>
+        <IntegrityBanner flags={[]} />
+      </MemoryRouter>,
+    );
     expect(container).toBeEmptyDOMElement();
   });
 });

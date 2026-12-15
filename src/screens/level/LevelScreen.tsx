@@ -35,7 +35,9 @@ import { Button } from "../../ui/components/Button";
 import { StateView } from "../../ui/components/StateView";
 import { BookIcon, CheckIcon, LockIcon, QuizIcon } from "../../ui/icons";
 import { useOutline } from "../lesson/useOutline";
-import { QuickSubmit } from "../submissions/QuickSubmit";
+import { useGitHubServices } from "../github/services";
+import { requestSend } from "../submissions/autoSubmit";
+import { SendStatus } from "../submissions/SendStatus";
 
 export const coursePathKey = (contentId: string) => ["course-path", contentId] as const;
 
@@ -176,8 +178,14 @@ export function LevelScreen({ contentId }: { contentId: string }) {
     gcTime: 0,
   });
 
+  const github = useGitHubServices();
   const onProgress = useCallback(
     (progress: ActivityProgress) => {
+      const before = queryClient
+        .getQueryData<ModuleActivities>(activitiesKey)
+        ?.activities.find((a) => a.id === progress.activity_id)?.progress.passed;
+      // A passed level sends the work to the trainer by itself (ADR-0027).
+      if (progress.passed && !before) void requestSend(contentId, github);
       queryClient.setQueryData<ModuleActivities>(
         activitiesKey,
         (old) =>
@@ -191,7 +199,7 @@ export function LevelScreen({ contentId }: { contentId: string }) {
       void queryClient.invalidateQueries({ queryKey: coursePathKey(contentId) });
       void queryClient.invalidateQueries({ queryKey: ["course-progress"] });
     },
-    [queryClient, activitiesKey, contentId],
+    [queryClient, activitiesKey, contentId, github],
   );
 
   if (path.isPending || activities.isPending)
@@ -415,16 +423,7 @@ function LevelView({
                 onProgress={onProgress}
                 onNext={next?.go}
                 {...(next ? { nextLabel: next.label } : {})}
-                afterResult={
-                  <QuickSubmit
-                    contentId={contentId}
-                    prompt={
-                      activity.type === "short-answer" || activity.type === "practical-task"
-                        ? "Project reviewed? Submit it so your trainer can see it."
-                        : "Done for now? Submit your progress."
-                    }
-                  />
-                }
+                afterResult={<SendStatus contentId={contentId} />}
               />
             </CoderServicesContext.Provider>
           </section>

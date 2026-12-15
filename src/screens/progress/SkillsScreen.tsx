@@ -1,15 +1,16 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { describeError } from "../../app/errors";
 import { routes } from "../../app/routes";
 import type { AppError } from "../../ipc/bindings/AppError";
 import type { CourseOutcome } from "../../ipc/bindings/CourseOutcome";
+import type { SkillProgress } from "../../ipc/bindings/SkillProgress";
 import type { SkillState } from "../../ipc/bindings/SkillState";
 import { getCourseOutcome } from "../../ipc/commands";
 import { ProgressBar } from "../../ui/components/ProgressBar";
 import { StatusBadge, type Tone } from "../../ui/components/StatusBadge";
 import { StateView } from "../../ui/components/StateView";
-import { QuickSubmit } from "../submissions/QuickSubmit";
 
 /** Under ["course-progress"], so finishing an activity or checkpoint refreshes it too. */
 export function useCourseOutcome(contentId: string) {
@@ -102,40 +103,10 @@ export function SkillsScreen({ contentId }: { contentId: string }) {
               </li>
             )}
           </ul>
-          <QuickSubmit
-            contentId={contentId}
-            prompt="Submit your completion summary so your trainer can see it."
-          />
         </section>
       )}
 
-      <section aria-labelledby="skills-title">
-        <h2 id="skills-title" className="section-title">
-          Skills
-        </h2>
-        <ul className="skill-list">
-          {o.skills.map((s) => (
-            <li key={s.id} className={`card skill skill-${s.state}`}>
-              <div className="skill-head">
-                <p className="skill-title">{s.title}</p>
-                <StatusBadge tone={STATE[s.state].tone}>{STATE[s.state].label}</StatusBadge>
-              </div>
-              {s.modules.length > 0 && (
-                <p className="muted">
-                  Taught in{" "}
-                  {s.modules.map((m, i) => (
-                    <span key={m.module_id}>
-                      {i > 0 && ", "}
-                      <Link to={routes.lesson(m.module_id)}>{m.title}</Link>
-                      {m.done && " (checkpoint passed)"}
-                    </span>
-                  ))}
-                </p>
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
+      <SkillList skills={o.skills} />
 
       {o.checkpoints.length > 0 && (
         <section aria-labelledby="checkpoints-title">
@@ -175,5 +146,94 @@ export function SkillsScreen({ contentId }: { contentId: string }) {
         </section>
       )}
     </>
+  );
+}
+
+type Filter = "all" | SkillProgress["state"];
+
+const FILTERS: { key: Filter; label: string }[] = [
+  { key: "all", label: "All" },
+  { key: "can_do", label: "Can do" },
+  { key: "practising", label: "Practising" },
+  { key: "not_started", label: "Not started" },
+];
+
+/**
+ * Skills grouped by the module that first teaches them, with a filter, so a course with hundreds
+ * of skills stays readable. Small courses open every group.
+ */
+function SkillList({ skills }: { skills: SkillProgress[] }) {
+  const [filter, setFilter] = useState<Filter>("all");
+  const groups = new Map<string, { title: string; skills: SkillProgress[] }>();
+  for (const s of skills) {
+    const first = s.modules[0];
+    const key = first?.module_id ?? "";
+    const group = groups.get(key) ?? { title: first?.title ?? "Other skills", skills: [] };
+    group.skills.push(s);
+    groups.set(key, group);
+  }
+  const count = (f: Filter) =>
+    f === "all" ? skills.length : skills.filter((s) => s.state === f).length;
+  const openAll = skills.length <= 30;
+
+  return (
+    <section aria-labelledby="skills-title">
+      <h2 id="skills-title" className="section-title">
+        Skills
+      </h2>
+      <div className="skill-filter" role="group" aria-label="Show skills">
+        {FILTERS.map((f) => (
+          <button
+            key={f.key}
+            type="button"
+            className="chip-button"
+            aria-pressed={filter === f.key}
+            onClick={() => setFilter(f.key)}
+          >
+            {f.label} <span className="muted">{count(f.key)}</span>
+          </button>
+        ))}
+      </div>
+      {[...groups.entries()].map(([key, g]) => {
+        const shown = g.skills.filter((s) => filter === "all" || s.state === filter);
+        if (shown.length === 0) return null;
+        const canDo = g.skills.filter((s) => s.state === "can_do").length;
+        return (
+          <details
+            key={key || "other"}
+            className="skill-group"
+            open={openAll || filter !== "all" || g.skills.some((s) => s.state === "practising")}
+          >
+            <summary>
+              <span className="skill-group-title">{g.title}</span>
+              <span className="muted">
+                {canDo} of {g.skills.length} can do
+              </span>
+            </summary>
+            <ul className="skill-list">
+              {shown.map((s) => (
+                <li key={s.id} className={`card skill skill-${s.state}`}>
+                  <div className="skill-head">
+                    <p className="skill-title">{s.title}</p>
+                    <StatusBadge tone={STATE[s.state].tone}>{STATE[s.state].label}</StatusBadge>
+                  </div>
+                  {s.modules.length > 1 && (
+                    <p className="muted">
+                      Also taught in{" "}
+                      {s.modules.slice(1).map((m, i) => (
+                        <span key={m.module_id}>
+                          {i > 0 && ", "}
+                          <Link to={routes.lesson(m.module_id)}>{m.title}</Link>
+                        </span>
+                      ))}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </details>
+        );
+      })}
+    </section>
   );
 }

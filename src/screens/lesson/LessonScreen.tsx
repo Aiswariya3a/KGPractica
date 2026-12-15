@@ -16,7 +16,6 @@ import { tableOfContents } from "../../markdown/directives";
 import { LessonMarkdown } from "../../markdown/LessonMarkdown";
 import { Button } from "../../ui/components/Button";
 import { StateView } from "../../ui/components/StateView";
-import { QuickSubmit } from "../submissions/QuickSubmit";
 import { ArrowLeftIcon, ArrowRightIcon, ClockIcon, PencilIcon } from "../../ui/icons";
 import { duration } from "../progress/coursePercent";
 import { useOutline } from "./useOutline";
@@ -158,7 +157,6 @@ export function LessonScreen({ contentId }: { contentId: string }) {
             </Link>
           </section>
         )}
-        <QuickSubmit contentId={contentId} prompt="Finished this lesson? Submit your progress." />
         <nav className="lesson-pager" aria-label="Lessons">
           {previous ? (
             <Link

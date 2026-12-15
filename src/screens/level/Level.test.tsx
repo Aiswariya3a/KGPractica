@@ -144,6 +144,29 @@ function setup(overrides: Record<string, Handler> = {}) {
   const calls = mockCommands({
     list_courses: () => ({ courses: [course()], active: "python-basics" }),
     get_app_info: () => APP_INFO,
+    github_status: () => ({
+      configured: true,
+      persistent: true,
+      account: { login: "asha", id: 7 },
+    }),
+    submission_status: () => ({ fork: null, last: null, pending: null, flags: [] }),
+    submit_work: () => ({
+      status: "submitted",
+      record: {
+        snapshot_id: "s1",
+        commit_sha: "abcdef1",
+        tree_sha: "t",
+        remote_url: "",
+        branch: "main",
+        log_head_seq: 1,
+        log_head_hash: "h",
+        submitted_at: "2026-12-14T10:00:00Z",
+        confirmed_at: "2026-12-14T10:00:01Z",
+      },
+      commit_url: "",
+      notice: null,
+      new_flags: [],
+    }),
     get_course_outline: () => OUTLINE,
     get_course_path: () =>
       path(passedTypes ? ["done", "done", "current"] : ["done", "current", "locked"]),
@@ -231,10 +254,9 @@ describe("Levels (ADR-0025)", () => {
     await userEvent.click(screen.getByRole("radio", { name: "int" }));
     await userEvent.click(screen.getByRole("button", { name: "Check answer" }));
     expect(await screen.findByText("+25 XP")).toBeInTheDocument();
-    expect(await screen.findByRole("region", { name: "Submit to GitHub" })).toHaveTextContent(
-      "Done for now?",
-    );
-    expect(calls).not.toContain("submit_work");
+    // A passed level is sent to the trainer by itself (ADR-0027), once.
+    expect(await screen.findByText(/Sent to your trainer at/)).toBeInTheDocument();
+    expect(calls.filter((c) => c === "submit_work")).toHaveLength(1);
     // The list is not fetched again (no reshuffle); the path is.
     expect(calls.filter((c) => c === "get_module_activities")).toHaveLength(1);
     await waitFor(() =>

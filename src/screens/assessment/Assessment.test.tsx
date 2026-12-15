@@ -210,9 +210,8 @@ describe("Assessment screen", () => {
     expect(ring).toHaveTextContent("50%");
     expect(screen.getByText(/Pass mark \d+%\./)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try the assessment again" })).toBeInTheDocument();
-    expect(await screen.findByRole("region", { name: "Submit to GitHub" })).toHaveTextContent(
-      "Submit this checkpoint result",
-    );
+    // The result is sent to the trainer by itself (ADR-0027); here GitHub isn't connected.
+    expect(await screen.findByText(/connect GitHub on the Submissions page/)).toBeInTheDocument();
   });
 
   it("shows the result of an attempt that ran out of time while the app was closed", async () => {

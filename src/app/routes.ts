@@ -12,6 +12,8 @@ export const routes = {
   quiz: (moduleId: string) => `/learn/${moduleId}/quiz`,
   skills: "/skills",
   project: "/project",
+  /** One course's project: its files and steps. */
+  projectOf: (contentId: string) => `/project/${encodeURIComponent(contentId)}`,
   achievements: "/achievements",
   submissions: "/submissions",
   settings: "/settings",

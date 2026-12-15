@@ -235,7 +235,7 @@ Keep lesson sections short (one idea per section) and follow each with a quick c
 | `multi-select` | prompt, options, correct option IDs |
 | `fill-blanks` | prompt, text template, named blanks and accepted answers |
 | `matching` | prompt, left and right items, correct pairs |
-| `ordering` | prompt, items, correct order |
+| `ordering` | prompt, items, correct order; optional `language` (`python`, `c`, `sql`) when the items are lines of code. Code lines keep their indentation; lines that start with spaces are shown as code even without `language`. |
 | `short-answer` | prompt, response guidance, rubric |
 | `code-editor` | prompt, starter code, test cases |
 | `predict-output` | prompt, code, expected output |

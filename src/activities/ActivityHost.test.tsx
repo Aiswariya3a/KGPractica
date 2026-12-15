@@ -309,6 +309,29 @@ describe("ActivityHost", () => {
     );
   });
 
+  it("ordering keeps the indentation of lines of code", async () => {
+    mockCommands({});
+    const { container } = host(
+      view("ordering", {
+        id: "o",
+        prompt: "Put the countdown in order.",
+        items: [
+          { id: "a", text: "    print(count)" },
+          { id: "b", text: "while count > 0:" },
+          { id: "c", text: "    count = count - 1" },
+        ],
+      }),
+    );
+    const lines = [...container.querySelectorAll("code.order-code")].map((c) => c.textContent);
+    expect(lines).toEqual(["    print(count)", "while count > 0:", "    count = count - 1"]);
+    // Screen readers hear the indentation instead of four silent spaces.
+    expect(
+      screen.getByRole("button", { name: "Move down: print(count) (indented 4 spaces)" }),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Move up: while count > 0:" }));
+    expect(screen.getByText("while count > 0: moved to position 1 of 3.")).toBeInTheDocument();
+  });
+
   it("predict-output shows the code without running it", async () => {
     const calls: Record<string, unknown>[] = [];
     mockCommands({

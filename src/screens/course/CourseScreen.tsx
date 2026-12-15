@@ -316,7 +316,7 @@ export function CourseScreen({
                   <ArrowRightIcon />
                 </Link>
               )}
-              <Link to={routes.project}>See all steps and your files</Link>
+              <Link to={routes.projectOf(course.content_id)}>See all steps and your files</Link>
             </p>
           </section>
         )}

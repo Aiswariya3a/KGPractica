@@ -11,11 +11,12 @@ import { PlacementScreen } from "../placement/PlacementScreen";
 import { HomeScreen } from "./HomeScreen";
 import { SubmissionsScreen } from "../submissions/SubmissionsScreen";
 import { GITHUB_SERVICES } from "../github/services";
+import { useRetryWaitingSend } from "../submissions/autoSubmit";
 import { checkIntegrity } from "../../ipc/commands";
 
 import { AchievementsScreen } from "../progress/AchievementsScreen";
 import { SkillsScreen } from "../progress/SkillsScreen";
-import { ProjectScreen, useProject } from "../project/ProjectScreen";
+import { ProjectScreen, ProjectsScreen } from "../project/ProjectScreen";
 import { CoursePackagesNotice } from "../packages/CoursePackages";
 import { AssessmentScreen } from "../assessment/AssessmentScreen";
 import { SettingsScreen } from "./SettingsScreen";
@@ -28,7 +29,7 @@ import { APP_UPDATE_SERVICES } from "./appUpdateServices";
 const SECTIONS = [
   { path: routes.home, label: "Home" },
   { path: routes.course, label: "Course" },
-  { path: routes.project, label: "My project" },
+  { path: routes.project, label: "Projects" },
   { path: routes.skills, label: "My skills" },
   { path: routes.achievements, label: "Achievements" },
   { path: routes.submissions, label: "Submissions" },
@@ -59,9 +60,9 @@ export function Shell({
 }) {
   useStartupUpdateCheck(APP_UPDATE_SERVICES);
   const id = course.content_id;
-  // "My project" shows only for a course with a guided project (ADR-0022).
-  const hasProject = useProject(id).data != null;
-  const sections = SECTIONS.filter((s) => s.path !== routes.project || hasProject);
+  // A send that couldn't reach GitHub earlier goes now (ADR-0027).
+  useRetryWaitingSend(id, GITHUB_SERVICES);
+  const sections = SECTIONS;
   return (
     <div className="app">
       <header className="topbar">
@@ -150,7 +151,15 @@ export function Shell({
             path={routes.project}
             element={
               <Page>
-                <ProjectScreen contentId={id} />
+                <ProjectsScreen courses={courses.courses} />
+              </Page>
+            }
+          />
+          <Route
+            path="/project/:contentId"
+            element={
+              <Page>
+                <ProjectScreen courses={courses.courses} activeId={id} />
               </Page>
             }
           />

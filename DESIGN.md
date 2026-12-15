@@ -106,6 +106,7 @@ The page fills the first screen at 1366×768 in three bands, then a footer row:
 - The story opens the level, with Start; then the short Learn card; then "Your task" (focus moves there).
 - After a pass, one primary button goes on: **Next level**, then **Go to the checkpoint**.
 - A locked level explains why and links to the level that is open.
+- After a pass, the work is sent to the trainer by itself (ADR-0027); one quiet line says when it arrived, or that it will be sent when GitHub can be reached.
 
 ### Placement test (ADR-0026)
 - An intro says what it is for, that it doesn't change marks or XP, and that it is taken once.
@@ -122,7 +123,8 @@ The page fills the first screen at 1366×768 in three bands, then a footer row:
 - Show a hint's XP cost before the learner reveals it (ADR-0007). Hints never change the score.
 - For short-answer and practical tasks, guide the learner through a rubric self-review after submitting, and label the result "Checked by you. Your trainer will look at it too.", never as a trainer grade (ADR-0005).
 - Do not reveal a correct answer before the learner has made an attempt unless the activity explicitly teaches by demonstration.
-- Code activities provide editor, run/reset controls, output, and test feedback.
+- Code activities: a slim header (the language, and an (i) button whose tooltip lists the keyboard shortcuts), the editor, then one action bar: **Run** and **Run tests** on the left, Reset as a quiet link, and the save state beside **Submit for checking** at the right end. Results sit in tabs: Output, Tests (N), Visualize.
+- Ordering tasks made of code lines show each line in the code font with its indentation exactly as written; screen readers hear "(indented 4 spaces)".
 - Support keyboard-only operation and readable focus states.
 
 ### Assessment
@@ -138,14 +140,14 @@ The page fills the first screen at 1366×768 in three bands, then a footer row:
 - The course goal (`outcome`), "N of M skills you can do" as a bar with text, and each skill with its state in words (Can do, Practising, Not started) and the modules that teach it (ADR-0020).
 - "Can do" needs a passed checkpoint in every module that teaches the skill; the page says so.
 - A checkpoint table: best score, pass mark, Passed / Not yet.
-- When the course is complete: a completion summary (skills, checkpoints, modules) with the Submit to GitHub bar.
+- Skills are grouped by the module that first teaches them, each group showing "N of M can do", with a filter (All, Can do, Practising, Not started, each with its count). Courses with up to 30 skills open every group; larger courses (up to 300) open the groups being practised.
+- When the course is complete: a completion summary (skills, checkpoints, modules). It is sent with the rest of the work (ADR-0027).
 - The course overview shows the goal and links here.
 
-### My project
-- Shown in the top bar only when the course has a guided project (ADR-0022). In a project course, the course page also leads with "You are building …", progress and Continue, and calls modules "Milestones".
-- What you will build, "N of M steps done", and one button: Start step 1 / Continue with step N.
-- Steps in order, each with its state in words (Done, Up next, Not started, Locked) and "Learn it in <module>" or "Unlocks with <module>". A locked step is not a link.
-- The finished result and "Your files so far" (the entry file open, the others collapsed).
+### Projects
+- Always in the top bar. A showcase of the projects the learner **finished**, one card per project across all their courses: the navy cover, "Finished", the title, the course, a short summary and "N files · Python". Projects not finished yet are listed below with their steps done.
+- A card opens the project: **About this project** first (what it does, the file that runs, what it prints when finished), then each file in a viewer beside the file list, then the steps with their state. "Continue with step N" appears only for the course that is open.
+- Submissions include `project/<id>/README.md` with the same explanation for the trainer, unless the course provides its own README.
 - In practice, a project step shows "Step N of your project" and the files it adds, a **Learn** box with the one idea, then **Build**: a file list (the entry file marked "runs") above the editor. Each file saves as the learner types; "Reset this file" is offered only for files this step adds.
 
 ### Achievements
