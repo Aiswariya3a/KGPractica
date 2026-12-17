@@ -191,14 +191,52 @@ describe("SceneInteractive", () => {
     frames.mockRestore();
   });
 
-  it("counts a changed figure up to its new value", async () => {
+  it("counts a changed figure up to its new value and shows the change", async () => {
     vi.useFakeTimers({ toFake: ["requestAnimationFrame", "performance"] });
     render(<SceneInteractive data={FIXTURE} />);
     act(() => screen.getByRole("button", { name: "Next step" }).click());
     const figure = screen.getByText("Commits not sent").nextElementSibling;
-    expect(figure).toHaveTextContent("0");
+    expect(figure?.firstChild).toHaveTextContent(/^0$/);
+    expect(figure?.querySelector(".scene-delta")).toHaveTextContent("+1");
     await act(() => vi.advanceTimersByTimeAsync(1000));
-    expect(figure).toHaveTextContent("1");
+    expect(figure?.firstChild).toHaveTextContent(/^1$/);
+  });
+
+  it("rests a message as a tag on its connection; stepping forward also sends it on its way", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<SceneInteractive data={FIXTURE} />);
+    await user.click(screen.getByRole("button", { name: "Last step" }));
+    await user.click(screen.getByRole("button", { name: "Previous step" }));
+    // Step 3 at rest: the tags, no travelling copies, and no link label under a tag.
+    expect([...container.querySelectorAll(".scene-tag")].map((t) => t.textContent)).toEqual([
+      "git push",
+      "C",
+    ]);
+    expect(container.querySelector(".scene-trail")).toBeNull();
+    expect(container.querySelector(".scene-link-label")?.textContent).not.toBe("internet");
+    await user.click(screen.getByRole("button", { name: "Next step" }));
+    await user.click(screen.getByRole("button", { name: "Previous step" }));
+    await user.click(screen.getByRole("button", { name: "Next step" }));
+    expect(container.querySelector(".scene-tag.after-travel")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "First step" }));
+    await user.click(screen.getByRole("button", { name: "Next step" }));
+    expect(container.querySelectorAll(".scene-trail")).toHaveLength(1);
+    expect(container.querySelector(".scene-tag.after-travel")).toHaveTextContent("git commit");
+  });
+
+  it("delivers a message even when animation frames are paused", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    const paused = vi.spyOn(window, "requestAnimationFrame").mockImplementation(() => 0);
+    const { container } = render(<SceneInteractive data={FIXTURE} />);
+    act(() => screen.getByRole("button", { name: "Next step" }).click());
+    const traveller = container.querySelector(".scene-packet:not(.scene-tag)");
+    expect(traveller).not.toHaveClass("delivered");
+    await act(() => vi.advanceTimersByTimeAsync(1100));
+    expect(traveller).toHaveClass("delivered");
+    expect(screen.getByText("Commits not sent").nextElementSibling?.firstChild).toHaveTextContent(
+      /^1$/,
+    );
+    paused.mockRestore();
   });
 
   it("shows a visible notice for data that is not a scene", () => {

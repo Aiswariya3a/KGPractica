@@ -344,7 +344,8 @@ Do not trust a renderer's claimed score. Recompute objective scoring in the appl
     - Entry points: `interactive` regex blocks, and a live "Diagram of your pattern" in regex activities.
   - **`viz:scene@1`** (`src/viz/scene/`, ADR-0029):
     - Authored components (built-in icons only), connections and scenarios, drawn as React SVG. `stateAt` folds the carried-forward component state and figures for a step.
-    - Labelled messages travel along curved connections with `requestAnimationFrame`, only when the learner steps forward by one and motion is not reduced. Changed cards pulse once, new items slide in, uninvolved cards dim, and figures count to their new value.
+    - The frame is fitted to everything a scenario shows (minimum width 900 units). Cards carry an icon badge coloured by kind, a status pill, a note bubble and chips.
+    - Labelled messages travel along curved connections with `requestAnimationFrame` and a glowing trail, only when the learner steps forward by one and motion is not reduced; a timer delivers them if frames are paused. At rest, messages are tags mid-connection. Changed cards pulse once, arrivals ripple, errors shake once, new items pop in, uninvolved parts dim, and figures count to their new value with a change badge.
     - Cards with a `detail` are buttons (Enter or Space) that show it below the drawing. "Read this step as text" lists messages, component states and figures.
     - Rust checks the schema plus unique IDs and every reference to a component or connection.
   - **Registry.** `interactive` blocks resolve through `VIZ_REGISTRY` (python-trace, sql-steps, dsa, regex, scene); `viz:mermaid@1` is rendered by the Markdown pipeline. A test requires the frontend's features to equal Rust's accepted `viz:` features exactly.

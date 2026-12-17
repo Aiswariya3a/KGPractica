@@ -34,12 +34,28 @@ A scene has:
 | `steps[].focus` | Components to emphasise; the rest are dimmed. |
 
 Rendering (`src/viz/scene/`) is React SVG with a fixed icon set, so no course text or drawing
-becomes markup. It uses the shared `Stepper`, so DESIGN §11 holds: it opens paused at step 1, the
-learner sets the pace, every step has a caption, and only what changed is highlighted (a one-time
-pulse on changed cards, new items sliding in, other cards dimmed). Messages travel only when
-the learner moves forward exactly one step. Jumping, going back, and reduced motion (the app
-setting or the system's) show the step at rest. Each step has a text equivalent ("Read this step
-as text").
+becomes markup. Its visual language:
+
+- **Framing.** The drawing is cropped to what the scenario ever shows, across all its steps, so
+  it fills the space without jumping between steps; small scenes keep a minimum width.
+- **Components.** Cards with an icon badge coloured by kind (people and devices, code and
+  servers, data, security, network), the name on up to two lines, a status pill (word, mark
+  and colour), a speech-bubble note, and contents as chips joined like a timeline.
+- **Connections.** A soft track under a crisp line with a direction arrow and a label pill. A
+  label that doesn't fit between two cards is left out.
+- **Messages.** When the learner steps forward, a message travels its connection with a
+  glowing trail, the receiving card ripples in the message's tone, and the message fades as
+  it is delivered. At rest (after arriving, after a jump, or under reduced motion) the step's
+  messages show as tags in the middle of their connections.
+- **Change.** Changed cards pulse once, a card entering the error state shakes once, a working
+  card's ring spins for a few turns, uninvolved parts fade back, and figures count to their new
+  value with a "+1" change badge.
+
+It uses the shared `Stepper`, so DESIGN §11 holds: it opens paused at step 1, the learner sets
+the pace, and every step has a caption. All motion follows a step the learner takes; none of
+it loops. Reduced motion (the app setting or the system's) turns every animation off and shows
+each step at rest. If animation frames are paused (a hidden window), timers still deliver
+messages and settle figures. Each step has a text equivalent ("Read this step as text").
 
 Validation in Rust checks unique IDs and that every link, flow, focus and component change refers
 to a declared component or connection. Limits: 16 components, 32 connections, 4 scenarios,

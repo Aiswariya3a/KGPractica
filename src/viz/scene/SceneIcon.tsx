@@ -148,6 +148,46 @@ const PATHS: Record<IconName, ReactNode> = {
   ),
 };
 
+/** Each icon's family, which colours its badge: people and devices, code, data, security, network. */
+export type IconCategory = "client" | "compute" | "data" | "security" | "network";
+
+const CATEGORY: Record<IconName, IconCategory> = {
+  person: "client",
+  laptop: "client",
+  phone: "client",
+  browser: "client",
+  server: "compute",
+  terminal: "compute",
+  cpu: "compute",
+  "load-balancer": "compute",
+  package: "compute",
+  cloud: "compute",
+  database: "data",
+  cache: "data",
+  memory: "data",
+  queue: "data",
+  file: "data",
+  folder: "data",
+  repository: "data",
+  commit: "data",
+  branch: "data",
+  lock: "security",
+  key: "security",
+  globe: "network",
+};
+
+export const ICON_CATEGORIES: readonly IconCategory[] = [
+  "client",
+  "compute",
+  "data",
+  "security",
+  "network",
+];
+
+export function iconCategory(name: IconName): IconCategory {
+  return CATEGORY[name];
+}
+
 /** An icon centred on (0, 0), `size` pixels across. */
 export function SceneIcon({ name, size }: { name: IconName; size: number }) {
   const s = size / 24;
@@ -157,7 +197,7 @@ export function SceneIcon({ name, size }: { name: IconName; size: number }) {
       transform={`translate(${String(-size / 2)} ${String(-size / 2)}) scale(${String(s)})`}
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.7}
+      strokeWidth={1.9}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"

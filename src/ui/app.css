@@ -1403,6 +1403,7 @@ textarea.mono {
 .stepper-controls input[type="range"] {
   flex: 1;
   min-width: 8rem;
+  accent-color: var(--color-primary);
 }
 .stepper-controls [aria-disabled="true"] {
   opacity: 0.45;
@@ -3927,6 +3928,82 @@ a.level-pip.is-current:hover {
 
 /* Concept scenes (viz:scene@1, ADR-0029). Motion only shows change: a message travelling, a
    component that changed, an item arriving. Reduced motion turns it all off (tokens.css). */
+.scene {
+  /* Badge colours by kind of component, and the colours of message tones. */
+  --scene-client-a: #6366f1;
+  --scene-client-b: #3730a3;
+  --scene-compute-a: #a855f7;
+  --scene-compute-b: #6d28d9;
+  --scene-data-a: #14b8a6;
+  --scene-data-b: #0f766e;
+  --scene-security-a: #f59e0b;
+  --scene-security-b: #b45309;
+  --scene-network-a: #38bdf8;
+  --scene-network-b: #0369a1;
+  --scene-neutral: #4f46e5;
+  --scene-neutral-glow: rgb(99 102 241 / 0.35);
+  --scene-success: #16a34a;
+  --scene-success-glow: rgb(22 163 74 / 0.3);
+  --scene-warning: #d97706;
+  --scene-warning-glow: rgb(217 119 6 / 0.3);
+  --scene-danger: #dc2626;
+  --scene-danger-glow: rgb(220 38 38 / 0.3);
+  --scene-canvas:
+    radial-gradient(ellipse at 50% 0%, rgb(255 255 255 / 0.95), transparent 70%),
+    linear-gradient(160deg, #f7f7fe 0%, #eef0fb 55%, #e9f3fb 100%);
+  --scene-dot: rgb(46 39 108 / 0.09);
+  --scene-card: #ffffff;
+  --scene-card-edge: rgb(46 39 108 / 0.12);
+  --scene-card-shadow: drop-shadow(0 10px 18px rgb(30 27 75 / 0.12))
+    drop-shadow(0 2px 3px rgb(30 27 75 / 0.08));
+  --scene-line: #a5a3c9;
+  --scene-track: rgb(99 102 241 / 0.08);
+  --scene-chip: #ffffff;
+}
+:root[data-theme="dark"] .scene {
+  --scene-neutral: #818cf8;
+  --scene-neutral-glow: rgb(129 140 248 / 0.45);
+  --scene-success: #4ade80;
+  --scene-success-glow: rgb(74 222 128 / 0.35);
+  --scene-warning: #fbbf24;
+  --scene-warning-glow: rgb(251 191 36 / 0.35);
+  --scene-danger: #f87171;
+  --scene-danger-glow: rgb(248 113 113 / 0.4);
+  --scene-canvas:
+    radial-gradient(ellipse at 50% 0%, rgb(99 102 241 / 0.16), transparent 65%),
+    linear-gradient(160deg, #131327 0%, #10101f 60%, #0d1424 100%);
+  --scene-dot: rgb(169 180 255 / 0.08);
+  --scene-card: #1c1c34;
+  --scene-card-edge: rgb(169 180 255 / 0.16);
+  --scene-card-shadow: drop-shadow(0 10px 22px rgb(0 0 0 / 0.45));
+  --scene-line: #4b4a78;
+  --scene-track: rgb(129 140 248 / 0.1);
+  --scene-chip: #23233f;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .scene {
+    --scene-neutral: #818cf8;
+    --scene-neutral-glow: rgb(129 140 248 / 0.45);
+    --scene-success: #4ade80;
+    --scene-success-glow: rgb(74 222 128 / 0.35);
+    --scene-warning: #fbbf24;
+    --scene-warning-glow: rgb(251 191 36 / 0.35);
+    --scene-danger: #f87171;
+    --scene-danger-glow: rgb(248 113 113 / 0.4);
+    --scene-canvas:
+      radial-gradient(ellipse at 50% 0%, rgb(99 102 241 / 0.16), transparent 65%),
+      linear-gradient(160deg, #131327 0%, #10101f 60%, #0d1424 100%);
+    --scene-dot: rgb(169 180 255 / 0.08);
+    --scene-card: #1c1c34;
+    --scene-card-edge: rgb(169 180 255 / 0.16);
+    --scene-card-shadow: drop-shadow(0 10px 22px rgb(0 0 0 / 0.45));
+    --scene-line: #4b4a78;
+    --scene-track: rgb(129 140 248 / 0.1);
+    --scene-chip: #23233f;
+  }
+}
+
+/* Scenario switcher */
 .scene-scenarios {
   display: inline-flex;
   flex-wrap: wrap;
@@ -3945,13 +4022,17 @@ a.level-pip.is-current:hover {
   color: var(--color-text-muted);
   transition:
     background var(--duration-normal) ease,
-    color var(--duration-normal) ease;
+    color var(--duration-normal) ease,
+    box-shadow var(--duration-normal) ease;
+}
+.scene-scenarios label:hover {
+  color: var(--color-text);
 }
 .scene-scenarios label.checked {
   background: var(--color-surface);
   color: var(--color-text);
   font-weight: 600;
-  box-shadow: var(--shadow-1);
+  box-shadow: var(--shadow-2);
 }
 .scene-scenarios input {
   position: absolute;
@@ -3964,90 +4045,184 @@ a.level-pip.is-current:hover {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
+
+/* Figures */
 .scene-metrics {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-2);
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
 }
 .scene-metrics div {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-3);
+  min-width: 9rem;
+  padding: var(--space-2) var(--space-4);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--color-surface-raised);
+  box-shadow: var(--shadow-1);
   transition:
-    border-color var(--duration-normal) ease,
-    background var(--duration-normal) ease;
+    border-color 300ms ease,
+    background 300ms ease,
+    box-shadow 300ms ease;
 }
 .scene-metrics dt {
   color: var(--color-text-muted);
-  font-size: 0.85em;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 .scene-metrics dd {
-  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 2px 0 0;
+  font-size: 1.5rem;
   font-weight: 700;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
 }
 .scene-metrics div.changed {
-  border-color: var(--color-accent);
-  background: var(--color-primary-soft);
+  border-color: var(--scene-neutral);
+  box-shadow: 0 0 0 3px var(--scene-neutral-glow);
 }
+.scene-delta {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  animation: scene-pop 400ms cubic-bezier(0.2, 0.9, 0.3, 1.4) both;
+}
+.scene-delta.up {
+  color: var(--scene-success);
+  background: var(--scene-success-glow);
+}
+.scene-delta.down {
+  color: var(--scene-danger);
+  background: var(--scene-danger-glow);
+}
+
+/* The canvas */
 .scene-svg {
   display: block;
   width: 100%;
   height: auto;
+  max-height: 34rem;
   overflow: visible;
-  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
   background:
-    radial-gradient(circle, var(--color-border) 1px, transparent 1.2px) 0 0 / 24px 24px,
-    var(--gradient-wash);
+    radial-gradient(circle, var(--scene-dot) 1.2px, transparent 1.4px) 0 0 / 22px 22px,
+    var(--scene-canvas);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6);
   font-family: var(--font-sans);
 }
-.scene-link path {
+
+/* Connections */
+.scene-track {
   fill: none;
-  stroke: var(--color-border-strong);
-  stroke-width: 2.5;
+  stroke: var(--scene-track);
+  stroke-width: 12;
   stroke-linecap: round;
   transition:
-    stroke var(--duration-normal) ease,
-    opacity var(--duration-normal) ease;
+    stroke 300ms ease,
+    opacity 300ms ease;
 }
-.scene-link.dashed path {
-  stroke-dasharray: 7 7;
+.scene-line {
+  fill: none;
+  stroke: var(--scene-line);
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  transition:
+    stroke 300ms ease,
+    stroke-width 300ms ease;
 }
-.scene-link text {
-  fill: var(--color-text-muted);
-  font-size: 13px;
-  paint-order: stroke;
-  stroke: var(--color-surface);
-  stroke-width: 4px;
-}
-.scene-link.active path {
-  stroke: var(--color-accent);
-  stroke-width: 3.5;
-}
-.scene-link.active.tone-success path {
-  stroke: var(--color-success);
-}
-.scene-link.active.tone-warning path {
-  stroke: var(--color-warning);
-}
-.scene-link.active.tone-danger path {
-  stroke: var(--color-danger);
+.scene-link.dashed .scene-line {
+  stroke-dasharray: 2 8;
 }
 .scene-link.dim {
-  opacity: 0.35;
+  opacity: 0.4;
 }
-.scene-arrowhead {
-  fill: var(--color-accent);
-  fill: context-stroke;
+.scene-link.active .scene-line {
+  stroke: var(--scene-neutral);
+  stroke-width: 3.5;
 }
+.scene-link.active .scene-track {
+  stroke: var(--scene-neutral-glow);
+  stroke-width: 14;
+}
+.scene-link.active.tone-success .scene-line {
+  stroke: var(--scene-success);
+}
+.scene-link.active.tone-success .scene-track {
+  stroke: var(--scene-success-glow);
+}
+.scene-link.active.tone-warning .scene-line {
+  stroke: var(--scene-warning);
+}
+.scene-link.active.tone-warning .scene-track {
+  stroke: var(--scene-warning-glow);
+}
+.scene-link.active.tone-danger .scene-line {
+  stroke: var(--scene-danger);
+}
+.scene-link.active.tone-danger .scene-track {
+  stroke: var(--scene-danger-glow);
+}
+.scene-arrowhead.tone-idle {
+  fill: var(--scene-line);
+}
+.scene-arrowhead.tone-neutral {
+  fill: var(--scene-neutral);
+}
+.scene-arrowhead.tone-success {
+  fill: var(--scene-success);
+}
+.scene-arrowhead.tone-warning {
+  fill: var(--scene-warning);
+}
+.scene-arrowhead.tone-danger {
+  fill: var(--scene-danger);
+}
+.scene-link-label rect {
+  fill: var(--scene-card);
+  stroke: var(--scene-card-edge);
+}
+.scene-link-label text {
+  fill: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.scene-link-label.dim {
+  opacity: 0.45;
+}
+.scene-trail {
+  fill: none;
+  stroke: var(--scene-neutral);
+  stroke-width: 7;
+  stroke-linecap: round;
+  filter: blur(2px);
+  opacity: 0.85;
+  transition: opacity 500ms ease;
+}
+.scene-trail.done {
+  opacity: 0;
+}
+.scene-trail.tone-success {
+  stroke: var(--scene-success);
+}
+.scene-trail.tone-warning {
+  stroke: var(--scene-warning);
+}
+.scene-trail.tone-danger {
+  stroke: var(--scene-danger);
+}
+
+/* Components */
 .scene-node {
-  color: var(--color-primary);
-  transition: opacity var(--duration-normal) ease;
+  transition:
+    opacity 300ms ease,
+    filter 300ms ease;
 }
 .scene-node[role="button"] {
   cursor: pointer;
@@ -4055,149 +4230,300 @@ a.level-pip.is-current:hover {
 .scene-node[role="button"]:focus-visible {
   outline: none;
 }
+.scene-node.dim {
+  opacity: 0.42;
+  filter: saturate(0.3);
+}
+.scene-card {
+  fill: var(--scene-card);
+  stroke: var(--scene-card-edge);
+  stroke-width: 1.5;
+  filter: var(--scene-card-shadow);
+  transition:
+    stroke 300ms ease,
+    fill 300ms ease;
+}
+.scene-node[role="button"]:hover .scene-card {
+  stroke: var(--scene-neutral);
+}
 .scene-node[role="button"]:focus-visible .scene-card,
 .scene-node.selected .scene-card {
   stroke: var(--color-focus);
   stroke-width: 3;
 }
-.scene-node.dim {
-  opacity: 0.45;
+.scene-stop-a.cat-client {
+  stop-color: var(--scene-client-a);
 }
-.scene-card {
-  fill: var(--color-surface);
-  stroke: var(--color-border-strong);
-  stroke-width: 1.5;
-  filter: drop-shadow(0 4px 10px rgb(16 24 40 / 0.1));
-  transition:
-    stroke var(--duration-normal) ease,
-    fill var(--duration-normal) ease;
+.scene-stop-b.cat-client {
+  stop-color: var(--scene-client-b);
+}
+.scene-stop-a.cat-compute {
+  stop-color: var(--scene-compute-a);
+}
+.scene-stop-b.cat-compute {
+  stop-color: var(--scene-compute-b);
+}
+.scene-stop-a.cat-data {
+  stop-color: var(--scene-data-a);
+}
+.scene-stop-b.cat-data {
+  stop-color: var(--scene-data-b);
+}
+.scene-stop-a.cat-security {
+  stop-color: var(--scene-security-a);
+}
+.scene-stop-b.cat-security {
+  stop-color: var(--scene-security-b);
+}
+.scene-stop-a.cat-network {
+  stop-color: var(--scene-network-a);
+}
+.scene-stop-b.cat-network {
+  stop-color: var(--scene-network-b);
+}
+.scene-badge {
+  filter: drop-shadow(0 4px 8px rgb(30 27 75 / 0.25));
+}
+.scene-badge-icon {
+  color: #ffffff;
 }
 .scene-label {
   fill: var(--color-text);
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
 }
-.scene-status {
-  font-size: 12px;
-  font-weight: 600;
+.scene-label.two-lines {
+  font-size: 15.5px;
 }
-.scene-node.status-busy .scene-card {
-  stroke: var(--color-info);
+.scene-status-ring {
+  fill: none;
+  stroke-width: 3;
+  stroke: var(--scene-neutral);
+  opacity: 0.9;
 }
-.scene-node.status-busy .scene-status {
-  fill: var(--color-info);
+.scene-node.status-ok .scene-status-ring {
+  stroke: var(--scene-success);
+}
+.scene-node.status-warning .scene-status-ring {
+  stroke: var(--scene-warning);
+}
+.scene-node.status-error .scene-status-ring {
+  stroke: var(--scene-danger);
+}
+.scene-node.status-offline .scene-status-ring {
+  stroke: var(--scene-line);
+  stroke-dasharray: 3 5;
+}
+.scene-node.status-busy .scene-status-ring {
+  opacity: 0.25;
+}
+.scene-busy-ring {
+  fill: none;
+  stroke: var(--scene-neutral);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 40 155;
+  transform-origin: 0 0;
+  animation: scene-spin 1s linear 4;
 }
 .scene-node.status-ok .scene-card {
-  stroke: var(--color-success);
-  fill: var(--color-success-soft);
-}
-.scene-node.status-ok .scene-status {
-  fill: var(--color-success);
+  stroke: var(--scene-success);
 }
 .scene-node.status-warning .scene-card {
-  stroke: var(--color-warning);
-  fill: var(--color-warning-soft);
-}
-.scene-node.status-warning .scene-status {
-  fill: var(--color-warning);
+  stroke: var(--scene-warning);
 }
 .scene-node.status-error .scene-card {
-  stroke: var(--color-danger);
-  fill: var(--color-danger-soft);
-}
-.scene-node.status-error .scene-status {
-  fill: var(--color-danger);
-}
-.scene-node.status-offline {
-  color: var(--color-text-muted);
+  stroke: var(--scene-danger);
+  stroke-width: 2;
 }
 .scene-node.status-offline .scene-card {
-  stroke-dasharray: 6 5;
+  stroke-dasharray: 6 6;
   fill: var(--color-surface-sunken);
 }
-.scene-node.status-offline .scene-status {
+.scene-node.status-offline .scene-badge,
+.scene-node.status-offline .scene-label {
+  opacity: 0.5;
+}
+.scene-status rect {
+  fill: var(--scene-neutral);
+}
+.scene-status.tone-success rect {
+  fill: var(--scene-success);
+}
+.scene-status.tone-warning rect {
+  fill: var(--scene-warning);
+}
+.scene-status.tone-danger rect {
+  fill: var(--scene-danger);
+}
+.scene-node.status-offline .scene-status rect {
   fill: var(--color-text-muted);
 }
-.scene-pulse {
+.scene-status text {
+  fill: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+}
+:root[data-theme="dark"] .scene-status text {
+  fill: #0f0f1a;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .scene-status text {
+    fill: #0f0f1a;
+  }
+}
+
+/* What changed: a ring that grows and fades, and one where a message arrives */
+.scene-pulse,
+.scene-arrive {
   fill: none;
-  stroke: var(--color-accent);
   stroke-width: 3;
   transform-box: fill-box;
   transform-origin: center;
-  animation: scene-pulse 900ms ease-out both;
   pointer-events: none;
 }
-@keyframes scene-pulse {
-  from {
-    opacity: 0.8;
-    transform: scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(1.25);
-  }
+.scene-pulse {
+  stroke: var(--scene-neutral);
+  animation: scene-ripple 900ms ease-out both;
 }
-.scene-note rect {
-  fill: var(--color-primary);
+.scene-arrive {
+  stroke: var(--scene-neutral);
+  animation: scene-ripple 700ms ease-out 820ms both;
+}
+.scene-arrive.tone-success {
+  stroke: var(--scene-success);
+}
+.scene-arrive.tone-warning {
+  stroke: var(--scene-warning);
+}
+.scene-arrive.tone-danger {
+  stroke: var(--scene-danger);
+}
+.scene-body.shake {
+  animation: scene-shake 450ms ease-in-out both;
+}
+
+/* Notes and contents */
+.scene-note {
+  animation: scene-pop 350ms cubic-bezier(0.2, 0.9, 0.3, 1.4) both;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.scene-note path {
+  fill: var(--scene-neutral);
+  filter: drop-shadow(0 4px 8px rgb(30 27 75 / 0.22));
+}
+.scene-note.tone-success path {
+  fill: var(--scene-success);
+}
+.scene-note.tone-warning path {
+  fill: var(--scene-warning);
+}
+.scene-note.tone-danger path {
+  fill: var(--scene-danger);
 }
 .scene-note text {
-  fill: var(--color-on-primary);
-  font-size: 12px;
-  font-weight: 600;
+  fill: #ffffff;
+  font-size: 14px;
+  font-weight: 650;
+}
+:root[data-theme="dark"] .scene-note text {
+  fill: #0f0f1a;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .scene-note text {
+    fill: #0f0f1a;
+  }
+}
+.scene-chip-line {
+  stroke: var(--scene-line);
+  stroke-width: 2;
 }
 .scene-item rect {
-  fill: var(--color-primary-soft);
-  stroke: var(--color-accent);
-  stroke-width: 1;
+  fill: var(--scene-chip);
+  stroke: var(--scene-line);
+  stroke-width: 1.25;
+  filter: drop-shadow(0 2px 3px rgb(30 27 75 / 0.1));
 }
 .scene-item text {
   fill: var(--color-text);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
+}
+.scene-node.cat-data .scene-item rect {
+  stroke: var(--scene-data-a);
+}
+.scene-node.cat-client .scene-item rect {
+  stroke: var(--scene-client-a);
+}
+.scene-node.cat-compute .scene-item rect {
+  stroke: var(--scene-compute-a);
 }
 .scene-item.enter > * {
   transform-box: fill-box;
   transform-origin: center;
-  animation: scene-enter 450ms cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+  animation: scene-enter 500ms cubic-bezier(0.2, 0.9, 0.3, 1.35) both;
 }
-@keyframes scene-enter {
-  from {
-    opacity: 0;
-    transform: translateY(-10px) scale(0.6);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
+
+/* Messages */
 .scene-packet rect {
-  fill: var(--color-accent);
-  filter: drop-shadow(0 3px 6px rgb(16 24 40 / 0.25));
-}
-.scene-packet circle {
-  fill: var(--color-on-primary);
-}
-.scene-packet text {
-  fill: var(--color-on-primary);
-  font-size: 12.5px;
-  font-weight: 700;
+  fill: var(--scene-neutral);
+  filter: drop-shadow(0 0 10px var(--scene-neutral-glow)) drop-shadow(0 4px 6px rgb(0 0 0 / 0.2));
 }
 .scene-packet.tone-success rect {
-  fill: var(--color-success);
+  fill: var(--scene-success);
+  filter: drop-shadow(0 0 10px var(--scene-success-glow)) drop-shadow(0 4px 6px rgb(0 0 0 / 0.2));
 }
 .scene-packet.tone-warning rect {
-  fill: var(--color-warning);
+  fill: var(--scene-warning);
+  filter: drop-shadow(0 0 10px var(--scene-warning-glow)) drop-shadow(0 4px 6px rgb(0 0 0 / 0.2));
 }
 .scene-packet.tone-danger rect {
-  fill: var(--color-danger);
+  fill: var(--scene-danger);
+  filter: drop-shadow(0 0 10px var(--scene-danger-glow)) drop-shadow(0 4px 6px rgb(0 0 0 / 0.2));
 }
+.scene-packet {
+  transition: opacity 350ms ease;
+}
+.scene-packet.delivered {
+  opacity: 0;
+}
+.scene-tag.after-travel {
+  animation: scene-pop 350ms cubic-bezier(0.2, 0.9, 0.3, 1.4) 780ms both;
+}
+.scene-tag {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.scene-packet-dot {
+  fill: #ffffff;
+}
+.scene-packet text {
+  fill: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+}
+:root[data-theme="dark"] .scene-packet text,
+:root[data-theme="dark"] .scene-packet-dot {
+  fill: #0f0f1a;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .scene-packet text,
+  :root[data-theme="system"] .scene-packet-dot {
+    fill: #0f0f1a;
+  }
+}
+
+/* Below the canvas */
 .scene-detail {
   margin: var(--space-3) 0 0;
-  padding: var(--space-2) var(--space-3);
-  border-left: 3px solid var(--color-accent);
+  padding: var(--space-3) var(--space-4);
+  border-left: 4px solid var(--scene-neutral);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
   background: var(--color-primary-soft);
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  animation: scene-pop 300ms ease-out both;
 }
 .scene-hint {
   margin: var(--space-3) 0 0;
@@ -4205,6 +4531,56 @@ a.level-pip.is-current:hover {
 }
 .scene-text {
   margin-top: var(--space-2);
+}
+
+@keyframes scene-ripple {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.22);
+  }
+}
+@keyframes scene-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes scene-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.5);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes scene-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes scene-shake {
+  0%,
+  100% {
+    transform: none;
+  }
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .scene * {
