@@ -39,6 +39,8 @@ export const SETUP_STEPS = ["This computer", "About you", "GitHub", "Course", "D
 
 export interface WelcomeScreenProps {
   installed: InstalledCourse[];
+  archived?: InstalledCourse[];
+  selectionFailed?: boolean;
   onOpenCourse: (contentId: string) => void;
   onInstalled: (course: InstalledCourse) => void;
   onCancel?: () => void;
@@ -50,6 +52,8 @@ export interface WelcomeScreenProps {
  */
 export function WelcomeScreen({
   installed,
+  archived = [],
+  selectionFailed,
   onOpenCourse,
   onInstalled,
   onCancel,
@@ -182,11 +186,15 @@ export function WelcomeScreen({
           your work there. Don&apos;t have an account? Create a free one at github.com first.
         </p>
         <ul className="check-list">
-          <li>
-            The sign-in is kept in your computer&apos;s secure password store, never in your files.
-          </li>
-          <li>Learning works offline. Nothing is sent until you press Submit.</li>
+          <li>When available, your computer’s secure password store remembers this account.</li>
+          <li>Learning works offline. Saved work can sync when you reconnect.</li>
         </ul>
+        {!github.data.persistent && (
+          <p role="status">
+            Your computer’s secure password store is unavailable. Sign-in lasts until you close the
+            app.
+          </p>
+        )}
         <GitHubConnect services={services} />
       </section>
     );
@@ -278,12 +286,24 @@ export function WelcomeScreen({
         </span>
         <span>KGPractica</span>
       </div>
-      <h1>Welcome to KGPractica</h1>
+      <h1>{signedIn && known ? "Add a course" : "Welcome to KGPractica"}</h1>
       <p className="welcome-lead">
-        Your lessons, practice, and progress stay on this computer and work offline. Setup takes
-        five short steps.
+        {signedIn && known
+          ? "Connected as @" + github.data?.account?.login + " · Your progress saves offline."
+          : "Set up once to study and practise offline."}
       </p>
-      <Stepper steps={SETUP_STEPS} current={current} />
+      {(!signedIn || !known) && <Stepper steps={SETUP_STEPS} current={current} />}
+      {selectionFailed && <p role="alert">Could not open that course. Try again.</p>}
+      {archived.length > 0 && step.kind === "source" && (
+        <details className="card">
+          <summary>Removed courses ({archived.length})</summary>
+          {archived.map((c) => (
+            <Button key={c.content_id} onClick={() => onOpenCourse(c.content_id)}>
+              Restore {c.title}
+            </Button>
+          ))}
+        </details>
+      )}
       {body}
       {onCancel && step.kind !== "installing" && step.kind !== "forking" && (
         <div className="btn-row">

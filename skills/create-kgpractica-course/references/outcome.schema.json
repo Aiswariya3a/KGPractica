@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.kgpractica.invalid/v1/outcome.schema.json",
+  "title": "Course outcome and skills (submissions/outcome.json, ADR-0020)",
+  "description": "Written by the app on every submission. Display values for the trainer: like snapshot.json scores, they can be re-derived from attempts.jsonl against the course.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "content_id",
+    "title",
+    "outcome",
+    "skills",
+    "skills_can_do",
+    "checkpoints",
+    "modules_complete",
+    "modules_total",
+    "project",
+    "course_complete"
+  ],
+  "properties": {
+    "content_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$" },
+    "title": { "type": "string", "maxLength": 200 },
+    "outcome": { "type": ["string", "null"], "maxLength": 500 },
+    "skills": {
+      "type": "array",
+      "maxItems": 30,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "state", "modules"],
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": "string" },
+          "state": { "enum": ["not_started", "practising", "can_do"] },
+          "modules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["module_id", "title", "done"],
+              "properties": {
+                "module_id": { "type": "string" },
+                "title": { "type": "string" },
+                "done": { "type": "boolean" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "skills_can_do": { "type": "integer", "minimum": 0 },
+    "checkpoints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["module_id", "title", "best_percent", "needed_percent", "passed"],
+        "properties": {
+          "module_id": { "type": "string" },
+          "title": { "type": "string" },
+          "best_percent": { "type": ["integer", "null"], "minimum": 0, "maximum": 100 },
+          "needed_percent": { "type": "integer", "minimum": 0, "maximum": 100 },
+          "passed": { "type": "boolean" }
+        }
+      }
+    },
+    "modules_complete": { "type": "integer", "minimum": 0 },
+    "modules_total": { "type": "integer", "minimum": 0 },
+    "project": {
+      "description": "The guided project (ADR-0022), or null when the course has none.",
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "title", "steps_passed", "steps_total", "finished"],
+          "properties": {
+            "id": { "type": "string" },
+            "title": { "type": "string" },
+            "steps_passed": { "type": "integer", "minimum": 0 },
+            "steps_total": { "type": "integer", "minimum": 0 },
+            "finished": { "type": "boolean" }
+          }
+        }
+      ]
+    },
+    "course_complete": { "type": "boolean" }
+  }
+}

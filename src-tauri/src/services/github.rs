@@ -193,6 +193,9 @@ impl GitHubHttp for HttpGitHub {
 
 /// Where the token lives.
 pub trait TokenStore: Send + Sync {
+    fn read_saved(&self) -> AppResult<Option<String>> {
+        Ok(self.get())
+    }
     fn get(&self) -> Option<String>;
     fn set(&self, token: &str) -> AppResult<()>;
     fn delete(&self) -> AppResult<()>;
@@ -210,6 +213,16 @@ impl KeyringTokens {
 }
 
 impl TokenStore for KeyringTokens {
+    fn read_saved(&self) -> AppResult<Option<String>> {
+        match Self::entry().map(|e| e.get_password()) {
+            Some(Ok(token)) => Ok(Some(token)),
+            Some(Err(keyring::Error::NoEntry)) => Ok(None),
+            _ => Err(AppError::new(
+                ErrorCode::Internal,
+                "Unlock your credential store and try again.",
+            )),
+        }
+    }
     fn get(&self) -> Option<String> {
         Self::entry()?.get_password().ok()
     }

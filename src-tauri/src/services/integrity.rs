@@ -86,6 +86,22 @@ fn internal() -> AppError {
     )
 }
 
+pub(super) fn protect_files(
+    recipients: &[String],
+    files: &mut [super::snapshot::SnapshotFile],
+) -> AppResult<()> {
+    let keys = recipients
+        .iter()
+        .map(|s| s.parse::<age::x25519::Recipient>())
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| AppError::new(ErrorCode::Internal, "Invalid trainer encryption key"))?;
+    for file in files {
+        file.bytes = encrypt(&keys, &file.bytes)?;
+        file.path.push_str(".age");
+    }
+    Ok(())
+}
+
 fn encrypt(recipients: &[age::x25519::Recipient], plaintext: &[u8]) -> AppResult<Vec<u8>> {
     use std::io::Write;
     let encryptor =

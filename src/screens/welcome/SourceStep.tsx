@@ -22,7 +22,7 @@ export function SourceStep({
   const inputId = useId();
   const hintId = useId();
   const errorId = useId();
-  const shown = localError ?? error;
+  const shown = localError ?? (url.trim() === initialUrl ? error : null);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -46,7 +46,11 @@ export function SourceStep({
           id={inputId}
           type="url"
           value={url}
-          onChange={(e) => setUrl(e.target.value)}
+          disabled={busy}
+          onChange={(e) => {
+            setLocalError(null);
+            setUrl(e.target.value);
+          }}
           placeholder="https://github.com/trainer/course"
           aria-describedby={shown ? `${hintId} ${errorId}` : hintId}
           aria-invalid={shown ? true : undefined}
@@ -65,6 +69,19 @@ export function SourceStep({
       <Button type="submit" variant="primary" disabled={busy}>
         {busy ? "Finding the course…" : "Continue"}
       </Button>
+      {shown && (
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => {
+            setLocalError(null);
+            setUrl("");
+            document.getElementById(inputId)?.focus();
+          }}
+        >
+          Back · Clear address
+        </Button>
+      )}
     </form>
   );
 }

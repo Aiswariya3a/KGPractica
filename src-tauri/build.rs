@@ -33,6 +33,8 @@ const APP_COMMANDS: &[&str] = &[
     "get_course_packages",
     "install_course_packages",
     "get_assessment",
+    "record_focus",
+    "archive_course",
     "start_assessment",
     "save_assessment_answer",
     "review_assessment_answer",

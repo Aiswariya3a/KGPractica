@@ -64,8 +64,9 @@ function ContinueCard({ course }: { course: InstalledCourse }) {
     <section className="continue-card" aria-labelledby="continue-title">
       <CourseCover id={course.content_id} title={course.title} className="continue-cover" />
       <div className="continue-body">
+        <span className="eyeline">Current course</span>
         <h2 id="continue-title">{course.title}</h2>
-        {goal.data?.outcome && <p className="continue-goal">Goal: {goal.data.outcome}</p>}
+        {goal.data?.outcome && <p className="continue-goal">{goal.data.outcome}</p>}
         {progress.isPending && <p role="status">Loading your progress…</p>}
         {progress.isError && <p role="alert">{describeError(progress.error)}</p>}
         {progress.data && (
@@ -234,7 +235,7 @@ export function HomeScreen({
                     Badges · latest <Link to={routes.achievements}>{latest.title}</Link>
                   </>
                 ) : (
-                  "Badges. Pass your first task to earn one."
+                  "Badges earned"
                 )}
               </span>
             </li>

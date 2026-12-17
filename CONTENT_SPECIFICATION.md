@@ -68,6 +68,8 @@ Optional `project_code` (2–20 characters: `a-z`, `0-9`, `-`, starting with a l
 
 Optional `trainer_recipients` lists one or more [age](https://age-encryption.org) public recipients (`age1…`). When present, the app encrypts detailed integrity records to these keys so that only the trainer can read them (ADR-0012). Keep the matching private key out of every repository.
 
+Starting in 0.4.0, the optional manifest boolean `protect_submissions` defaults to false. Set it to true with at least one verified `trainer_recipients` key to encrypt new submission payloads, including answers, work and student details. The app adds `.age` to encrypted filenames. Integrity records are already sealed. Missing recipients fail validation and invalid encryption keys prevent protected export. The public `snapshot.json` summary, filenames, fork name, course files and prior history remain visible. See [ADR-0030](docs/adr/0030-checkpoint-and-submission-privacy.md). Set `minimum_app_version` to at least `0.4.0` for this field or animated scenes (`viz:scene@1`).
+
 `required_features` entries use `namespace:feature-name@major-version`, where namespace is `activity` (activity renderers), `viz` (lesson visualizations, including `viz:mermaid@1`), `runtime` (code runtimes such as `runtime:python@1`, `runtime:sql@1`, `runtime:c@1`; ADR-0015), or `media` (`media:video@1`, `media:video-embed@1`, `media:animation@1`; ADR-0017). There is no implicit baseline: every activity type and visualization the course uses must be listed (ADR-0002). Validation fails if a used feature is undeclared or a declared feature is unavailable in this app version; all missing features are reported together. A declared but unused feature produces a warning.
 
 ## 4. Course descriptor

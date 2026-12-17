@@ -1,0 +1,243 @@
+:root {
+  --shadow-1: 0 3px 8px #102b4506;
+  --shadow-2: 0 10px 32px #142c4510;
+}
+.topbar-inner {
+  min-height: 4.4rem;
+}
+.topnav a[aria-current="page"] {
+  background: var(--color-primary-soft);
+  color: var(--color-accent);
+  border-radius: 9px;
+}
+.topnav a[aria-current="page"]::after {
+  display: none;
+}
+h1,
+h2,
+.stat-value,
+.brand-name {
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.page-header h1,
+.welcome h1,
+.course-banner h1 {
+  font-size: clamp(1.7rem, 3vw, 2.65rem);
+  line-height: 1.15;
+}
+.page-header {
+  padding-block: 0.65rem;
+}
+.card,
+.activity,
+.lesson,
+.course-card,
+.stat,
+.module-card {
+  border-radius: 16px;
+  box-shadow: var(--shadow-1);
+}
+.btn {
+  border-radius: 10px;
+  font-weight: 600;
+}
+.eyeline {
+  font: 700 0.74rem/1.6 var(--font-sans);
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  color: #cdcaff;
+}
+.continue-card,
+.atlas {
+  background:
+    radial-gradient(ellipse at top right, #504994, transparent 65%), var(--color-brand-navy);
+  color: #fff;
+  border: 0;
+  border-radius: 22px;
+  box-shadow: 0 14px 32px #07213d1c;
+  --color-text: #fff;
+  --color-text-muted: #c8dae9;
+  --gradient-progress: linear-gradient(90deg, #938aff, #e2e0ff);
+  --color-accent: #dedcff;
+}
+.continue-card :is(h2, .continue-next, .progress-label),
+.atlas-title {
+  color: white;
+}
+.continue-card .continue-goal,
+.atlas p {
+  color: #cedeec;
+}
+.continue-card .btn,
+.atlas .btn {
+  color: #102937;
+  background: #e6e4ff;
+  border-color: transparent;
+}
+.continue-card .btn:hover,
+.atlas .btn:hover {
+  background: white;
+}
+.continue-card .progress-track {
+  background: #ffffff35;
+}
+.welcome {
+  max-width: 48rem;
+  padding-top: clamp(2rem, 8vh, 6rem);
+}
+.welcome .card {
+  box-shadow: var(--shadow-2);
+  padding: clamp(1rem, 3vw, 2rem);
+}
+.welcome input,
+.field input {
+  border-radius: 9px;
+  min-height: 2.8rem;
+}
+.welcome-brand {
+  margin-bottom: 2rem;
+}
+.section-title {
+  margin-top: 2.3rem;
+}
+.atlas {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  overflow: hidden;
+  margin-bottom: 2rem;
+}
+.atlas-info {
+  padding: 2rem;
+  overflow-wrap: anywhere;
+}
+.atlas-title {
+  display: block;
+  margin: 0.5rem 0;
+  font-size: 1.55rem;
+}
+.atlas-board {
+  display: grid;
+  align-content: center;
+  gap: 1rem;
+  background: radial-gradient(#bcedfa35 1px, transparent 1px) 0 0/17px 17px;
+  padding: 1.3rem;
+}
+.terrain,
+.atlas-tools,
+.slide-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7rem;
+}
+.terrain {
+  min-height: 136px;
+  gap: 0;
+  position: relative;
+}
+.terrain:before {
+  content: "";
+  position: absolute;
+  width: 80%;
+  border-top: 2px dashed #94ceda80;
+}
+.terrain button {
+  background: none;
+  border: none;
+  width: 20%;
+  max-width: 106px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  position: relative;
+  cursor: pointer;
+  perspective: 500px;
+  color: #eef8ff;
+}
+.tile {
+  transform: rotateX(48deg) rotateZ(45deg);
+  position: absolute;
+  width: 70%;
+  height: 70%;
+  background: linear-gradient(120deg, #486687, #274263);
+  box-shadow:
+    2px 2px #253f58,
+    5px 5px #243955,
+    9px 9px #172d4a,
+    13px 13px 13px #06102570;
+  border: 1px solid #9bc5e5;
+  border-radius: 19%;
+}
+.terrain strong {
+  position: relative;
+  font-size: clamp(0.85rem, 2vw, 1.25rem);
+}
+.terrain button[aria-pressed="true"] .tile,
+.terrain button:hover .tile {
+  background: linear-gradient(125deg, #efedff, #b2acff);
+  box-shadow:
+    3px 3px #8782dc,
+    7px 7px #6863b1,
+    12px 12px #494485,
+    14px 14px 30px #9991ff5c;
+}
+.terrain :is([aria-pressed="true"], button:hover) strong {
+  color: #0b3342;
+}
+.atlas button:focus-visible,
+.atlas a:focus-visible,
+.continue-card a:focus-visible {
+  outline: 3px solid white;
+}
+.atlas-tools {
+  font-size: 0.84rem;
+}
+
+.atlas-tools button {
+  background: #ffffff15;
+  border: 1px solid #ffffff55;
+  border-radius: 50%;
+  color: white;
+  width: 36px;
+  height: 36px;
+  cursor: pointer;
+}
+.atlas-tools button:disabled {
+  opacity: 0.45;
+}
+.slide-controls,
+.notice-focus {
+  border-radius: 12px;
+  padding: 0.85rem 1rem;
+  background: var(--color-primary-soft);
+  color: var(--color-accent);
+  margin: 1rem 0;
+  flex-wrap: wrap;
+  font-size: 0.92rem;
+}
+.slide-controls {
+  justify-content: space-between;
+}
+.lesson-layout:has(.slide-controls):not(:has(.toc)) {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 54rem;
+  margin: auto;
+}
+.lesson h2 {
+  border-bottom: 0;
+  border-left: 4px solid var(--color-accent);
+  padding: 0 0 0 0.8rem;
+}
+
+@media (max-width: 800px) {
+  .atlas {
+    grid-template-columns: 1fr;
+  }
+  .atlas-info {
+    padding: 1.35rem 1.35rem 0;
+  }
+  .terrain {
+    min-height: 112px;
+  }
+}

@@ -66,7 +66,7 @@ export function SubmissionDetails({
             {preview.files.map((f) => (
               <li key={f.path}>
                 <code>{f.path}</code> <span className="muted">({formatBytes(f.bytes)})</span>
-                {f.path.startsWith("submissions/integrity/") && (
+                {f.path.endsWith(".age") && (
                   <span className="muted"> Encrypted, readable only by your trainer.</span>
                 )}
               </li>

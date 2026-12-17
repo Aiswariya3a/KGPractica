@@ -57,6 +57,8 @@ function Root() {
     return (
       <WelcomeScreen
         installed={list.courses}
+        archived={list.archived}
+        selectionFailed={select.isError}
         onOpenCourse={(id) => select.mutate(id)}
         onInstalled={(installedCourse) => {
           setAdding(false);

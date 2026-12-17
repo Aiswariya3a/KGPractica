@@ -29,6 +29,7 @@ import { useProject } from "../project/ProjectScreen";
 import { ContentUpdates, type UpdateServices } from "../shell/ContentUpdates";
 import { CONTENT_UPDATE_SERVICES } from "../shell/contentUpdateServices";
 import { LevelTrack, useCoursePath } from "../level/LevelScreen";
+import { CourseMap } from "./CourseMap";
 
 /** A module's state in words, never colour alone (DESIGN §2). */
 function ModuleState({ p }: { p: ModuleProgress }) {
@@ -277,6 +278,7 @@ export function CourseScreen({
       </section>
 
       <div className="page">
+        {path.data && <CourseMap key={course.content_id} modules={path.data.modules} />}
         {progress.isError && (
           <p role="alert">Progress could not be loaded: {describeError(progress.error)}</p>
         )}

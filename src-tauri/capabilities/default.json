@@ -38,6 +38,8 @@
     "allow-get-course-packages",
     "allow-install-course-packages",
     "allow-get-assessment",
+    "allow-record-focus",
+    "allow-archive-course",
     "allow-start-assessment",
     "allow-save-assessment-answer",
     "allow-review-assessment-answer",

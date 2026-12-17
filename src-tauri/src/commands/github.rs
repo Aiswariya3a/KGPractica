@@ -48,7 +48,7 @@ async fn blocking<T: Send + 'static>(
 
 /// The signed-in account, when a token is stored. Offline.
 pub fn current_account(state: &AppState) -> AppResult<Option<Account>> {
-    if state.github.tokens.get().is_none() {
+    if state.github.tokens.read_saved()?.is_none() {
         return Ok(None);
     }
     let store = state.store()?;
@@ -60,10 +60,11 @@ pub fn current_account(state: &AppState) -> AppResult<Option<Account>> {
 /// Offline: whether GitHub is set up and who is signed in.
 #[tauri::command]
 pub fn github_status(state: State<'_, AppState>) -> AppResult<GitHubStatus> {
+    let account = current_account(state.inner())?;
     Ok(GitHubStatus {
-        configured: GitHubConfig::from_build().is_some(),
+        configured: account.is_some() || GitHubConfig::from_build().is_some(),
         persistent: state.github.tokens.persistent(),
-        account: current_account(state.inner())?,
+        account,
     })
 }
 
@@ -180,7 +181,11 @@ pub async fn link_fork(
 ) -> AppResult<ForkRecord> {
     let state = state.inner().clone();
     blocking(move || {
-        let token = state.github.tokens.get().ok_or_else(not_connected)?;
+        let token = state
+            .github
+            .tokens
+            .read_saved()?
+            .ok_or_else(not_connected)?;
         let account = current_account(&state)?.ok_or_else(not_connected)?;
         let repo_name = fork_name(&state, &content_id)?;
         let result = fork::link_fork(

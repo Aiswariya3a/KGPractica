@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.kgpractica.invalid/v1/sealed-record.schema.json",
+  "title": "Plaintext of one sealed trainer integrity record (ADR-0012)",
+  "description": "Encrypted with age to the course's trainer_recipients before anything is stored; the app never writes this plaintext. Stored as submissions/integrity/<seq>.age. prev_sealed_sha256 is the SHA-256 of the previous record's ciphertext (64 zeros for the first). Evidence for a trainer's judgment, not proof.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "sealed_record_version",
+    "seq",
+    "content_id",
+    "installation_id",
+    "sealed_at",
+    "prev_sealed_sha256",
+    "attempt_log_head",
+    "event"
+  ],
+  "properties": {
+    "sealed_record_version": { "const": "1.0" },
+    "seq": { "type": "integer", "minimum": 1 },
+    "content_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$" },
+    "installation_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "sealed_at": { "type": "string", "format": "date-time" },
+    "prev_sealed_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "attempt_log_head": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["seq", "hash"],
+      "properties": {
+        "seq": { "type": "integer", "minimum": 0 },
+        "hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "event": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "enum": [
+            "external_modification_detected",
+            "history_rewritten",
+            "installation_changed",
+            "local_db_modified",
+            "clock_rollback",
+            "accommodation_changed",
+            "checkpoint_focus",
+            "consequences_applied"
+          ]
+        }
+      }
+    }
+  }
+}

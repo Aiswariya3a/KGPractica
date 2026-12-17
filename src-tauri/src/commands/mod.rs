@@ -2,6 +2,8 @@
 //! Every command here must also be listed in `build.rs` and granted in
 //! `capabilities/default.json`; `tests::command_lists_match` enforces the first.
 
+use crate::error::{AppError, AppResult, ErrorCode};
+
 pub mod activities;
 pub mod app;
 pub mod app_update;
@@ -15,6 +17,16 @@ pub mod settings;
 pub mod setup;
 pub mod submissions;
 pub mod updates;
+
+fn check_len(value: &str, what: &str, max: usize) -> AppResult<()> {
+    if value.is_empty() || value.len() > max {
+        return Err(AppError::new(
+            ErrorCode::InvalidArgument,
+            format!("{what} is empty or too long"),
+        ));
+    }
+    Ok(())
+}
 
 /// Command names registered with `generate_handler!`, in registration order.
 pub const REGISTERED_COMMANDS: &[&str] = &[
@@ -50,6 +62,8 @@ pub const REGISTERED_COMMANDS: &[&str] = &[
     "get_course_packages",
     "install_course_packages",
     "get_assessment",
+    "record_focus",
+    "archive_course",
     "start_assessment",
     "save_assessment_answer",
     "review_assessment_answer",

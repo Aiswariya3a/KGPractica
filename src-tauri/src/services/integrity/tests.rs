@@ -252,3 +252,20 @@ fn only_plain_relative_paths_are_removed_from_content() {
         assert!(!safe_relative(bad), "{bad}");
     }
 }
+
+#[test]
+fn protected_work_requires_a_valid_trainer_key() {
+    let (identity, _) = trainer();
+    let mut files = [crate::services::snapshot::SnapshotFile {
+        path: "attempts.jsonl".into(),
+        bytes: b"private answer".to_vec(),
+    }];
+    assert!(protect_files(&[], &mut files).is_err());
+    assert!(protect_files(&["invalid".to_string()], &mut files).is_err());
+    protect_files(&[identity.to_public().to_string()], &mut files).unwrap();
+    assert_eq!(files[0].path, "attempts.jsonl.age");
+    assert_eq!(
+        age::decrypt(&identity, &files[0].bytes).unwrap(),
+        b"private answer"
+    );
+}

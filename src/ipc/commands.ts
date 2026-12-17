@@ -90,6 +90,8 @@ export const COMMAND_NAMES = [
   "get_course_packages",
   "install_course_packages",
   "get_assessment",
+  "record_focus",
+  "archive_course",
   "start_assessment",
   "save_assessment_answer",
   "review_assessment_answer",
@@ -584,4 +586,11 @@ export async function installAppUpdate(onProgress: (p: DownloadProgress) => void
   const channel = new Channel<DownloadProgress>();
   channel.onmessage = onProgress;
   await call<unknown>("install_app_update", { onProgress: channel });
+}
+
+export function archiveCourse(contentId: string) {
+  return call<CourseList>("archive_course", { contentId });
+}
+export function recordFocus(contentId: string, moduleId: string, sessionId: number, event: string) {
+  return call<boolean>("record_focus", { contentId, moduleId, sessionId, event });
 }

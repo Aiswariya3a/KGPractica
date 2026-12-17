@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-record-focus"
+description = "Enables the record_focus command without any pre-configured scope."
+commands.allow = ["record_focus"]
+
+[[permission]]
+identifier = "deny-record-focus"
+description = "Denies the record_focus command without any pre-configured scope."
+commands.deny = ["record_focus"]

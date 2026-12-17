@@ -140,6 +140,17 @@ pub fn build(store: &Store, request: &SnapshotRequest<'_>) -> AppResult<Snapshot
         .collect();
 
     let snapshot_id = uuid::Uuid::new_v4().to_string();
+    let protected = request.model.filter(|m| m.manifest.protect_submissions);
+    let work_files: Vec<_> = work
+        .iter()
+        .map(|f| {
+            if protected.is_some() {
+                format!("{}.age", f.path)
+            } else {
+                f.path.clone()
+            }
+        })
+        .collect();
     let mut doc = json!({
         "snapshot_schema_version": SNAPSHOT_SCHEMA_VERSION,
         "snapshot_id": snapshot_id,
@@ -153,7 +164,7 @@ pub fn build(store: &Store, request: &SnapshotRequest<'_>) -> AppResult<Snapshot
         "log_head_hash": log_head_hash,
         "previous_snapshot_hash": request.previous_snapshot.map(|s| sha256_hex(s.as_bytes())),
         "previous_commit": request.previous_commit,
-        "work_files": work.iter().map(|f| f.path.as_str()).collect::<Vec<_>>(),
+        "work_files": work_files,
         "integrity_flags": flags,
         "sealed_count": sealed.len(),
         "sealed_head_sha256": sealed.last().map(|r| r.sha256.clone()),
@@ -271,6 +282,9 @@ pub fn build(store: &Store, request: &SnapshotRequest<'_>) -> AppResult<Snapshot
         }
     }
     files.extend(work);
+    if let Some(model) = protected {
+        super::integrity::protect_files(&model.manifest.trainer_recipients, &mut files[1..])?;
+    }
     files.extend(sealed_files);
     Ok(Snapshot {
         snapshot_id,

@@ -1,0 +1,185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.kgpractica.invalid/v1/viz/scene.v1.schema.json",
+  "title": "Visualization data: scene v1",
+  "description": "An animated concept scene (ADR-0029): components with icons, connections between them, and steps in which messages travel along connections and components change state. One or more scenarios show variants of the same example. Purely declarative; nothing in it is executed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["description", "nodes", "scenarios"],
+  "properties": {
+    "description": { "$ref": "../common.schema.json#/$defs/text" },
+    "nodes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "label", "icon", "x", "y"],
+        "properties": {
+          "id": { "$ref": "../common.schema.json#/$defs/id" },
+          "label": { "type": "string", "minLength": 1, "maxLength": 32 },
+          "icon": { "$ref": "#/$defs/icon" },
+          "x": {
+            "description": "Horizontal centre, 0 (left) to 100 (right).",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "y": {
+            "description": "Vertical centre, 0 (top) to 100 (bottom).",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "detail": {
+            "description": "Shown when the learner selects the component (progressive disclosure).",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        }
+      }
+    },
+    "links": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "from", "to"],
+        "properties": {
+          "id": { "$ref": "../common.schema.json#/$defs/id" },
+          "from": { "$ref": "../common.schema.json#/$defs/id" },
+          "to": { "$ref": "../common.schema.json#/$defs/id" },
+          "label": { "type": "string", "minLength": 1, "maxLength": 32 },
+          "bend": {
+            "description": "Curvature: 0 is straight; positive bends to the left of from→to.",
+            "type": "number",
+            "minimum": -50,
+            "maximum": 50,
+            "default": 0
+          },
+          "style": { "enum": ["solid", "dashed"], "default": "solid" }
+        }
+      }
+    },
+    "scenarios": {
+      "description": "Variants of the example the learner can switch between, such as 'Cache hit' and 'Cache miss'. Each starts from an empty state.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "label", "steps"],
+        "properties": {
+          "id": { "$ref": "../common.schema.json#/$defs/id" },
+          "label": { "type": "string", "minLength": 1, "maxLength": 40 },
+          "steps": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 60,
+            "items": { "$ref": "#/$defs/step" }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "icon": {
+      "enum": [
+        "person",
+        "laptop",
+        "phone",
+        "browser",
+        "server",
+        "database",
+        "cache",
+        "cloud",
+        "load-balancer",
+        "queue",
+        "repository",
+        "branch",
+        "commit",
+        "folder",
+        "file",
+        "lock",
+        "key",
+        "globe",
+        "cpu",
+        "memory",
+        "terminal",
+        "package"
+      ]
+    },
+    "tone": { "enum": ["neutral", "success", "warning", "danger"] },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["caption"],
+      "properties": {
+        "caption": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "flows": {
+          "description": "Messages that travel along connections in this step.",
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["link"],
+            "properties": {
+              "link": { "$ref": "../common.schema.json#/$defs/id" },
+              "label": { "type": "string", "minLength": 1, "maxLength": 24 },
+              "reverse": {
+                "description": "Travel from the link's `to` back to its `from`.",
+                "type": "boolean",
+                "default": false
+              },
+              "tone": { "$ref": "#/$defs/tone" }
+            }
+          }
+        },
+        "focus": {
+          "description": "Components to emphasise in this step; the rest are dimmed.",
+          "type": "array",
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": { "$ref": "../common.schema.json#/$defs/id" }
+        },
+        "nodes": {
+          "description": "Component changes. State carries forward to later steps until changed again.",
+          "type": "object",
+          "maxProperties": 16,
+          "propertyNames": { "$ref": "../common.schema.json#/$defs/id" },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "status": { "enum": ["idle", "busy", "ok", "warning", "error", "offline"] },
+              "note": {
+                "description": "A short label above the component; an empty string removes it.",
+                "type": "string",
+                "maxLength": 40
+              },
+              "items": {
+                "description": "What the component holds now (commits, cache keys, queued jobs), oldest first; [] empties it.",
+                "type": "array",
+                "maxItems": 8,
+                "items": { "type": "string", "minLength": 1, "maxLength": 24 }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "description": "Figures shown above the scene, such as 'Latency': '120 ms'. They carry forward; an empty string removes one.",
+          "type": "object",
+          "maxProperties": 4,
+          "propertyNames": { "minLength": 1, "maxLength": 24 },
+          "additionalProperties": { "type": "string", "maxLength": 24 }
+        }
+      }
+    }
+  }
+}

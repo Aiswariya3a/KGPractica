@@ -42,7 +42,7 @@ describe("Welcome", () => {
   it("guides the learner when Git is missing and checks again", async () => {
     let installed = false;
     const calls = mockCommands({
-      list_courses: () => ({ courses: [], active: null }),
+      list_courses: () => ({ archived: [], courses: [], active: null }),
       get_app_info: () => APP_INFO,
       github_status: SIGNED_IN,
       check_git: () =>
@@ -61,7 +61,7 @@ describe("Welcome", () => {
 
   it("rejects non-GitHub addresses without calling the native side", async () => {
     const calls = mockCommands({
-      list_courses: () => ({ courses: [], active: null }),
+      list_courses: () => ({ archived: [], courses: [], active: null }),
       get_app_info: () => APP_INFO,
       github_status: SIGNED_IN,
       check_git: () => READY,
@@ -78,7 +78,7 @@ describe("Welcome", () => {
   });
 
   it("previews, installs, and opens the course", async () => {
-    let list: CourseList = { courses: [], active: null };
+    let list: CourseList = { archived: [], courses: [], active: null };
     let forked = false;
     const seen: Record<string, unknown>[] = [];
     mockCommands({
@@ -92,7 +92,7 @@ describe("Welcome", () => {
       },
       install_course: (args) => {
         seen.push(args);
-        list = { courses: [course()], active: "python-basics" };
+        list = { archived: [], courses: [course()], active: "python-basics" };
         return { status: "installed", course: course() };
       },
       get_fork: () => (forked ? FORK : null),
@@ -131,7 +131,7 @@ describe("Welcome", () => {
 
   it("explains a repository that cannot be found", async () => {
     mockCommands({
-      list_courses: () => ({ courses: [], active: null }),
+      list_courses: () => ({ archived: [], courses: [], active: null }),
       get_app_info: () => APP_INFO,
       github_status: SIGNED_IN,
       check_git: () => READY,
@@ -152,7 +152,7 @@ describe("Welcome", () => {
 
   it("lists validation problems and installs nothing", async () => {
     mockCommands({
-      list_courses: () => ({ courses: [], active: null }),
+      list_courses: () => ({ archived: [], courses: [], active: null }),
       get_app_info: () => APP_INFO,
       github_status: SIGNED_IN,
       check_git: () => READY,
@@ -193,7 +193,7 @@ describe("Welcome", () => {
 
   it("has no detectable accessibility violations", async () => {
     mockCommands({
-      list_courses: () => ({ courses: [course()], active: null }),
+      list_courses: () => ({ archived: [], courses: [course()], active: null }),
       get_app_info: () => APP_INFO,
       github_status: SIGNED_IN,
       check_git: () => READY,
@@ -209,7 +209,7 @@ describe("Welcome", () => {
     let connected = false;
     let approved = false;
     const calls = mockCommands({
-      list_courses: () => ({ courses: [], active: null }),
+      list_courses: () => ({ archived: [], courses: [], active: null }),
       get_app_info: () => APP_INFO,
       check_git: () => READY,
       github_status: () => (connected ? SIGNED_IN() : { ...SIGNED_IN(), account: null }),
@@ -250,7 +250,7 @@ describe("Welcome", () => {
 
   it("stops at the GitHub step when this build has no client id", async () => {
     mockCommands({
-      list_courses: () => ({ courses: [], active: null }),
+      list_courses: () => ({ archived: [], courses: [], active: null }),
       get_app_info: () => APP_INFO,
       check_git: () => READY,
       github_status: () => ({ configured: false, persistent: true, account: null }),
@@ -264,7 +264,7 @@ describe("Welcome", () => {
   });
 
   it("keeps the course installed when the fork fails, and finishes on retry", async () => {
-    let list: CourseList = { courses: [], active: null };
+    let list: CourseList = { archived: [], courses: [], active: null };
     let attempts = 0;
     let forked = false;
     mockCommands({
@@ -274,7 +274,7 @@ describe("Welcome", () => {
       check_git: () => READY,
       preview_course_source: () => PREVIEW,
       install_course: () => {
-        list = { courses: [course()], active: "python-basics" };
+        list = { archived: [], courses: [course()], active: "python-basics" };
         return { status: "installed", course: course() };
       },
       get_fork: () => (forked ? FORK : null),
@@ -291,6 +291,7 @@ describe("Welcome", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Download and set up" }));
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("The course is installed on this computer.");
+    expect(screen.queryByRole("button", { name: "Back to course address" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(
       await screen.findByRole("heading", { level: 2, name: "Python Basics" }),
@@ -301,7 +302,7 @@ describe("Welcome", () => {
   it("asks to finish setup for a course that has no fork yet", async () => {
     let forked = false;
     mockCommands({
-      list_courses: () => ({ courses: [course()], active: "python-basics" }),
+      list_courses: () => ({ archived: [], courses: [course()], active: "python-basics" }),
       get_app_info: () => APP_INFO,
       github_status: SIGNED_IN,
       get_fork: () => (forked ? FORK : null),
@@ -332,7 +333,7 @@ describe("About you (ADR-0021)", () => {
   it("asks for name and register number after Git, shows them back, then saves", async () => {
     let saved: Record<string, unknown> | null = null;
     mockCommands({
-      list_courses: () => ({ courses: [], active: null }),
+      list_courses: () => ({ archived: [], courses: [], active: null }),
       get_app_info: () => APP_INFO,
       check_git: () => READY,
       get_student_profile: () =>
@@ -392,7 +393,7 @@ describe("About you (ADR-0021)", () => {
     let saved = false;
     const links: string[] = [];
     mockCommands({
-      list_courses: () => ({ courses: [course()], active: "python-basics" }),
+      list_courses: () => ({ archived: [], courses: [course()], active: "python-basics" }),
       get_app_info: () => APP_INFO,
       github_status: SIGNED_IN,
       get_fork: () => FORK,
@@ -436,6 +437,7 @@ describe("Shell", () => {
   it("opens the active course and navigates by keyboard", async () => {
     mockCommands({
       list_courses: () => ({
+        archived: [],
         courses: [course(), course("sql-intro", "SQL Intro")],
         active: "sql-intro",
       }),
@@ -458,11 +460,15 @@ describe("Shell", () => {
   it("switches course", async () => {
     let active = "sql-intro";
     mockCommands({
-      list_courses: () => ({ courses: [course(), course("sql-intro", "SQL Intro")], active }),
+      list_courses: () => ({
+        archived: [],
+        courses: [course(), course("sql-intro", "SQL Intro")],
+        active,
+      }),
       get_app_info: () => APP_INFO,
       select_course: (args) => {
         active = String(args.contentId);
-        return { courses: [course(), course("sql-intro", "SQL Intro")], active };
+        return { archived: [], courses: [course(), course("sql-intro", "SQL Intro")], active };
       },
     });
     renderApp();
@@ -484,7 +490,7 @@ describe("Shell", () => {
             code: "storage_unavailable",
             message: "the progress database was created by a newer KGPractica",
           };
-        return { courses: [course()], active: "python-basics" };
+        return { archived: [], courses: [course()], active: "python-basics" };
       },
       get_app_info: () => APP_INFO,
     });
@@ -496,4 +502,26 @@ describe("Shell", () => {
       await screen.findByRole("heading", { level: 2, name: "Python Basics" }),
     ).toBeInTheDocument();
   });
+});
+
+it("restores the last removed course without a second GitHub sign-in", async () => {
+  const visible = { archived: [], courses: [course()], active: "python-basics" };
+  const removed = { courses: [], active: null, archived: [course()] };
+  const calls = mockCommands({
+    list_courses: () => visible,
+    get_app_info: () => APP_INFO,
+    check_git: () => READY,
+    github_status: SIGNED_IN,
+    archive_course: () => removed,
+    select_course: () => visible,
+  });
+  renderApp();
+  await userEvent.click(await screen.findByRole("link", { name: "Settings" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Remove from library" }));
+  await userEvent.click(await screen.findByText(/Removed courses/));
+  await userEvent.click(await screen.findByRole("button", { name: "Restore Python Basics" }));
+  expect(
+    await screen.findByRole("heading", { level: 2, name: "Python Basics" }),
+  ).toBeInTheDocument();
+  expect(calls).not.toContain("github_sign_in_start");
 });

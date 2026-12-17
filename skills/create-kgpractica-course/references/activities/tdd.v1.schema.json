@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.kgpractica.invalid/v1/activities/tdd.v1.schema.json",
+  "title": "Activity: tdd v1",
+  "description": "Test-driven development in Python: red (tests), green (implementation), refactor (ADR-0018).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "type",
+    "version",
+    "prompt",
+    "language",
+    "specification",
+    "starter_tests",
+    "starter_code",
+    "reference_solution",
+    "mutants",
+    "hidden_tests"
+  ],
+  "properties": {
+    "id": {
+      "$ref": "../common.schema.json#/$defs/id"
+    },
+    "type": {
+      "const": "tdd"
+    },
+    "version": {
+      "const": 1
+    },
+    "title": {
+      "$ref": "../common.schema.json#/$defs/title"
+    },
+    "prompt": {
+      "$ref": "../common.schema.json#/$defs/markdown"
+    },
+    "hints": {
+      "$ref": "../common.schema.json#/$defs/hints"
+    },
+    "explanation": {
+      "$ref": "../common.schema.json#/$defs/markdown"
+    },
+    "language": {
+      "const": "python"
+    },
+    "specification": {
+      "$ref": "../common.schema.json#/$defs/markdown"
+    },
+    "starter_tests": {
+      "$ref": "../common.schema.json#/$defs/code"
+    },
+    "starter_code": {
+      "$ref": "../common.schema.json#/$defs/code"
+    },
+    "reference_solution": {
+      "$ref": "../common.schema.json#/$defs/code"
+    },
+    "mutants": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "code"],
+        "properties": {
+          "id": {
+            "$ref": "../common.schema.json#/$defs/id"
+          },
+          "code": {
+            "$ref": "../common.schema.json#/$defs/code"
+          },
+          "description": {
+            "$ref": "../common.schema.json#/$defs/text"
+          }
+        }
+      }
+    },
+    "hidden_tests": {
+      "$ref": "../common.schema.json#/$defs/code"
+    },
+    "refactor": {
+      "type": "boolean",
+      "default": true
+    }
+  }
+}

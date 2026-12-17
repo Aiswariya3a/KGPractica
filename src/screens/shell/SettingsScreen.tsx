@@ -1,8 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { routes } from "../../app/routes";
 import type { CourseList } from "../../ipc/bindings/CourseList";
 import {
+  archiveCourse,
   backupProgress,
   checkGit,
   getDiagnostics,
@@ -57,6 +58,11 @@ export function SettingsScreen({
 }) {
   const info = useQuery({ queryKey: ["app-info"], queryFn: getAppInfo });
   const git = useQuery({ queryKey: ["git-check"], queryFn: checkGit });
+  const client = useQueryClient();
+  const archive = useMutation({
+    mutationFn: archiveCourse,
+    onSuccess: (list) => client.setQueryData(["courses"], list),
+  });
   const active = courses.courses.find((c) => c.content_id === courses.active);
   return (
     <>
@@ -68,6 +74,11 @@ export function SettingsScreen({
       {courses.active && <SendingSetting contentId={courses.active} />}
       <section className="card" aria-labelledby="courses-title">
         <h2 id="courses-title">Courses</h2>
+        <p className="muted">
+          Removing a course keeps its files, progress and GitHub history. Restore it here or during
+          setup.
+        </p>
+        {archive.isError && <p role="alert">Could not update your library. Try again.</p>}
         <ul className="steps">
           {courses.courses.map((c) => (
             <li key={c.content_id}>
@@ -80,6 +91,19 @@ export function SettingsScreen({
               ) : (
                 <Button onClick={() => onSelectCourse(c.content_id)}>Switch to {c.title}</Button>
               )}
+              <Button
+                variant="ghost"
+                disabled={archive.isPending}
+                onClick={() => archive.mutate(c.content_id)}
+              >
+                Remove from library
+              </Button>
+            </li>
+          ))}
+          {courses.archived.map((c) => (
+            <li key={c.content_id}>
+              <span>{c.title} · Removed</span>
+              <Button onClick={() => onSelectCourse(c.content_id)}>Restore</Button>
             </li>
           ))}
         </ul>

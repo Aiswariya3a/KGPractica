@@ -311,3 +311,88 @@ pub fn set_accommodation(state: State<'_, AppState>, value: String) -> AppResult
     }
     Ok(())
 }
+
+fn validate_focus(
+    content_id: &str,
+    module_id: &str,
+    session_id: i64,
+    event: &str,
+) -> AppResult<()> {
+    super::check_len(content_id, "the course id", 64)?;
+    super::check_len(module_id, "the module id", 64)?;
+    if session_id <= 0 {
+        return Err(AppError::new(
+            ErrorCode::InvalidArgument,
+            "Invalid session id",
+        ));
+    }
+    if !matches!(
+        event,
+        "entered" | "away" | "returned" | "clipboard" | "drop" | "leaving"
+    ) {
+        return Err(AppError::new(
+            ErrorCode::InvalidArgument,
+            "Unknown observation",
+        ));
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn record_focus(
+    state: State<'_, AppState>,
+    content_id: String,
+    module_id: String,
+    session_id: i64,
+    event: String,
+) -> AppResult<bool> {
+    validate_focus(&content_id, &module_id, session_id, &event)?;
+    let state = state.inner().clone();
+    blocking(move || {
+        let model = state
+            .models
+            .get(state.store_mutex()?, &state.paths, &content_id)?;
+        let store = state.store()?;
+        if store
+            .in_progress_session(&content_id, &module_id)?
+            .is_none_or(|s| s.id != session_id)
+        {
+            return Err(AppError::new(ErrorCode::NotFound, "No active checkpoint"));
+        }
+        let sealer = crate::services::integrity::Sealer::new(&model.manifest.trainer_recipients);
+        let observation = serde_json::json!({
+            "type": "checkpoint_focus",
+            "module_id": module_id,
+            "session_id": session_id,
+            "action": event
+        });
+        let sequence = sealer.seal(&store, &content_id, observation, &clock::now_rfc3339())?;
+        Ok(sequence.is_some())
+    })
+    .await
+}
+
+#[cfg(test)]
+mod focus_tests {
+    use super::*;
+    #[test]
+    fn rejects_invalid_observations_before_opening_the_store() {
+        let long = "a".repeat(65);
+        for (course, module, session, event) in [
+            ("", "m", 1, "away"),
+            (long.as_str(), "m", 1, "away"),
+            ("c", "", 1, "away"),
+            ("c", long.as_str(), 1, "away"),
+            ("c", "m", 0, "away"),
+            ("c", "m", 1, "unknown"),
+        ] {
+            assert_eq!(
+                validate_focus(course, module, session, event)
+                    .unwrap_err()
+                    .code,
+                ErrorCode::InvalidArgument
+            );
+        }
+        assert!(validate_focus("c", "m", 1, "returned").is_ok());
+    }
+}

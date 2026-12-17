@@ -248,6 +248,7 @@ pub fn install(
         .collect();
     let mut store = lock()?;
     store.record_installation(&course, &activities)?;
+    store.set_setting(&format!("archived:{content_id}"), "0")?;
     store.set_setting("active_course", &content_id)?;
     crate::logging::info(
         "install",
@@ -259,16 +260,30 @@ pub fn install(
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export)]
 pub struct CourseList {
+    pub archived: Vec<InstalledCourse>,
     pub courses: Vec<InstalledCourse>,
     pub active: Option<String>,
 }
 
 pub fn list(store: &Store) -> AppResult<CourseList> {
-    let courses = store.installed_courses()?;
+    let mut courses = Vec::new();
+    let mut archived = Vec::new();
+    for course in store.installed_courses()? {
+        if store
+            .setting(&format!("archived:{}", course.content_id))?
+            .as_deref()
+            == Some("1")
+        {
+            archived.push(course)
+        } else {
+            courses.push(course)
+        }
+    }
     let active = store
         .setting("active_course")?
         .filter(|id| courses.iter().any(|c| &c.content_id == id));
     Ok(CourseList {
+        archived,
         active: active.or_else(|| courses.first().map(|c| c.content_id.clone())),
         courses,
     })
@@ -281,6 +296,7 @@ pub fn select(store: &Store, content_id: &str) -> AppResult<CourseList> {
             "that course is not installed",
         ));
     }
+    store.set_setting(&format!("archived:{content_id}"), "0")?;
     store.set_setting("active_course", content_id)?;
     list(store)
 }

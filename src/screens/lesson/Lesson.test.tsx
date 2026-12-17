@@ -269,3 +269,22 @@ describe("lesson title", () => {
     expect(withoutRepeatedTitle("Text\n# Values", "Values")).toBe("Text\n# Values");
   });
 });
+
+it("explores the map and studies one section at a time", async () => {
+  setup();
+  await userEvent.click(await screen.findByRole("link", { name: "Course" }));
+  const map = await screen.findByRole("region", { name: "Interactive course map" });
+  await userEvent.click(within(map).getByRole("button", { name: "Inspect Loops" }));
+  expect(within(map).getByText("Loops")).toBeInTheDocument();
+  await userEvent.click(within(map).getByRole("button", { name: "Inspect Values" }));
+  await userEvent.click(within(map).getByRole("link", { name: /Read lesson/ }));
+  await userEvent.click(await screen.findByRole("button", { name: "Study one section at a time" }));
+  expect(screen.queryByText("Try it.")).toBeNull();
+  const main = screen.getByRole("main");
+  main.scrollTop = 480;
+  await userEvent.click(screen.getByRole("button", { name: "Next" }));
+  expect(main.scrollTop).toBe(0);
+  expect(screen.getByText("Try it.")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Full lesson" }));
+  expect(screen.getByText("Again.")).toBeInTheDocument();
+});

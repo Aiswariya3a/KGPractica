@@ -46,6 +46,7 @@
             "local_db_modified",
             "clock_rollback",
             "accommodation_changed",
+            "checkpoint_focus",
             "consequences_applied"
           ]
         }

@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.kgpractica.invalid/v1/manifest.schema.json",
+  "title": "Course manifest (manifest.json)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "content_id",
+    "content_version",
+    "minimum_app_version",
+    "required_features",
+    "course_file"
+  ],
+  "if": {
+    "required": ["protect_submissions"],
+    "properties": { "protect_submissions": { "const": true } }
+  },
+  "then": {
+    "required": ["trainer_recipients"],
+    "properties": { "trainer_recipients": { "minItems": 1 } }
+  },
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "content_id": { "$ref": "common.schema.json#/$defs/id" },
+    "content_version": { "$ref": "common.schema.json#/$defs/semver" },
+    "minimum_app_version": { "$ref": "common.schema.json#/$defs/semver" },
+    "required_features": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "uniqueItems": true,
+      "items": { "$ref": "common.schema.json#/$defs/featureId" }
+    },
+    "course_file": { "$ref": "common.schema.json#/$defs/relativePath" },
+    "project_code": {
+      "description": "Short code for this course in each learner's fork name, <register number>_<project code> (ADR-0021). Defaults to content_id.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,19}$"
+    },
+    "protect_submissions": { "type": "boolean" },
+    "trainer_recipients": {
+      "description": "age X25519 public recipients for sealed trainer integrity records (ADR-0012).",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^age1[02-9ac-hj-np-z]{58}$" }
+    }
+  }
+}

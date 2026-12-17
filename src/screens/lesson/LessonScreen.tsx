@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useState, useLayoutEffect, useMemo, useRef } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import remarkDirective from "remark-directive";
 import remarkGfm from "remark-gfm";
@@ -61,6 +61,16 @@ export function LessonScreen({ contentId }: { contentId: string }) {
     return tableOfContents(tree);
   }, [lesson.data, markdown]);
 
+  const [slide, setSlide] = useState<{ key: string; index: number } | null>(null);
+  const key = contentId + "/" + moduleId;
+  const pages = useMemo(() => {
+    const tree = unified().use(remarkParse).use(remarkGfm).use(remarkDirective).parse(markdown);
+    const starts = tree.children.flatMap((n) =>
+      n.type === "heading" && n.depth === 2 ? [n.position?.start.offset ?? 0] : [],
+    );
+    return starts.map((_, i) => markdown.slice(i === 0 ? 0 : starts[i], starts[i + 1]));
+  }, [markdown]);
+  const index = slide?.key === key ? slide.index : -1;
   const context = useMemo<LessonContextValue | null>(() => {
     if (!lesson.data) return null;
     const lessonFiles: Record<string, string> = Object.fromEntries(
@@ -74,6 +84,11 @@ export function LessonScreen({ contentId }: { contentId: string }) {
       onOpenModule: (id: string) => void navigate(routes.lesson(id)),
     };
   }, [lesson.data, outline.data, contentId, moduleId, navigate]);
+
+  useLayoutEffect(() => {
+    const el = scroller(articleRef.current);
+    if (index >= 0 && el) el.scrollTop = 0;
+  }, [index]);
 
   // Restore the saved scroll position, and save it while reading (session only).
   useLayoutEffect(() => {
@@ -110,11 +125,11 @@ export function LessonScreen({ contentId }: { contentId: string }) {
   }
 
   const modules = outline.data?.modules ?? [];
-  const index = modules.findIndex((m) => m.id === moduleId);
-  const previous = index > 0 ? modules[index - 1] : undefined;
-  const next = index >= 0 ? modules[index + 1] : undefined;
+  const moduleIndex = modules.findIndex((m) => m.id === moduleId);
+  const previous = moduleIndex > 0 ? modules[moduleIndex - 1] : undefined;
+  const next = moduleIndex >= 0 ? modules[moduleIndex + 1] : undefined;
 
-  const current = modules[index];
+  const current = modules[moduleIndex];
   return (
     <div className="lesson-layout">
       <article ref={articleRef} className="lesson" aria-labelledby="lesson-title">
@@ -138,7 +153,33 @@ export function LessonScreen({ contentId }: { contentId: string }) {
         )}
         {context && (
           <LessonContext.Provider value={context}>
-            <LessonMarkdown markdown={markdown} />
+            {pages.length > 1 && (
+              <div className="slide-controls">
+                <Button
+                  variant="ghost"
+                  onClick={() => setSlide(index < 0 ? { key, index: 0 } : null)}
+                >
+                  {index < 0 ? "Study one section at a time" : "Full lesson"}
+                </Button>
+                {index >= 0 && (
+                  <>
+                    <Button disabled={!index} onClick={() => setSlide({ key, index: index - 1 })}>
+                      Previous
+                    </Button>
+                    <span role="status">
+                      {index + 1} / {pages.length}
+                    </span>
+                    <Button
+                      disabled={index >= pages.length - 1}
+                      onClick={() => setSlide({ key, index: index + 1 })}
+                    >
+                      Next
+                    </Button>
+                  </>
+                )}
+              </div>
+            )}
+            <LessonMarkdown key={index} markdown={pages[index] ?? markdown} />
           </LessonContext.Provider>
         )}
         {(current?.activity_count ?? 0) > 0 && (
@@ -186,7 +227,7 @@ export function LessonScreen({ contentId }: { contentId: string }) {
           )}
         </nav>
       </article>
-      {toc.length > 1 && (
+      {index < 0 && toc.length > 1 && (
         <nav className="toc" aria-label="On this page">
           <p className="toc-title">On this page</p>
           <ul>

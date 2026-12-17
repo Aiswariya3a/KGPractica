@@ -314,6 +314,7 @@ describe("Home course grid", () => {
       <HomeScreen
         course={course()}
         courses={{
+          archived: [],
           courses: [course(), course("sql-basics", "SQL Basics")],
           active: "python-basics",
         }}

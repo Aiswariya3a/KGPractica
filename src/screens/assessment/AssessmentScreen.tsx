@@ -39,6 +39,7 @@ import { Dialog } from "../../ui/components/Dialog";
 import { MilestoneList } from "../../ui/components/MilestoneList";
 import { StateView } from "../../ui/components/StateView";
 import { StatusBadge } from "../../ui/components/StatusBadge";
+import { useFocusGuard } from "./useFocusGuard";
 
 function isAppError(e: unknown): e is AppError {
   return typeof e === "object" && e !== null && "code" in e && "message" in e;
@@ -126,6 +127,11 @@ function Intro({
           <p>{view.description}</p>
         </div>
       </div>
+      <p className="notice-focus">
+        Focus mode blocks clipboard transfers and drops. With trainer keys, window changes, entry,
+        exit and blocked actions are encrypted for review. No screen or clipboard content is
+        recorded. The timer keeps running while away.
+      </p>
       <dl className="fact-grid">
         <div>
           <dt>Questions</dt>
@@ -405,6 +411,7 @@ function InProgress({
   const [finishing, setFinishing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const current = session.questions[index];
+  const guard = useFocusGuard(contentId, moduleId, session.session_id);
 
   const finish = useCallback(async () => {
     setConfirm(false);
@@ -421,6 +428,10 @@ function InProgress({
   const unanswered = session.questions.length - answered.size;
   return (
     <div className="assessment">
+      <div className="notice-focus" role="status">
+        Focus mode · {guard.mode} · {guard.count}{" "}
+        {guard.count === 1 ? "interruption" : "interruptions"} {guard.message}
+      </div>
       <div className="assessment-bar">
         <span className="assessment-count">
           Question {index + 1} of {session.questions.length} · {answered.size} answered
@@ -446,26 +457,34 @@ function InProgress({
           ))}
         </ol>
       </nav>
-      {current && (
-        <LessonContextFor contentId={contentId} moduleId={moduleId}>
-          <Question
-            key={current.activity.id}
-            contentId={contentId}
-            moduleId={moduleId}
-            session={session}
-            question={current}
-            index={index}
-            onSaved={(id, _r, review) =>
-              setAnswered((set) => {
-                const next = new Set(set);
-                if (review === null) next.add(id);
-                else next.delete(id);
-                return next;
-              })
-            }
-          />
-        </LessonContextFor>
-      )}
+      {guard.away ? (
+        <div className="card">
+          <h2>Checkpoint paused from view</h2>
+          <p>Return to this window to see the question. Any timer is still running.</p>
+        </div>
+      ) : null}
+      <div hidden={guard.away}>
+        {current && (
+          <LessonContextFor contentId={contentId} moduleId={moduleId}>
+            <Question
+              key={current.activity.id}
+              contentId={contentId}
+              moduleId={moduleId}
+              session={session}
+              question={current}
+              index={index}
+              onSaved={(id, _r, review) =>
+                setAnswered((set) => {
+                  const next = new Set(set);
+                  if (review === null) next.add(id);
+                  else next.delete(id);
+                  return next;
+                })
+              }
+            />
+          </LessonContextFor>
+        )}
+      </div>
       <div className="btn-row quiz-actions">
         <Button onClick={() => setIndex(index - 1)} disabled={index === 0}>
           ← Previous question

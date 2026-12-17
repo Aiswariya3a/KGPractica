@@ -4,6 +4,7 @@
 use tauri::State;
 use tauri::ipc::Channel;
 
+use super::check_len;
 use crate::error::{AppError, AppResult, ErrorCode};
 use crate::services::courses::{
     self, CourseList, CoursePreview, GitCheck, InstallResult, InstallStage,
@@ -11,16 +12,6 @@ use crate::services::courses::{
 use crate::state::AppState;
 
 const MAX_URL_LEN: usize = 300;
-
-fn check_len(value: &str, what: &str, max: usize) -> AppResult<()> {
-    if value.is_empty() || value.len() > max {
-        return Err(AppError::new(
-            ErrorCode::InvalidArgument,
-            format!("{what} is empty or too long"),
-        ));
-    }
-    Ok(())
-}
 
 async fn blocking<T: Send + 'static>(
     f: impl FnOnce() -> AppResult<T> + Send + 'static,
@@ -74,4 +65,15 @@ pub fn list_courses(state: State<'_, AppState>) -> AppResult<CourseList> {
 pub fn select_course(state: State<'_, AppState>, content_id: String) -> AppResult<CourseList> {
     check_len(&content_id, "the course id", 64)?;
     courses::select(&*state.store()?, &content_id)
+}
+
+#[tauri::command]
+pub fn archive_course(state: State<'_, AppState>, content_id: String) -> AppResult<CourseList> {
+    check_len(&content_id, "the course id", 64)?;
+    let store = state.store()?;
+    if store.installed_course(&content_id)?.is_none() {
+        return Err(AppError::new(ErrorCode::NotFound, "Course not installed"));
+    }
+    store.set_setting(&format!("archived:{content_id}"), "1")?;
+    courses::list(&store)
 }

@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.kgpractica.invalid/v1/activities/practical-task.v1.schema.json",
+  "title": "Activity: practical-task v1",
+  "description": "Complete a task and self-review against a rubric (ADR-0005).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "type", "version", "prompt", "instructions", "deliverable", "rubric"],
+  "properties": {
+    "id": {
+      "$ref": "../common.schema.json#/$defs/id"
+    },
+    "type": {
+      "const": "practical-task"
+    },
+    "version": {
+      "const": 1
+    },
+    "title": {
+      "$ref": "../common.schema.json#/$defs/title"
+    },
+    "prompt": {
+      "$ref": "../common.schema.json#/$defs/markdown"
+    },
+    "hints": {
+      "$ref": "../common.schema.json#/$defs/hints"
+    },
+    "explanation": {
+      "$ref": "../common.schema.json#/$defs/markdown"
+    },
+    "instructions": {
+      "$ref": "../common.schema.json#/$defs/markdown"
+    },
+    "deliverable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": {
+          "enum": ["text", "code"]
+        },
+        "language": {
+          "$ref": "../common.schema.json#/$defs/codeLanguage"
+        },
+        "description": {
+          "$ref": "../common.schema.json#/$defs/markdown"
+        }
+      },
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "code"
+          }
+        }
+      },
+      "then": {
+        "required": ["language"]
+      }
+    },
+    "rubric": {
+      "$ref": "../common.schema.json#/$defs/rubric"
+    }
+  }
+}

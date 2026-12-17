@@ -1,0 +1,179 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.kgpractica.invalid/v1/snapshot.schema.json",
+  "title": "KGPractica submission snapshot (submissions/snapshot.json, ADR-0003)",
+  "description": "Written by the app on every submission. Scores are display values only: checks re-score from the responses in attempts.jsonl against course_commit (ADR-0009).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "snapshot_schema_version",
+    "snapshot_id",
+    "installation_id",
+    "app_version",
+    "content_id",
+    "content_version",
+    "course_commit",
+    "generated_at",
+    "log_head_seq",
+    "log_head_hash",
+    "previous_snapshot_hash",
+    "previous_commit",
+    "summary",
+    "integrity_flags",
+    "sealed_count",
+    "sealed_head_sha256"
+  ],
+  "properties": {
+    "snapshot_schema_version": { "const": "1.0" },
+    "snapshot_id": { "$ref": "#/$defs/uuid" },
+    "installation_id": { "$ref": "#/$defs/uuid" },
+    "app_version": { "type": "string", "maxLength": 64 },
+    "content_id": { "$ref": "#/$defs/id" },
+    "content_version": { "type": "string", "maxLength": 64 },
+    "course_commit": { "$ref": "#/$defs/sha" },
+    "generated_at": { "type": "string", "format": "date-time" },
+    "log_head_seq": { "type": "integer", "minimum": 0 },
+    "log_head_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "previous_snapshot_hash": {
+      "description": "SHA-256 of the snapshot.json this one replaces in the fork, or null for the first.",
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "previous_commit": {
+      "description": "The last submission commit KGPractica confirmed in this fork, or null.",
+      "oneOf": [{ "$ref": "#/$defs/sha" }, { "type": "null" }]
+    },
+    "restore_of": {
+      "description": "Present when this snapshot restores submissions/ after changes not made by KGPractica.",
+      "$ref": "#/$defs/sha"
+    },
+    "work_files": {
+      "type": "array",
+      "maxItems": 2000,
+      "items": {
+        "type": "string",
+        "pattern": "^work/[a-z0-9][a-z0-9-]{0,63}/[a-z0-9][a-z0-9-]{0,63}\\.(py|c|sql|java|txt|md)(\\.age)?$"
+      }
+    },
+    "integrity_flags": {
+      "description": "Confirmed tampering and its consequences (ADR-0014). Permanent: re-imported if a local copy lacks them.",
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "flag_uid",
+          "kind",
+          "detected_at",
+          "window_start",
+          "window_end",
+          "voided_assessments",
+          "frozen_xp"
+        ],
+        "properties": {
+          "flag_uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "kind": {
+            "enum": [
+              "external_modification_detected",
+              "history_rewritten",
+              "local_db_modified",
+              "local_content_modified"
+            ]
+          },
+          "detected_at": { "type": "string", "format": "date-time" },
+          "window_start": { "type": "string", "format": "date-time" },
+          "window_end": { "type": "string", "format": "date-time" },
+          "voided_assessments": { "type": "integer", "minimum": 0 },
+          "frozen_xp": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "sealed_count": {
+      "description": "Number of submissions/integrity/*.age files (ADR-0012). Missing or reordered files are detectable.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "sealed_head_sha256": {
+      "description": "SHA-256 of the newest sealed file's ciphertext, or null when there are none.",
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["xp_total", "modules", "achievements"],
+      "properties": {
+        "xp_total": { "type": "integer", "minimum": 0 },
+        "modules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "module_id",
+              "activities_passed",
+              "activities_total",
+              "best_assessment",
+              "activities"
+            ],
+            "properties": {
+              "module_id": { "$ref": "#/$defs/id" },
+              "activities_passed": { "type": "integer", "minimum": 0 },
+              "activities_total": { "type": "integer", "minimum": 0 },
+              "best_assessment": { "$ref": "#/$defs/score" },
+              "activities": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["activity_id", "attempts", "passed", "best_score"],
+                  "properties": {
+                    "activity_id": { "$ref": "#/$defs/id" },
+                    "attempts": { "type": "integer", "minimum": 0 },
+                    "passed": { "type": "boolean" },
+                    "best_score": { "$ref": "#/$defs/score" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "achievements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "earned_at"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z0-9_]{1,64}$" },
+              "earned_at": { "type": "string", "format": "date-time" }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$" },
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "sha": { "type": "string", "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$" },
+    "score": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["score", "max"],
+          "properties": {
+            "score": { "type": "integer", "minimum": 0 },
+            "max": { "type": "integer", "minimum": 1 }
+          }
+        },
+        { "type": "null" }
+      ]
+    }
+  }
+}

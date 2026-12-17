@@ -88,8 +88,9 @@ export function PreviewStep({
             your account, @{forkOwner}. <StatusBadge tone="info">Public</StatusBadge>
           </p>
           <p className="muted">
-            Your trainer sees your submissions there, and so can anyone with the link. Only your
-            submissions are added, and only when you press Submit.
+            After passed levels and finished checkpoints, the app sends work automatically by
+            default. Anyone can see the course and progress summary. Unless your trainer enables
+            encryption, your details and answers are public too.
           </p>
         </div>
       )}

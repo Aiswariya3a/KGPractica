@@ -12,6 +12,14 @@
     "required_features",
     "course_file"
   ],
+  "if": {
+    "required": ["protect_submissions"],
+    "properties": { "protect_submissions": { "const": true } }
+  },
+  "then": {
+    "required": ["trainer_recipients"],
+    "properties": { "trainer_recipients": { "minItems": 1 } }
+  },
   "properties": {
     "schema_version": { "const": "1.0" },
     "content_id": { "$ref": "common.schema.json#/$defs/id" },
@@ -30,6 +38,7 @@
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9-]{1,19}$"
     },
+    "protect_submissions": { "type": "boolean" },
     "trainer_recipients": {
       "description": "age X25519 public recipients for sealed trainer integrity records (ADR-0012).",
       "type": "array",
