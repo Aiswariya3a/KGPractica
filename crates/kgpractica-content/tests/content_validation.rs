@@ -1027,6 +1027,46 @@ fn interactive_data_is_validated() {
 }
 
 #[test]
+fn scene_references_are_checked() {
+    const SCENE: &str = "visualizations/push-flow.json";
+    let c = Course::new();
+    c.edit_json(&format!("{M1}/{SCENE}"), |v| {
+        v["links"][0]["to"] = json!("ghost")
+    });
+    assert_rejected(&c, "unknown_reference");
+
+    let c = Course::new();
+    c.edit_json(&format!("{M1}/{SCENE}"), |v| {
+        v["scenarios"][0]["steps"][1]["flows"][0]["link"] = json!("ghost");
+    });
+    assert_rejected(&c, "unknown_reference");
+
+    let c = Course::new();
+    c.edit_json(&format!("{M1}/{SCENE}"), |v| {
+        v["scenarios"][0]["steps"][0]["nodes"]["ghost"] = json!({"status": "ok"});
+    });
+    assert_rejected(&c, "unknown_reference");
+
+    let c = Course::new();
+    c.edit_json(&format!("{M1}/{SCENE}"), |v| {
+        v["nodes"][1]["id"] = json!("you")
+    });
+    assert_rejected(&c, "unknown_reference");
+
+    let c = Course::new();
+    c.edit_json(&format!("{M1}/{SCENE}"), |v| {
+        v["nodes"][0]["icon"] = json!("github-logo")
+    });
+    assert_rejected(&c, "schema_violation");
+
+    let c = Course::new();
+    c.edit_json(&format!("{M1}/{SCENE}"), |v| {
+        v["scenarios"][0]["steps"][0]["script"] = json!("alert(1)");
+    });
+    assert_rejected(&c, "schema_violation");
+}
+
+#[test]
 fn mermaid_is_not_an_interactive_type() {
     let c = Course::new();
     append_lesson(&c, ":::interactive{type=\"mermaid\" id=\"x\"}\n:::");

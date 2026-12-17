@@ -29,6 +29,7 @@ pub const SUPPORTED_FEATURES: &[&str] = &[
     "viz:sql-steps@1",
     "viz:dsa@1",
     "viz:regex@1",
+    "viz:scene@1",
     "runtime:python@1",
     "runtime:sql@1",
     "runtime:c@1",

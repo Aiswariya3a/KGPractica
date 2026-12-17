@@ -704,7 +704,107 @@ fn check_interactive(
             }
         }
         "dsa" => check_dsa_data(&value, &rel, diags),
+        "scene" => check_scene_data(&value, &rel, diags),
         _ => {}
+    }
+}
+
+/// Cross-reference checks for an animated concept scene (ADR-0029): unique IDs, and every
+/// link, flow, focus and component change names something the scene declares.
+fn check_scene_data(value: &Value, file: &str, diags: &mut ContentDiagnostics) {
+    let mut unknown = |pointer: String, message: String| {
+        diags.error_at(codes::UNKNOWN_REFERENCE, file, pointer, message);
+    };
+    let ids = |key: &str| -> Vec<&str> {
+        value[key]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|v| v["id"].as_str())
+            .collect()
+    };
+    let nodes = ids("nodes");
+    let links = ids("links");
+    let scenarios = ids("scenarios");
+    for (key, list) in [
+        ("nodes", &nodes),
+        ("links", &links),
+        ("scenarios", &scenarios),
+    ] {
+        let mut seen = BTreeSet::new();
+        for (i, id) in list.iter().enumerate() {
+            if !seen.insert(*id) {
+                unknown(
+                    format!("/{key}/{i}/id"),
+                    format!("`{id}` is used more than once"),
+                );
+            }
+        }
+    }
+    let node_set: BTreeSet<&str> = nodes.iter().copied().collect();
+    let link_set: BTreeSet<&str> = links.iter().copied().collect();
+    for (i, link) in value["links"].as_array().into_iter().flatten().enumerate() {
+        for end in ["from", "to"] {
+            let id = link[end].as_str().unwrap_or_default();
+            if !node_set.contains(id) {
+                unknown(
+                    format!("/links/{i}/{end}"),
+                    format!("component `{id}` is not declared in `nodes`"),
+                );
+            }
+        }
+        if link["from"] == link["to"] {
+            unknown(
+                format!("/links/{i}"),
+                "a connection must join two different components".to_owned(),
+            );
+        }
+    }
+    for (s, scenario) in value["scenarios"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .enumerate()
+    {
+        for (i, step) in scenario["steps"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .enumerate()
+        {
+            let at = format!("/scenarios/{s}/steps/{i}");
+            for (f, flow) in step["flows"].as_array().into_iter().flatten().enumerate() {
+                let id = flow["link"].as_str().unwrap_or_default();
+                if !link_set.contains(id) {
+                    unknown(
+                        format!("{at}/flows/{f}/link"),
+                        format!("connection `{id}` is not declared in `links`"),
+                    );
+                }
+            }
+            for (f, id) in step["focus"].as_array().into_iter().flatten().enumerate() {
+                let id = id.as_str().unwrap_or_default();
+                if !node_set.contains(id) {
+                    unknown(
+                        format!("{at}/focus/{f}"),
+                        format!("component `{id}` is not declared in `nodes`"),
+                    );
+                }
+            }
+            for id in step["nodes"]
+                .as_object()
+                .into_iter()
+                .flatten()
+                .map(|(k, _)| k)
+            {
+                if !node_set.contains(id.as_str()) {
+                    unknown(
+                        format!("{at}/nodes/{id}"),
+                        format!("component `{id}` is not declared in `nodes`"),
+                    );
+                }
+            }
+        }
     }
 }
 

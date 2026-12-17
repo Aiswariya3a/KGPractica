@@ -342,7 +342,12 @@ Do not trust a renderer's claimed score. Recompute objective scoring in the appl
     - Matches come from the real engine: Python `re.finditer` in the Python worker, with code-point offsets converted to UTF-16, or JavaScript `matchAll` with indices in the regex worker. Each sample stops at 100 matches, and runs stop after 3 s.
     - Each sample highlights its matches with `<mark>`, labelled for screen readers. Every match is listed with its groups, by name where available.
     - Entry points: `interactive` regex blocks, and a live "Diagram of your pattern" in regex activities.
-  - **Registry.** `interactive` blocks resolve through `VIZ_REGISTRY` (python-trace, sql-steps, dsa, regex); `viz:mermaid@1` is rendered by the Markdown pipeline. A test requires the frontend's features to equal Rust's accepted `viz:` features exactly.
+  - **`viz:scene@1`** (`src/viz/scene/`, ADR-0029):
+    - Authored components (built-in icons only), connections and scenarios, drawn as React SVG. `stateAt` folds the carried-forward component state and figures for a step.
+    - Labelled messages travel along curved connections with `requestAnimationFrame`, only when the learner steps forward by one and motion is not reduced. Changed cards pulse once, new items slide in, uninvolved cards dim, and figures count to their new value.
+    - Cards with a `detail` are buttons (Enter or Space) that show it below the drawing. "Read this step as text" lists messages, component states and figures.
+    - Rust checks the schema plus unique IDs and every reference to a component or connection.
+  - **Registry.** `interactive` blocks resolve through `VIZ_REGISTRY` (python-trace, sql-steps, dsa, regex, scene); `viz:mermaid@1` is rendered by the Markdown pipeline. A test requires the frontend's features to equal Rust's accepted `viz:` features exactly.
 
 ## 8. Code execution
 

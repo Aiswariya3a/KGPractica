@@ -1,0 +1,130 @@
+{
+  "description": "What happens when you send your commits to GitHub with git push.",
+  "nodes": [
+    {
+      "id": "you",
+      "label": "You",
+      "icon": "person",
+      "x": 8,
+      "y": 50,
+      "detail": "You type the commands. Git does the rest."
+    },
+    {
+      "id": "laptop",
+      "label": "Your laptop",
+      "icon": "laptop",
+      "x": 36,
+      "y": 50,
+      "detail": "Your local copy of the project. Commits are saved here first, even with no internet."
+    },
+    {
+      "id": "github",
+      "label": "GitHub",
+      "icon": "cloud",
+      "x": 72,
+      "y": 50,
+      "detail": "The shared copy everyone pushes to and pulls from."
+    },
+    {
+      "id": "teammate",
+      "label": "Teammate",
+      "icon": "laptop",
+      "x": 92,
+      "y": 15,
+      "detail": "Someone else working on the same project."
+    }
+  ],
+  "links": [
+    { "id": "cmd", "from": "you", "to": "laptop", "label": "terminal" },
+    { "id": "push", "from": "laptop", "to": "github", "label": "internet", "bend": 12 },
+    { "id": "pull", "from": "github", "to": "laptop", "bend": 12, "style": "dashed" },
+    { "id": "theirs", "from": "teammate", "to": "github", "style": "dashed" }
+  ],
+  "scenarios": [
+    {
+      "id": "accepted",
+      "label": "Push accepted",
+      "steps": [
+        {
+          "caption": "Your laptop and GitHub both have commits A and B.",
+          "nodes": {
+            "laptop": { "items": ["A", "B"] },
+            "github": { "items": ["A", "B"] }
+          },
+          "metrics": { "Commits not sent": "0" }
+        },
+        {
+          "caption": "You make commit C. It is saved only on your laptop.",
+          "flows": [{ "link": "cmd", "label": "git commit" }],
+          "focus": ["you", "laptop"],
+          "nodes": { "laptop": { "items": ["A", "B", "C"], "note": "1 commit ahead" } },
+          "metrics": { "Commits not sent": "1" }
+        },
+        {
+          "caption": "git push sends commit C over the internet to GitHub.",
+          "flows": [
+            { "link": "cmd", "label": "git push" },
+            { "link": "push", "label": "C" }
+          ],
+          "focus": ["laptop", "github"],
+          "nodes": { "laptop": { "status": "busy" } }
+        },
+        {
+          "caption": "GitHub adds C after B. Both copies now match.",
+          "focus": ["laptop", "github"],
+          "nodes": {
+            "laptop": { "status": "ok", "note": "" },
+            "github": { "items": ["A", "B", "C"], "status": "ok" }
+          },
+          "metrics": { "Commits not sent": "0" }
+        }
+      ]
+    },
+    {
+      "id": "rejected",
+      "label": "Push rejected",
+      "steps": [
+        {
+          "caption": "Your teammate pushed commit T while you were working.",
+          "flows": [{ "link": "theirs", "label": "T" }],
+          "nodes": {
+            "laptop": { "items": ["A", "B", "C"], "note": "1 commit ahead" },
+            "github": { "items": ["A", "B", "T"] }
+          },
+          "metrics": { "Commits not sent": "1", "Commits you lack": "1" }
+        },
+        {
+          "caption": "You push C, but GitHub has T, which your laptop has never seen.",
+          "flows": [{ "link": "push", "label": "C" }],
+          "focus": ["laptop", "github"]
+        },
+        {
+          "caption": "GitHub refuses: accepting C would lose T.",
+          "flows": [{ "link": "push", "label": "rejected", "reverse": true, "tone": "danger" }],
+          "focus": ["laptop", "github"],
+          "nodes": { "github": { "status": "warning", "note": "rejected" } }
+        },
+        {
+          "caption": "git pull brings T down and combines it with your work.",
+          "flows": [{ "link": "pull", "label": "T" }],
+          "focus": ["laptop", "github"],
+          "nodes": {
+            "laptop": { "items": ["A", "B", "T", "C"], "status": "busy" },
+            "github": { "status": "idle", "note": "" }
+          },
+          "metrics": { "Commits you lack": "0" }
+        },
+        {
+          "caption": "Now the push succeeds, and GitHub has everyone's work.",
+          "flows": [{ "link": "push", "label": "C", "tone": "success" }],
+          "focus": ["laptop", "github"],
+          "nodes": {
+            "laptop": { "status": "ok", "note": "" },
+            "github": { "items": ["A", "B", "T", "C"], "status": "ok" }
+          },
+          "metrics": { "Commits not sent": "0" }
+        }
+      ]
+    }
+  ]
+}

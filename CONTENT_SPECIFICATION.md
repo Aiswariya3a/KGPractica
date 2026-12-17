@@ -212,7 +212,7 @@ Directive rules:
 
 Fenced code blocks are instructional examples only. They are not automatically executed.
 
-Additional constructs (ADR-0016, ADR-0017):
+Additional constructs (ADR-0016, ADR-0017, ADR-0029):
 
 | Construct | Feature | Notes |
 |---|---|---|
@@ -224,6 +224,53 @@ Additional constructs (ADR-0016, ADR-0017):
 | `:::animation{src alt loop}` | `media:animation@1` | Lottie (`.lottie`/`.json`); never autoplays; `alt` required |
 
 Keep lesson sections short (one idea per section) and follow each with a quick check; see DESIGN.md §11.
+
+### Animated concept scenes (`viz:scene@1`, ADR-0029)
+
+Use a scene when a concept is about movement or change: something travelling between parts of a
+system, or a part changing state. Write `:::interactive{type="scene" id="push-flow"}` in the
+lesson and put the data in `visualizations/push-flow.json`:
+
+```json
+{
+  "description": "What happens when you send your commits to GitHub with git push.",
+  "nodes": [
+    { "id": "laptop", "label": "Your laptop", "icon": "laptop", "x": 30, "y": 50,
+      "detail": "Commits are saved here first, even with no internet." },
+    { "id": "github", "label": "GitHub", "icon": "cloud", "x": 75, "y": 50 }
+  ],
+  "links": [{ "id": "push", "from": "laptop", "to": "github", "label": "internet", "bend": 12 }],
+  "scenarios": [
+    {
+      "id": "accepted",
+      "label": "Push accepted",
+      "steps": [
+        { "caption": "Your laptop has commit C; GitHub does not.",
+          "nodes": { "laptop": { "items": ["A", "B", "C"] }, "github": { "items": ["A", "B"] } },
+          "metrics": { "Commits not sent": "1" } },
+        { "caption": "git push sends C to GitHub.",
+          "flows": [{ "link": "push", "label": "C" }], "focus": ["laptop", "github"] },
+        { "caption": "Both copies now match.",
+          "nodes": { "github": { "items": ["A", "B", "C"], "status": "ok" } },
+          "metrics": { "Commits not sent": "0" } }
+      ]
+    }
+  ]
+}
+```
+
+- `icon` is one of: `person`, `laptop`, `phone`, `browser`, `server`, `database`, `cache`, `cloud`,
+  `load-balancer`, `queue`, `repository`, `branch`, `commit`, `folder`, `file`, `lock`, `key`,
+  `globe`, `cpu`, `memory`, `terminal`, `package`. Courses cannot supply their own drawings.
+- `x` and `y` place a component's centre on a 0–100 grid. Leave about 20 between neighbours.
+- A step's `nodes` changes (`status`, `note`, `items`) and `metrics` carry forward until changed.
+  An empty `note` or metric value removes it; `items: []` empties a component.
+- `status` is `idle`, `busy`, `ok`, `warning`, `error` or `offline`; flow `tone` is `neutral`,
+  `success`, `warning` or `danger`. `reverse: true` sends a message from `to` back to `from`.
+- Add a second scenario to compare outcomes (for example "Cache hit" and "Cache miss").
+- One idea per scene; keep captions to one plain sentence (DESIGN.md §11).
+- Validation rejects unknown icons, duplicate IDs, and references to undeclared components or
+  connections. Limits: 16 components, 32 connections, 4 scenarios, 60 steps each.
 
 ## 7. Activity document
 

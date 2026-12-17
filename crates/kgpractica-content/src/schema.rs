@@ -56,6 +56,7 @@ pub const BUNDLED: &[(&str, &str)] = bundled![
     "viz/sql-steps.v1.schema.json",
     "viz/regex.v1.schema.json",
     "viz/dsa.v1.schema.json",
+    "viz/scene.v1.schema.json",
 ];
 
 /// Schemas that are only referenced by others, never used to validate a whole document.

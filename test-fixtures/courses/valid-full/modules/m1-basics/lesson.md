@@ -28,6 +28,9 @@ for n in [1, 2, 3]:
 :::interactive{type="dsa" id="stack-demo"}
 :::
 
+:::interactive{type="scene" id="push-flow"}
+:::
+
 :::video-link{url="https://example.org/intro" title="Introduction" transcript="assets/transcripts/intro.md"}
 :::
 

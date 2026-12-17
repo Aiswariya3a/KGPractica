@@ -9,6 +9,7 @@ import { TraceLauncher } from "./python/TraceLauncher";
 import { SqlTraceBlock } from "./sql/SqlTraceBlock";
 import { DsaInteractive } from "./dsa/DsaInteractive";
 import { RegexViz } from "./regex/RegexViz";
+import { SceneInteractive } from "./scene/SceneInteractive";
 import type { RegexFlag, RegexFlavor } from "../runtime/regex/cases";
 
 /** An `interactive` block: the module's `visualizations/<id>.json`, validated by Rust at load. */
@@ -102,6 +103,7 @@ export const VIZ_REGISTRY: Readonly<Record<string, ComponentType<InteractiveProp
   "sql-steps": SqlStepsInteractive,
   dsa: DsaInteractive,
   regex: RegexInteractive,
+  scene: SceneInteractive,
 };
 
 /** Features this frontend can render, for the parity test with Rust's supported list. */
