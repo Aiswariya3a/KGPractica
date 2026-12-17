@@ -425,7 +425,9 @@ kgpractica-validate path/to/course --json   # machine-readable diagnostics
 ```
 
 A ready-made GitHub Actions workflow for course repositories is in
-`docs/course-authoring/validate-course.yml` of the app repository.
+`docs/course-authoring/validate-course.yml` of the app repository. It validates every push and,
+for a release tag, also fails when learners couldn't use the release (see
+[Publishing course updates](docs/guides/publishing-course-updates.md)).
 
 A course repository should validate:
 1. JSON syntax and schema for every document.

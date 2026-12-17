@@ -1,0 +1,88 @@
+# Shared course check, called from a course repository: copy
+# docs/course-authoring/validate-course.yml there. Never runs in this repository on its own.
+#
+# On a release tag (v*) it fails, so GitHub emails whoever pushed, when learners couldn't use the
+# release: the tag doesn't match content_version, the course needs a KGPractica that isn't
+# published yet, or a higher-numbered tag would still be offered first. It then validates the
+# course exactly as the newest published app will. On a branch it validates with the app's main
+# branch and only warns. No secrets are used.
+name: Course check
+
+on:
+  workflow_call:
+    inputs:
+      app-repo:
+        description: The KGPractica app repository.
+        type: string
+        default: SOI-AD/KGPractica
+      app-ref:
+        description: Where the check script and, for branch pushes, the validator come from.
+        type: string
+        default: main
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Course check
+    runs-on: ubuntu-22.04
+    env:
+      APP_REPO: ${{ inputs.app-repo }}
+      APP_REF: ${{ inputs.app-ref }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: course
+          fetch-depth: 0 # every tag, to find a higher-numbered one
+
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.app-repo }}
+          ref: ${{ inputs.app-ref }}
+          path: app
+          sparse-checkout: scripts
+
+      - name: Find the newest published KGPractica
+        id: app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release view --repo "$APP_REPO" --json tagName -q .tagName)
+          echo "Newest published KGPractica: $tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Can learners use this release?
+        env:
+          PUBLISHED: ${{ steps.app.outputs.tag }}
+        run: bash app/scripts/check-course-release.sh course "$GITHUB_REF" "$PUBLISHED"
+
+      - name: Choose the validator version
+        id: validator
+        env:
+          PUBLISHED: ${{ steps.app.outputs.tag }}
+        run: |
+          # A release is checked by the app learners have; work in progress by the upcoming one.
+          if [[ $GITHUB_REF == refs/tags/* ]]; then kind=tag ref=$PUBLISHED; else kind=branch ref=$APP_REF; fi
+          sha=$(git ls-remote "https://github.com/$APP_REPO" "$ref" | head -n 1 | cut -f 1)
+          { echo "kind=$kind"; echo "ref=$ref"; echo "sha=$sha"; } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: ~/.cargo/bin/kgpractica-validate
+          key: kgpractica-validate-${{ steps.validator.outputs.sha }}
+
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.cache.outputs.cache-hit != 'true'
+
+      - name: Install the validator
+        if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          KIND: ${{ steps.validator.outputs.kind }}
+          REF: ${{ steps.validator.outputs.ref }}
+        # Builds only the content crate: no Tauri or GUI libraries needed.
+        run: cargo install --locked --git "https://github.com/$APP_REPO" "--$KIND" "$REF" kgpractica-content --bin kgpractica-validate
+
+      - name: Validate the course
+        run: ~/.cargo/bin/kgpractica-validate course

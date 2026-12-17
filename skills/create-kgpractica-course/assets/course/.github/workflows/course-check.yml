@@ -1,0 +1,23 @@
+# Copy to .github/workflows/course-check.yml in a COURSE repository.
+#
+# Every push is validated the way KGPractica validates a course. When you push a release tag,
+# the run also checks that learners can actually use it, and fails if they can't. GitHub then
+# emails you, with what to fix:
+#   - the tag doesn't match content_version in manifest.json;
+#   - the course needs a KGPractica that isn't published yet;
+#   - a higher-numbered tag would still be offered to learners first.
+# The checks live in the app repository, so improvements reach every course automatically.
+name: Course check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: SOI-AD/KGPractica/.github/workflows/course-check.yml@main
