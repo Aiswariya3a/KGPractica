@@ -90,8 +90,8 @@ h2,
   box-shadow: var(--shadow-2);
   padding: clamp(1rem, 3vw, 2rem);
 }
-.welcome input,
-.field input {
+.welcome input:not([type="radio"], [type="checkbox"]),
+.field input:not([type="radio"], [type="checkbox"]) {
   border-radius: 9px;
   min-height: 2.8rem;
 }
