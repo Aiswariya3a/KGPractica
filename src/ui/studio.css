@@ -221,8 +221,18 @@ h2,
 }
 /* Proctored checkpoint (ADR-0030): nothing to navigate away with while an attempt is open. */
 :root[data-checkpoint="locked"] .topbar,
-:root[data-checkpoint="locked"] .quiz > .breadcrumbs {
+:root[data-checkpoint="locked"] .quiz > .breadcrumbs,
+:root[data-checkpoint="locked"] .learn-side,
+:root[data-checkpoint="locked"] .side-toggle {
   display: none;
+}
+:root[data-checkpoint="locked"] .learn-layout {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100vh;
+}
+/* The shell is a two-row grid (app bar, page); with the bar hidden the page takes the only row. */
+:root[data-checkpoint="locked"] .app {
+  grid-template-rows: minmax(0, 1fr);
 }
 .notice-focus.is-warning {
   background: var(--color-warning-soft);

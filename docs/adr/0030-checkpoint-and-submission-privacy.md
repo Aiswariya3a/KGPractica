@@ -3,7 +3,7 @@
 The offline client is controlled by the learner, so a checkpoint can deter casual cheating but never prevent it (AGENTS invariant 7). Every checkpoint attempt runs in proctored mode:
 
 - **Window.** When the attempt opens, `set_checkpoint_lock` makes the main window full screen, keeps it on top and stops it being minimised. It is held again each time the learner returns, and released when the attempt closes. The command accepts only the main window. If the desktop refuses full screen (some Linux window managers), the attempt continues with a visible warning and a `lock_unavailable` observation.
-- **Page.** The app bar and the link back to the course are hidden. Copy, cut, paste, drag-and-drop and the context menu are blocked, as are reload (F5, Ctrl+R), print, save, view-source, full-screen toggle (F11) and developer-tool shortcuts. Typing, Tab, arrows and Escape are never blocked.
+- **Page.** The app bar, the course sidebar and the link back to the course are hidden, and the page takes the whole screen. Code in a question is shown only, with no Try it, Copy or step-through trace, because running it would give the answer away. Copy, cut, paste, drag-and-drop and the context menu are blocked, as are reload (F5, Ctrl+R), print, save, view-source, full-screen toggle (F11) and developer-tool shortcuts. Typing, Tab, arrows and Escape are never blocked.
 - **Switching away.** Losing focus for longer than 250 ms (so the move to full screen is not counted) hides the question and increments the visible count. The timer keeps running.
 - **Observations.** `record_focus` accepts entered, away, returned, clipboard, drop, shortcut, lock_unavailable and leaving for the open session only. Before an attempt the app explains all of this in plain words.
 

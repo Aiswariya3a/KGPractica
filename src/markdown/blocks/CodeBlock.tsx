@@ -5,6 +5,7 @@ import { TraceLauncher } from "../../viz/python/TraceLauncher";
 import { datasetFromMeta, SqlTraceBlock } from "../../viz/sql/SqlTraceBlock";
 import { MermaidDiagram } from "./MermaidDiagram";
 import { TryIt } from "./TryIt";
+import { useProctored } from "../proctored";
 
 const LANGUAGE_NAMES: Record<string, string> = {
   python: "Python",
@@ -25,15 +26,18 @@ export function languageName(lang: string): string {
 
 /**
  * Fenced code with a language label and Copy. Python examples also offer Try it, which runs
- * only when the learner presses Run, in the sandboxed worker (ADR-0015, ADR-0016).
+ * only when the learner presses Run, in the sandboxed worker (ADR-0015, ADR-0016). In a proctored
+ * checkpoint the code is shown only (ADR-0030).
  */
 export function CodeBlock({ lang, meta, source }: { lang: string; meta: string; source: string }) {
   const [copied, setCopied] = useState(false);
   const [trying, setTrying] = useState(false);
+  const proctored = useProctored();
   if (lang === "mermaid") return <MermaidDiagram source={source} />;
   const words = meta.split(/\s+/);
-  const trace = words.includes("trace") && (lang === "python" || lang === "sql");
-  const runnable = (lang === "python" || lang === "py") && !trace && !words.includes("no-run");
+  const trace = !proctored && words.includes("trace") && (lang === "python" || lang === "sql");
+  const runnable =
+    !proctored && (lang === "python" || lang === "py") && !trace && !words.includes("no-run");
   const isOutput = lang === "output" || lang === "console" || lang === "text";
 
   async function copy() {
@@ -56,10 +60,12 @@ export function CodeBlock({ lang, meta, source }: { lang: string; meta: string; 
               <PlayIcon /> Try it
             </button>
           )}
-          <button type="button" className="code-action" onClick={() => void copy()}>
-            {copied ? <CheckIcon /> : <CopyIcon />}
-            <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
-          </button>
+          {!proctored && (
+            <button type="button" className="code-action" onClick={() => void copy()}>
+              {copied ? <CheckIcon /> : <CopyIcon />}
+              <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
+            </button>
+          )}
         </span>
       </figcaption>
       {/* Long lines scroll; the region must be keyboard-focusable (WCAG 2.1.1). */}

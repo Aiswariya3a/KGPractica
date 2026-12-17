@@ -40,6 +40,7 @@ import { MilestoneList } from "../../ui/components/MilestoneList";
 import { StateView } from "../../ui/components/StateView";
 import { StatusBadge } from "../../ui/components/StatusBadge";
 import { useFocusGuard } from "./useFocusGuard";
+import { ProctoredContext } from "../../markdown/proctored";
 
 function isAppError(e: unknown): e is AppError {
   return typeof e === "object" && e !== null && "code" in e && "message" in e;
@@ -490,22 +491,24 @@ function InProgress({
       <div hidden={guard.away}>
         {current && (
           <LessonContextFor contentId={contentId} moduleId={moduleId}>
-            <Question
-              key={current.activity.id}
-              contentId={contentId}
-              moduleId={moduleId}
-              session={session}
-              question={current}
-              index={index}
-              onSaved={(id, _r, review) =>
-                setAnswered((set) => {
-                  const next = new Set(set);
-                  if (review === null) next.add(id);
-                  else next.delete(id);
-                  return next;
-                })
-              }
-            />
+            <ProctoredContext.Provider value={true}>
+              <Question
+                key={current.activity.id}
+                contentId={contentId}
+                moduleId={moduleId}
+                session={session}
+                question={current}
+                index={index}
+                onSaved={(id, _r, review) =>
+                  setAnswered((set) => {
+                    const next = new Set(set);
+                    if (review === null) next.add(id);
+                    else next.delete(id);
+                    return next;
+                  })
+                }
+              />
+            </ProctoredContext.Provider>
           </LessonContextFor>
         )}
       </div>
