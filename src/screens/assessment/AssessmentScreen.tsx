@@ -127,11 +127,23 @@ function Intro({
           <p>{view.description}</p>
         </div>
       </div>
-      <p className="notice-focus">
-        Focus mode blocks clipboard transfers and drops. With trainer keys, window changes, entry,
-        exit and blocked actions are encrypted for review. No screen or clipboard content is
-        recorded. The timer keeps running while away.
-      </p>
+      <div className="notice-focus">
+        <p>
+          <strong>Proctored checkpoint.</strong> When you start, KGPractica fills the screen and
+          stays on top until you finish. The menu bar is hidden.
+        </p>
+        <ul>
+          <li>Copy, paste, drag-and-drop, right-click, reload and print are blocked.</li>
+          <li>
+            If you switch to another window, the questions are hidden and the switch is counted.
+          </li>
+          <li>
+            Your trainer can see when you entered, left, switched away and what was blocked. No
+            screen, camera or clipboard content is recorded.
+          </li>
+          {timed && <li>The timer keeps running while you are away.</li>}
+        </ul>
+      </div>
       <dl className="fact-grid">
         <div>
           <dt>Questions</dt>
@@ -429,9 +441,17 @@ function InProgress({
   return (
     <div className="assessment">
       <div className="notice-focus" role="status">
-        Focus mode · {guard.mode} · {guard.count}{" "}
-        {guard.count === 1 ? "interruption" : "interruptions"} {guard.message}
+        Proctored ·{" "}
+        {guard.lock === "locked" ? "Full screen" : guard.lock === "locking" ? "Starting" : "Window"}{" "}
+        · {guard.mode} · {guard.count} {guard.count === 1 ? "interruption" : "interruptions"}{" "}
+        {guard.message}
       </div>
+      {guard.lock === "unavailable" && (
+        <p className="notice-focus is-warning" role="alert">
+          This computer didn&apos;t allow full screen. Stay in this window: switching away is still
+          counted for your trainer.
+        </p>
+      )}
       <div className="assessment-bar">
         <span className="assessment-count">
           Question {index + 1} of {session.questions.length} · {answered.size} answered
@@ -459,8 +479,12 @@ function InProgress({
       </nav>
       {guard.away ? (
         <div className="card">
-          <h2>Checkpoint paused from view</h2>
-          <p>Return to this window to see the question. Any timer is still running.</p>
+          <h2>Questions hidden</h2>
+          <p>
+            You switched away from the checkpoint, and this was counted for your trainer. Click here
+            to come back.
+            {session.deadline ? " The timer is still running." : ""}
+          </p>
         </div>
       ) : null}
       <div hidden={guard.away}>

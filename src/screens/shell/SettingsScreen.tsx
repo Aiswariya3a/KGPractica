@@ -1,4 +1,5 @@
-import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link } from "react-router";
 import { routes } from "../../app/routes";
 import type { CourseList } from "../../ipc/bindings/CourseList";
@@ -17,6 +18,10 @@ import {
   getRuntimePacks,
   setAccommodation,
 } from "../../ipc/commands";
+import { BookIcon, GitHubIcon, SettingsIcon, BuildIcon, SaveIcon, PlusIcon } from "../../ui/icons";
+import { CourseBrowser } from "./CourseBrowser";
+import { GitHubCard } from "../github/GitHubCard";
+import { useGitHubServices } from "../github/services";
 import { ContentUpdates, type UpdateServices } from "./ContentUpdates";
 import { CONTENT_UPDATE_SERVICES } from "./contentUpdateServices";
 import { SendingSetting } from "./SendingSetting";
@@ -24,6 +29,13 @@ import { AppUpdates, type AppUpdateServices } from "./AppUpdates";
 import { APP_UPDATE_SERVICES } from "./appUpdateServices";
 import { DisplaySetting } from "./DisplaySetting";
 import { DataCard, DiagnosticsCard, type SupportServices } from "./SupportCards";
+
+import { AccommodationSetting } from "./AccommodationSetting";
+import { Button } from "../../ui/components/Button";
+
+import { runtime, runtimeLabel } from "../../runtime/runtimes";
+import { RuntimeCheck } from "./RuntimeCheck";
+import { YourDetails } from "./YourDetails";
 
 const SUPPORT_SERVICES: SupportServices = {
   storage: getStorageInfo,
@@ -34,13 +46,13 @@ const SUPPORT_SERVICES: SupportServices = {
   copy: (text) => navigator.clipboard.writeText(text),
 };
 
-import { AccommodationSetting } from "./AccommodationSetting";
-import { Button } from "../../ui/components/Button";
-import { StatusBadge } from "../../ui/components/StatusBadge";
-import { runtime, runtimeLabel } from "../../runtime/runtimes";
-import { RuntimeCheck } from "./RuntimeCheck";
-import { YourDetails } from "./YourDetails";
-
+const groups = [
+  ["Library", BookIcon],
+  ["Profile & GitHub", GitHubIcon],
+  ["Appearance", SettingsIcon],
+  ["Learning tools", BuildIcon],
+  ["Data & updates", SaveIcon],
+] as const;
 export function SettingsScreen({
   courses,
   onSelectCourse,
@@ -59,86 +71,109 @@ export function SettingsScreen({
   const info = useQuery({ queryKey: ["app-info"], queryFn: getAppInfo });
   const git = useQuery({ queryKey: ["git-check"], queryFn: checkGit });
   const client = useQueryClient();
+  const github = useGitHubServices();
   const archive = useMutation({
     mutationFn: archiveCourse,
     onSuccess: (list) => client.setQueryData(["courses"], list),
   });
   const active = courses.courses.find((c) => c.content_id === courses.active);
+  const [group, setGroup] = useState<string>("Library");
   return (
-    <>
-      <h1>Settings</h1>
-      <p className="muted">
-        New here? Read <Link to={routes.help}>how KGPractica works</Link>.
-      </p>
-      <YourDetails />
-      {courses.active && <SendingSetting contentId={courses.active} />}
-      <section className="card" aria-labelledby="courses-title">
-        <h2 id="courses-title">Courses</h2>
-        <p className="muted">
-          Removing a course keeps its files, progress and GitHub history. Restore it here or during
-          setup.
-        </p>
-        {archive.isError && <p role="alert">Could not update your library. Try again.</p>}
-        <ul className="steps">
-          {courses.courses.map((c) => (
-            <li key={c.content_id}>
-              <span>
-                <strong>{c.title}</strong>{" "}
-                <span className="muted">version {c.content_version}</span>
-              </span>
-              {c.content_id === courses.active ? (
-                <StatusBadge tone="info">Current</StatusBadge>
-              ) : (
-                <Button onClick={() => onSelectCourse(c.content_id)}>Switch to {c.title}</Button>
+    <div className="preferences">
+      <header>
+        <h1>Settings</h1>
+        <Link to={routes.help}>Help</Link>
+      </header>
+      <div className="pref-layout">
+        <nav aria-label="Settings sections">
+          {groups.map(([name, Icon]) => (
+            <button
+              key={name}
+              type="button"
+              aria-current={group === name ? "page" : undefined}
+              onClick={(event) => {
+                setGroup(name);
+                const main = event.currentTarget.closest("main");
+                if (main) main.scrollTop = 0;
+              }}
+            >
+              <Icon />
+              {name}
+            </button>
+          ))}
+          {info.data && <small className="muted">KGPractica {info.data.version}</small>}
+        </nav>
+        <div key={group} className="pref-panel">
+          {group === "Library" && (
+            <>
+              <section className="card library-panel" aria-labelledby="courses-title">
+                <header>
+                  <h2 id="courses-title">Courses</h2>
+                  <Button variant="primary" onClick={onAddCourse}>
+                    <PlusIcon /> Add a course
+                  </Button>
+                </header>
+                {archive.isError && <p role="alert">Could not update your library. Try again.</p>}
+                <CourseBrowser
+                  items={courses.courses}
+                  archived={courses.archived}
+                  active={courses.active}
+                  onOpen={onSelectCourse}
+                  busy={archive.isPending}
+                  onRemove={(id) => archive.mutate(id)}
+                />
+                <p className="muted library-note">
+                  Removed courses keep their files, progress and GitHub history.
+                </p>
+              </section>
+              {active && (
+                <ContentUpdates key={active.content_id} course={active} services={updates} />
               )}
-              <Button
-                variant="ghost"
-                disabled={archive.isPending}
-                onClick={() => archive.mutate(c.content_id)}
-              >
-                Remove from library
-              </Button>
-            </li>
-          ))}
-          {courses.archived.map((c) => (
-            <li key={c.content_id}>
-              <span>{c.title} · Removed</span>
-              <Button onClick={() => onSelectCourse(c.content_id)}>Restore</Button>
-            </li>
-          ))}
-        </ul>
-        <div className="btn-row">
-          <Button onClick={onAddCourse}>Add a course</Button>
+            </>
+          )}
+          {group === "Profile & GitHub" && (
+            <>
+              <YourDetails />
+              <GitHubCard services={github} />
+              {courses.active && <SendingSetting contentId={courses.active} />}
+            </>
+          )}
+          {group === "Appearance" && (
+            <DisplaySetting load={getDisplaySettings} save={setDisplaySettings} />
+          )}
+          {group === "Learning tools" && (
+            <>
+              <AccommodationSetting load={getAccommodation} save={setAccommodation} />
+              <RuntimeCheck runtime={runtime} label={runtimeLabel} listPacks={getRuntimePacks} />
+            </>
+          )}
+          {group === "Data & updates" && (
+            <>
+              <DataCard services={support} />
+              <AppUpdates services={appUpdates} version={info.data?.version ?? null} />
+              <DiagnosticsCard services={support} />
+              <section className="card" aria-labelledby="about-title">
+                <h2 id="about-title">About</h2>
+                {info.data ? (
+                  <p>
+                    KGPractica {info.data.version} · {info.data.os} ({info.data.arch})
+                  </p>
+                ) : info.isError ? (
+                  <p role="alert">Version information is unavailable.</p>
+                ) : (
+                  <p role="status">Loading…</p>
+                )}
+                {git.data && (
+                  <p>
+                    Git {git.data.version ?? "not found"}
+                    {git.data.status !== "ready" && " · Requires " + git.data.minimum + " or newer"}
+                  </p>
+                )}
+              </section>
+            </>
+          )}
         </div>
-      </section>
-      {active && <ContentUpdates key={active.content_id} course={active} services={updates} />}
-      <DisplaySetting load={getDisplaySettings} save={setDisplaySettings} />
-      <AccommodationSetting load={getAccommodation} save={setAccommodation} />
-      <RuntimeCheck runtime={runtime} label={runtimeLabel} listPacks={getRuntimePacks} />
-      <AppUpdates services={appUpdates} version={info.data?.version ?? null} />
-      <DataCard services={support} />
-      <DiagnosticsCard services={support} />
-      <section className="card" aria-labelledby="about-title">
-        <h2 id="about-title">About</h2>
-        {info.data ? (
-          <p>
-            KGPractica {info.data.version} ({info.data.os}, {info.data.arch})
-          </p>
-        ) : info.isError ? (
-          <p role="alert">Version information is unavailable.</p>
-        ) : (
-          <p role="status">Loading…</p>
-        )}
-        {git.data && (
-          <p>
-            Git {git.data.version ?? "not found"}
-            {git.data.status === "ready"
-              ? ""
-              : ` (KGPractica needs Git ${git.data.minimum} or newer)`}
-          </p>
-        )}
-        <p className="muted">GitHub sign-in is on the Submissions page.</p>
-      </section>
-    </>
+      </div>
+    </div>
   );
 }

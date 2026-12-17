@@ -38,36 +38,77 @@ export function GitHubConnect({
   const queryClient = useQueryClient();
   const [signIn, setSignIn] = useState<SignIn>({ kind: "idle" });
   const [copied, setCopied] = useState(false);
+  const [signup, setSignup] = useState(false);
+  const [notice, setNotice] = useState("");
+  const request = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(
+    () => () => {
+      request.current++;
+      clearTimeout(timer.current);
+    },
+    [],
+  );
+  function cancel() {
+    request.current++;
+    clearTimeout(timer.current);
+    setNotice("");
+    setSignIn({ kind: "idle" });
+  }
+  async function open(url: string) {
+    setNotice("");
+    try {
+      await services.openUrl(url);
+    } catch {
+      setNotice("Couldn’t open your browser. Go to " + url + " to continue.");
+    }
+  }
 
-  function schedulePoll(seconds: number) {
+  function schedulePoll(seconds: number, id: number) {
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       services.poll().then(
         (r) => {
-          if (r.status === "pending") schedulePoll(r.interval);
+          if (id !== request.current) return;
+          if (r.status === "pending") schedulePoll(r.interval, id);
           else if (r.status === "connected") {
             setSignIn({ kind: "idle" });
             void queryClient.invalidateQueries({ queryKey: GITHUB_STATUS_KEY });
             onConnected?.();
           } else setSignIn({ kind: r.status });
         },
-        (e: unknown) => setSignIn({ kind: "error", message: errorText(e) }),
+        (e: unknown) => {
+          if (id === request.current) setSignIn({ kind: "error", message: errorText(e) });
+        },
       );
     }, seconds * 1000);
   }
 
   async function start() {
+    const id = ++request.current;
+    setSignup(false);
+    setNotice("");
     setSignIn({ kind: "starting" });
     setCopied(false);
     try {
       const device = await services.start();
+      if (id !== request.current) return;
       setSignIn({ kind: "waiting", device });
-      schedulePoll(device.interval);
+      schedulePoll(device.interval, id);
     } catch (e: unknown) {
+      if (id !== request.current) return;
       setSignIn({ kind: "error", message: errorText(e) });
+    }
+  }
+
+  async function copyCode(code: string) {
+    setNotice("");
+    try {
+      await services.copy(code);
+      setCopied(true);
+    } catch {
+      setNotice("Select the code above and copy it manually.");
     }
   }
 
@@ -75,20 +116,21 @@ export function GitHubConnect({
     <div className="github-connect">
       {signIn.kind === "waiting" ? (
         <div className="device-code" role="status">
-          <p>Enter this code on GitHub:</p>
+          <p>Copy this code, then open GitHub and paste it there.</p>
           <p className="code-big">{signIn.device.user_code}</p>
+          <p className="muted">
+            Only enter this code at github.com/login/device. It expires in{" "}
+            {Math.ceil(signIn.device.expires_in / 60)} minutes from issue.
+          </p>
           <div className="btn-row">
             <Button
               onClick={() => {
-                void services.copy(signIn.device.user_code).then(() => setCopied(true));
+                void copyCode(signIn.device.user_code);
               }}
             >
               <CopyIcon /> {copied ? "Copied" : "Copy the code"}
             </Button>
-            <Button
-              variant="primary"
-              onClick={() => void services.openUrl(signIn.device.verification_uri)}
-            >
+            <Button variant="primary" onClick={() => void open(signIn.device.verification_uri)}>
               Open GitHub
             </Button>
           </div>
@@ -96,9 +138,19 @@ export function GitHubConnect({
             <span className="spinner" aria-hidden="true" /> Waiting for you to approve KGPractica on
             GitHub…
           </p>
+          <p className="muted">Return here after approval. Setup will continue automatically.</p>
+          <Button variant="ghost" onClick={cancel}>
+            Cancel sign-in
+          </Button>
         </div>
       ) : (
-        <div className="btn-row">
+        <div className="auth-options">
+          {signup && (
+            <div className="signup-note" role="status">
+              Finish creating and verifying your account in the browser. Then return here and choose
+              Connect GitHub.
+            </div>
+          )}
           <Button
             variant="primary"
             onClick={() => void start()}
@@ -106,8 +158,21 @@ export function GitHubConnect({
           >
             <GitHubIcon /> {signIn.kind === "starting" ? "Starting…" : "Connect GitHub"}
           </Button>
+          {signIn.kind !== "starting" && (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setSignIn({ kind: "idle" });
+                setSignup(true);
+                void open("https://github.com/signup");
+              }}
+            >
+              {signup ? "Reopen GitHub sign-up" : "Create a GitHub account"} ↗
+            </Button>
+          )}
         </div>
       )}
+      {notice && <p role="alert">{notice}</p>}
       {signIn.kind === "expired" && (
         <p role="alert">The code expired before it was approved. Connect again for a new code.</p>
       )}

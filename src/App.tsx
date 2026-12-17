@@ -7,7 +7,7 @@ import {
 } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { DISPLAY_KEY, applyDisplay } from "./app/display";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useNavigate } from "react-router";
 import { describeError } from "./app/errors";
 import type { AppError } from "./ipc/bindings/AppError";
 import type { CourseList } from "./ipc/bindings/CourseList";
@@ -21,8 +21,9 @@ import { StateView } from "./ui/components/StateView";
 const COURSES_KEY = ["courses"] as const;
 
 function Root() {
+  const navigate = useNavigate();
   const client = useQueryClient();
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<"add" | "choose" | null>(null);
   const courses = useQuery<CourseList, AppError>({ queryKey: COURSES_KEY, queryFn: listCourses });
   const display = useQuery({ queryKey: DISPLAY_KEY, queryFn: getDisplaySettings });
   useEffect(() => {
@@ -32,7 +33,7 @@ function Root() {
     mutationFn: selectCourse,
     onSuccess: (list) => {
       client.setQueryData(COURSES_KEY, list);
-      setAdding(false);
+      setAdding(null);
     },
   });
 
@@ -56,29 +57,30 @@ function Root() {
   if (!active || adding) {
     return (
       <WelcomeScreen
-        installed={list.courses}
-        archived={list.archived}
+        installed={adding === "add" ? [] : list.courses}
+        archived={adding === "add" ? [] : list.archived}
         selectionFailed={select.isError}
-        onOpenCourse={(id) => select.mutate(id)}
+        onOpenCourse={(id) =>
+          select.mutate(id, { onSuccess: () => void navigate("/home", { replace: true }) })
+        }
         onInstalled={(installedCourse) => {
-          setAdding(false);
+          void navigate("/home", { replace: true });
+          setAdding(null);
           void client.invalidateQueries({ queryKey: COURSES_KEY });
           void client.invalidateQueries({ queryKey: ["fork", installedCourse.content_id] });
         }}
-        {...(active ? { onCancel: () => setAdding(false) } : {})}
+        {...(active ? { onCancel: () => setAdding(null) } : {})}
       />
     );
   }
   return (
-    <CourseGate course={active} onOtherCourse={() => setAdding(true)}>
-      <MemoryRouter initialEntries={["/home"]}>
-        <Shell
-          course={active}
-          courses={list}
-          onSelectCourse={(id) => select.mutate(id)}
-          onAddCourse={() => setAdding(true)}
-        />
-      </MemoryRouter>
+    <CourseGate course={active} onOtherCourse={() => setAdding("choose")}>
+      <Shell
+        course={active}
+        courses={list}
+        onSelectCourse={(id) => select.mutate(id)}
+        onAddCourse={() => setAdding("add")}
+      />
     </CourseGate>
   );
 }
@@ -91,7 +93,9 @@ export function App({ client }: { client?: QueryClient }) {
   );
   return (
     <QueryClientProvider client={queryClient}>
-      <Root />
+      <MemoryRouter initialEntries={["/home"]}>
+        <Root />
+      </MemoryRouter>
     </QueryClientProvider>
   );
 }

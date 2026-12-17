@@ -19,6 +19,7 @@ import { Stepper } from "../../ui/components/Stepper";
 import { ForkLinker } from "../github/ForkLinker";
 import { errorText, GitHubConnect, GitHubNotConfigured } from "../github/GitHubConnect";
 import { GITHUB_STATUS_KEY, useGitHubServices } from "../github/services";
+import { CourseBrowser } from "../shell/CourseBrowser";
 import { AboutYouForm, STUDENT_PROFILE_KEY } from "./AboutYouStep";
 import { GitCheckStep } from "./GitCheckStep";
 import { InstallProgress } from "./InstallProgress";
@@ -59,6 +60,7 @@ export function WelcomeScreen({
   onCancel,
 }: WelcomeScreenProps) {
   const services = useGitHubServices();
+  const [showSteps, setShowSteps] = useState(false);
   const [step, setStep] = useState<Step>({ kind: "source" });
   const [url, setUrl] = useState("");
   const [stage, setStage] = useState<InstallStage | null>(null);
@@ -109,13 +111,13 @@ export function WelcomeScreen({
       ? 1
       : !signedIn
         ? 2
-        : step.kind === "installing" || step.kind === "forking"
+        : step.kind === "installing" || step.kind === "forking" || step.kind === "packages"
           ? 4
           : 3;
 
   let body;
   if (git.isPending) {
-    body = <StateView kind="loading" title="Checking this computer…" />;
+    return <StateView kind="loading" title="Opening setup…" />;
   } else if (git.isError) {
     body = (
       <StateView
@@ -136,7 +138,7 @@ export function WelcomeScreen({
       />
     );
   } else if (profile.isPending) {
-    body = <StateView kind="loading" title="Opening setup…" />;
+    return <StateView kind="loading" title="Opening setup…" />;
   } else if (profile.isError) {
     body = (
       <StateView
@@ -151,15 +153,18 @@ export function WelcomeScreen({
     body = (
       <section className="card setup-card" aria-labelledby="about-step-title">
         <h2 id="about-step-title">About you</h2>
-        <p>Your trainer uses these to know whose work is whose.</p>
+        <p>Use the name and register number your trainer has on file.</p>
         <AboutYouForm
           example={profile.data.register_example}
-          onSaved={() => void profile.refetch()}
+          onSaved={() => {
+            setShowSteps(true);
+            void profile.refetch();
+          }}
         />
       </section>
     );
   } else if (github.isPending) {
-    body = <StateView kind="loading" title="Checking GitHub…" />;
+    return <StateView kind="loading" title="Opening setup…" />;
   } else if (github.isError) {
     body = (
       <StateView
@@ -182,48 +187,29 @@ export function WelcomeScreen({
       <section className="card setup-card" aria-labelledby="github-step-title">
         <h2 id="github-step-title">Connect your GitHub account</h2>
         <p>
-          KGPractica makes your own copy of each course on your GitHub account. Your trainer sees
-          your work there. Don&apos;t have an account? Create a free one at github.com first.
+          Use the account you want to share with your trainer. GitHub will ask you to approve
+          KGPractica in your browser.
         </p>
-        <ul className="check-list">
-          <li>When available, your computer’s secure password store remembers this account.</li>
-          <li>Learning works offline. Saved work can sync when you reconnect.</li>
-        </ul>
         {!github.data.persistent && (
           <p role="status">
             Your computer’s secure password store is unavailable. Sign-in lasts until you close the
             app.
           </p>
         )}
-        <GitHubConnect services={services} />
+        <GitHubConnect services={services} onConnected={() => setShowSteps(true)} />
       </section>
     );
   } else if (step.kind === "source") {
     body = (
-      <>
-        {installed.length > 0 && (
-          <section className="card" aria-labelledby="installed-title">
-            <h2 id="installed-title">Your courses</h2>
-            <ul className="steps">
-              {installed.map((c) => (
-                <li key={c.content_id}>
-                  <Button onClick={() => onOpenCourse(c.content_id)}>Open {c.title}</Button>
-                  <span className="muted">version {c.content_version}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-        <SourceStep
-          initialUrl={url}
-          busy={preview.isPending}
-          error={preview.error ? describeError(preview.error) : null}
-          onSubmit={(value) => {
-            setUrl(value);
-            preview.mutate(value);
-          }}
-        />
-      </>
+      <SourceStep
+        initialUrl={url}
+        busy={preview.isPending}
+        error={preview.error ? describeError(preview.error) : null}
+        onSubmit={(value) => {
+          setUrl(value);
+          preview.mutate(value);
+        }}
+      />
     );
   } else if (step.kind === "preview") {
     body = (
@@ -278,37 +264,46 @@ export function WelcomeScreen({
     );
   }
 
+  const ready = signedIn && known && gitReady;
   return (
-    <main className="welcome">
+    <main className="welcome guided-setup">
       <div className="welcome-brand">
         <span className="brand-mark" aria-hidden="true">
           K
         </span>
         <span>KGPractica</span>
       </div>
-      <h1>{signedIn && known ? "Add a course" : "Welcome to KGPractica"}</h1>
-      <p className="welcome-lead">
-        {signedIn && known
-          ? "Connected as @" + github.data?.account?.login + " · Your progress saves offline."
-          : "Set up once to study and practise offline."}
-      </p>
-      {(!signedIn || !known) && <Stepper steps={SETUP_STEPS} current={current} />}
+      <h1>
+        {ready
+          ? step.kind === "source"
+            ? "Add a course"
+            : step.kind === "preview"
+              ? "Review your course"
+              : step.kind === "invalid"
+                ? "Check the course"
+                : "Setting up your course"
+          : "Welcome to KGPractica"}
+      </h1>
+      {(!ready || showSteps) && <Stepper steps={SETUP_STEPS} current={current} />}
+      {ready && <p className="account-caption">GitHub · @{github.data?.account?.login}</p>}
       {selectionFailed && <p role="alert">Could not open that course. Try again.</p>}
-      {archived.length > 0 && step.kind === "source" && (
-        <details className="card">
+      {body}
+      {step.kind === "source" && installed.length > 0 && (
+        <section className="card recovery">
+          <h2>Your courses</h2>
+          <CourseBrowser items={installed} onOpen={onOpenCourse} />
+        </section>
+      )}
+      {step.kind === "source" && archived.length > 0 && (
+        <details className="card recovery">
           <summary>Removed courses ({archived.length})</summary>
-          {archived.map((c) => (
-            <Button key={c.content_id} onClick={() => onOpenCourse(c.content_id)}>
-              Restore {c.title}
-            </Button>
-          ))}
+          <CourseBrowser items={archived} onOpen={onOpenCourse} restoreOnly />
         </details>
       )}
-      {body}
-      {onCancel && step.kind !== "installing" && step.kind !== "forking" && (
+      {onCancel && step.kind === "source" && (
         <div className="btn-row">
           <Button variant="ghost" onClick={onCancel}>
-            Back to my course
+            Cancel
           </Button>
         </div>
       )}

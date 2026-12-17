@@ -4,7 +4,7 @@ import { describeError } from "../../app/errors";
 import { routes } from "../../app/routes";
 import type { CourseList } from "../../ipc/bindings/CourseList";
 import type { InstalledCourse } from "../../ipc/bindings/InstalledCourse";
-import type { NextStep } from "../../ipc/bindings/NextStep";
+import { recommendation } from "../course/recommendation";
 import { getAppUpdateStatus, githubStatus } from "../../ipc/commands";
 import { CourseCover } from "../../ui/components/CourseCover";
 import { ProgressBar } from "../../ui/components/ProgressBar";
@@ -25,41 +25,14 @@ import { STUDENT_PROFILE_KEY } from "../welcome/AboutYouStep";
 import { coursePercent, duration } from "../progress/coursePercent";
 import { IntegrityBanner } from "../progress/IntegrityNotices";
 import { useCourseProgress } from "../progress/useCourseProgress";
+import { useCoursePages } from "./CourseBrowser";
 import { APP_UPDATE_KEY } from "./AppUpdates";
-
-/** The next step in words, and the button that goes there. */
-function nextStep(next: NextStep): { text: React.ReactNode; label: string; to: string } | null {
-  switch (next.kind) {
-    case "level":
-      return {
-        text: (
-          <>
-            Next: level {next.number} of <strong>{next.title}</strong>.
-          </>
-        ),
-        label: next.number === 1 ? "Start the module" : "Continue",
-        to: routes.level(next.module_id, next.activity_id),
-      };
-    case "assessment":
-      return {
-        text: (
-          <>
-            Next: take the checkpoint for <strong>{next.title}</strong>.
-          </>
-        ),
-        label: "Go to the checkpoint",
-        to: routes.quiz(next.module_id),
-      };
-    case "done":
-      return null;
-  }
-}
 
 /** The active course: where the learner left off, and one big button to carry on. */
 function ContinueCard({ course }: { course: InstalledCourse }) {
   const progress = useCourseProgress(course.content_id);
   const goal = useCourseOutcome(course.content_id);
-  const step = progress.data ? nextStep(progress.data.next) : null;
+  const step = progress.data ? recommendation(progress.data) : null;
   return (
     <section className="continue-card" aria-labelledby="continue-title">
       <CourseCover id={course.content_id} title={course.title} className="continue-cover" />
@@ -72,7 +45,13 @@ function ContinueCard({ course }: { course: InstalledCourse }) {
         {progress.data && (
           <>
             <p className="continue-next">
-              {step?.text ?? "You have completed every module of this course. Well done!"}
+              {step ? (
+                <>
+                  {step.text} <strong>{step.title}</strong>.
+                </>
+              ) : (
+                "You have completed every module of this course. Well done!"
+              )}
             </p>
             <ProgressBar percent={coursePercent(progress.data)} label="Course progress" />
           </>
@@ -181,9 +160,10 @@ export function HomeScreen({
     .sort((a, b) => (a.earned_at ?? "").localeCompare(b.earned_at ?? ""));
   const latest = earned.at(-1);
   const list = courses?.courses ?? [course];
+  const { visible, search, pagination } = useCoursePages(list);
 
   return (
-    <div className="page">
+    <div className="page learning-home">
       <header className="page-header">
         <h1>{name ? `Welcome back, ${name}` : "Welcome back"}</h1>
       </header>
@@ -243,12 +223,13 @@ export function HomeScreen({
         </section>
       )}
 
-      <section aria-labelledby="courses-title">
+      <section className="home-library" aria-labelledby="courses-title">
         <h2 id="courses-title" className="section-title">
           My courses
         </h2>
+        {search}
         <ul className="course-grid">
-          {list.map((c) => (
+          {visible.map((c) => (
             <CourseCard
               key={c.content_id}
               course={c}
@@ -271,6 +252,7 @@ export function HomeScreen({
             </li>
           )}
         </ul>
+        {pagination}
       </section>
 
       <footer className="home-footer">

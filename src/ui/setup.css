@@ -1,0 +1,311 @@
+/* Short setup and account flows share the existing KiTE theme tokens. */
+.welcome.guided-setup {
+  max-width: 43rem;
+  padding-top: clamp(2rem, 7vh, 6rem);
+}
+.guided-setup .welcome-brand {
+  margin-bottom: 1.65rem;
+}
+.guided-setup > h1 {
+  font-size: clamp(1.8rem, 3vw, 2.25rem);
+  line-height: 1.2;
+}
+.account-caption {
+  color: var(--color-text-muted);
+  margin: 0.5rem 0 1.75rem;
+}
+.guided-setup .setup-steps {
+  margin: 1.8rem 0;
+}
+.guided-setup .card {
+  padding: clamp(1.4rem, 3vw, 2rem);
+  box-shadow: 0 12px 36px #211e5709;
+  border-radius: 18px;
+}
+.guided-setup h2 {
+  font-size: 1.35rem;
+  margin-top: 0;
+}
+.guided-setup .field {
+  margin-bottom: 1.35rem;
+}
+.guided-setup .field label {
+  font-weight: 650;
+}
+.guided-setup .field input,
+:is(.library-browser, .home-library) input {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  padding: 0.85rem 1rem;
+  color: var(--color-text);
+  border-radius: 10px;
+  width: 100%;
+  font: inherit;
+}
+.guided-setup .course-entry .btn-primary,
+.guided-setup .about-form > .btn-primary {
+  width: 100%;
+  min-height: 3rem;
+}
+.guided-setup > .btn-row {
+  justify-content: center;
+}
+.guided-setup .recovery {
+  padding: 1.15rem 1.5rem;
+}
+.recovery summary {
+  cursor: pointer;
+  color: var(--color-accent);
+  font-weight: 600;
+}
+.auth-options {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 1.35rem;
+}
+.auth-options .btn {
+  min-height: 2.85rem;
+}
+.signup-note {
+  flex-basis: 100%;
+  padding: 1rem;
+  background: var(--color-primary-soft);
+  border-radius: 12px;
+  margin-bottom: 0.75rem;
+}
+.github-connect .device-code {
+  padding: 1.25rem;
+  border-radius: 12px;
+  text-align: center;
+  background: var(--color-surface-raised);
+}
+.device-code .code-big {
+  font-size: clamp(1.65rem, 4vw, 2.25rem);
+  font-weight: 700;
+  user-select: all;
+  line-height: 1.5;
+}
+.device-code .btn-row {
+  justify-content: center;
+  margin: 1.25rem 0;
+}
+.device-code .muted {
+  font-size: 0.89rem;
+}
+.device-code .waiting {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.65rem;
+  color: var(--color-accent);
+}
+.preferences {
+  max-width: 66rem;
+  margin: 0 auto;
+  padding: 0 0 3rem;
+}
+.preferences > header,
+.library-panel > header,
+.library-pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.preferences > header {
+  margin-bottom: 1.35rem;
+}
+.preferences > header h1,
+.library-panel > header h2 {
+  margin: 0;
+}
+.preferences > header h1 {
+  font-size: 2.15rem;
+}
+.pref-layout {
+  display: grid;
+  grid-template-columns: 14rem minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(1.5rem, 4vw, 3rem);
+}
+.pref-layout > nav {
+  display: grid;
+  gap: 0.3rem;
+  position: sticky;
+  top: 1rem;
+}
+.pref-layout > nav button,
+.library-filter button {
+  color: var(--color-text-muted);
+  font: inherit;
+  font-weight: 550;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  border: 0;
+  cursor: pointer;
+  background: transparent;
+  padding: 0.8rem 0.9rem;
+  border-radius: 10px;
+  text-align: left;
+  transition: background-color var(--duration-normal);
+}
+.pref-layout > nav button:hover,
+.library-filter button:hover {
+  background: var(--color-surface-sunken);
+}
+.pref-layout > nav [aria-current="page"],
+.library-filter [aria-pressed="true"] {
+  color: var(--color-accent);
+  background: var(--color-primary-soft);
+  font-weight: 650;
+}
+.pref-layout > nav svg {
+  height: 1.25rem;
+  width: 1.25rem;
+  flex: none;
+}
+.pref-layout > nav small {
+  padding: 1.2rem 0.9rem;
+}
+.pref-panel > .card {
+  box-shadow: none;
+  padding: clamp(1.2rem, 2.5vw, 2rem);
+  margin: 0 0 1rem;
+}
+.pref-panel h2 {
+  font-size: 1.28rem;
+  line-height: 1.35;
+}
+.pref-panel > .card > h2 {
+  margin-top: 0;
+}
+.pref-panel > .card > .choices-inline {
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.pref-panel .choices-inline .choice {
+  border-radius: 10px;
+}
+.pref-panel .choices-inline .choice:has(input:checked) {
+  border-color: var(--color-accent);
+  background: var(--color-primary-soft);
+}
+.library-browser {
+  margin-top: 1.25rem;
+}
+.library-filter,
+.library-pages {
+  font-size: 0.9rem;
+}
+.library-filter {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+}
+.library-filter button {
+  padding: 0.5rem 0.8rem;
+}
+:is(.library-browser, .home-library) input {
+  margin-bottom: 0.85rem;
+  padding: 0.65rem 0.85rem;
+}
+.library-rows {
+  padding: 0;
+  list-style: none;
+  margin: 0;
+}
+.library-rows li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  border-top: 1px solid var(--color-border);
+  padding: 0.85rem 0;
+}
+.library-rows li > div {
+  flex: 1 1 12rem;
+  overflow-wrap: anywhere;
+}
+.library-rows strong,
+.library-rows small {
+  display: block;
+}
+.library-rows small {
+  margin-top: 0.23rem;
+}
+.library-rows .btn,
+.library-pages .btn {
+  padding: 0.55rem 0.8rem;
+  font-size: 0.9rem;
+}
+.library-rows .btn-ghost {
+  color: var(--color-text-muted);
+}
+.library-rows .btn-ghost:hover {
+  color: var(--color-danger);
+  background: var(--color-danger-soft);
+}
+.library-note,
+.library-pages {
+  border-top: 1px solid var(--color-border);
+  padding-top: 1rem;
+}
+.library-note {
+  font-size: 0.87rem;
+  margin: 0.5rem 0 0;
+}
+@media (max-width: 900px) {
+  .pref-layout {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+  .pref-layout > nav {
+    display: flex;
+    flex-wrap: wrap;
+    position: static;
+  }
+  .pref-layout > nav button {
+    padding: 0.65rem;
+  }
+  .pref-layout > nav small {
+    padding: 0.75rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"])
+    :is(.pref-panel, .guided-setup > .card, .device-code, .signup-note) {
+    animation: setup-in 155ms ease-out;
+  }
+}
+@keyframes setup-in {
+  from {
+    opacity: 0.55;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.home-library input {
+  max-width: 28rem;
+  margin-bottom: 1rem;
+}
+.home-library .library-pages {
+  margin-top: 1.5rem;
+}
+
+.guided-setup .setup-steps-label {
+  font-size: 0.82rem;
+}
+.guided-setup .setup-steps-step {
+  gap: 0.35rem;
+}
+.guided-setup .setup-steps + .account-caption {
+  margin-top: -0.55rem;
+}

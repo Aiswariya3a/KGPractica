@@ -280,11 +280,17 @@ it("explores the map and studies one section at a time", async () => {
   await userEvent.click(within(map).getByRole("link", { name: /Read lesson/ }));
   await userEvent.click(await screen.findByRole("button", { name: "Study one section at a time" }));
   expect(screen.queryByText("Try it.")).toBeNull();
+  expect(screen.queryByRole("link", { name: "Start practice" })).toBeNull();
   const main = screen.getByRole("main");
   main.scrollTop = 480;
   await userEvent.click(screen.getByRole("button", { name: "Next" }));
   expect(main.scrollTop).toBe(0);
   expect(screen.getByText("Try it.")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Next" }));
+  expect(screen.getByRole("link", { name: "Start practice" })).toHaveAttribute(
+    "href",
+    "/learn/m1/level",
+  );
   await userEvent.click(screen.getByRole("button", { name: "Full lesson" }));
   expect(screen.getByText("Again.")).toBeInTheDocument();
 });

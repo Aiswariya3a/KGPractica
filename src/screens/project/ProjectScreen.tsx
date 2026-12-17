@@ -12,6 +12,7 @@ import { CourseCover } from "../../ui/components/CourseCover";
 import { ProgressBar } from "../../ui/components/ProgressBar";
 import { StatusBadge } from "../../ui/components/StatusBadge";
 import { StateView } from "../../ui/components/StateView";
+import { useCourseProgress } from "../progress/useCourseProgress";
 import { ArrowRightIcon, CheckIcon } from "../../ui/icons";
 
 const projectKey = (contentId: string) => ["course-progress", contentId, "project"] as const;
@@ -166,6 +167,7 @@ export function ProjectScreen({
   activeId: string;
 }) {
   const { contentId = activeId } = useParams();
+  const progress = useCourseProgress(contentId);
   const course = courses.find((c) => c.content_id === contentId);
   const project = useProject(contentId);
   const [open, setOpen] = useState<string>(ABOUT);
@@ -190,6 +192,8 @@ export function ProjectScreen({
   const total = p.steps.length;
   const isActive = contentId === activeId;
   const next = p.steps.find((s) => !s.passed);
+  const projectLesson =
+    next && progress.data?.modules.find((m) => m.module_id === next.module_id)?.started === false;
   const file = p.files.find((f) => f.path === open);
   const first = p.steps[0];
 
@@ -229,8 +233,19 @@ export function ProjectScreen({
       )}
       {!finished(p) && next && isActive && next.unlocked && (
         <p className="btn-row">
-          <Link className="btn btn-primary" to={routes.level(next.module_id, next.activity_id)}>
-            {next.step === 1 ? "Start step 1" : `Continue with step ${String(next.step)}`}
+          <Link
+            className="btn btn-primary"
+            to={
+              projectLesson
+                ? routes.lesson(next.module_id)
+                : routes.level(next.module_id, next.activity_id)
+            }
+          >
+            {projectLesson
+              ? "Read the project lesson"
+              : next.step === 1
+                ? "Start step 1"
+                : `Continue with step ${String(next.step)}`}
             <ArrowRightIcon />
           </Link>
         </p>

@@ -328,7 +328,14 @@ fn validate_focus(
     }
     if !matches!(
         event,
-        "entered" | "away" | "returned" | "clipboard" | "drop" | "leaving"
+        "entered"
+            | "away"
+            | "returned"
+            | "clipboard"
+            | "drop"
+            | "shortcut"
+            | "lock_unavailable"
+            | "leaving"
     ) {
         return Err(AppError::new(
             ErrorCode::InvalidArgument,
@@ -372,6 +379,28 @@ pub async fn record_focus(
     .await
 }
 
+/// Checkpoint lock (ADR-0030): while an attempt is open, the main window goes full screen, stays
+/// on top and cannot be minimised. This is not OS lockdown: the learner can still switch away
+/// (Alt+Tab, the Windows key, another device), which the page observes and records instead.
+/// Each step is best effort, because some Linux desktops refuse "always on top". Returns whether
+/// the window is now full screen.
+#[tauri::command]
+pub fn set_checkpoint_lock(window: tauri::WebviewWindow, locked: bool) -> AppResult<bool> {
+    if window.label() != "main" {
+        return Err(AppError::new(
+            ErrorCode::InvalidArgument,
+            "Only the main window can be locked",
+        ));
+    }
+    let _ = window.set_minimizable(!locked);
+    let _ = window.set_always_on_top(locked);
+    let _ = window.set_fullscreen(locked);
+    if locked {
+        let _ = window.set_focus();
+    }
+    Ok(window.is_fullscreen().unwrap_or(false))
+}
+
 #[cfg(test)]
 mod focus_tests {
     use super::*;
@@ -393,6 +422,8 @@ mod focus_tests {
                 ErrorCode::InvalidArgument
             );
         }
-        assert!(validate_focus("c", "m", 1, "returned").is_ok());
+        for event in ["returned", "shortcut", "lock_unavailable"] {
+            assert!(validate_focus("c", "m", 1, event).is_ok(), "{event}");
+        }
     }
 }

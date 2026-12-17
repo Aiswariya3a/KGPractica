@@ -1,6 +1,6 @@
 :root {
-  --shadow-1: 0 3px 8px #102b4506;
-  --shadow-2: 0 10px 32px #142c4510;
+  --shadow-1: 0 3px 8px #1d185006;
+  --shadow-2: 0 10px 32px #211e5710;
 }
 .topbar-inner {
   min-height: 4.4rem;
@@ -55,9 +55,9 @@ h2,
   color: #fff;
   border: 0;
   border-radius: 22px;
-  box-shadow: 0 14px 32px #07213d1c;
+  box-shadow: 0 14px 32px #16124a1c;
   --color-text: #fff;
-  --color-text-muted: #c8dae9;
+  --color-text-muted: #d3d1f5;
   --gradient-progress: linear-gradient(90deg, #938aff, #e2e0ff);
   --color-accent: #dedcff;
 }
@@ -67,11 +67,11 @@ h2,
 }
 .continue-card .continue-goal,
 .atlas p {
-  color: #cedeec;
+  color: #d5d3fc;
 }
 .continue-card .btn,
 .atlas .btn {
-  color: #102937;
+  color: #1d1850;
   background: #e6e4ff;
   border-color: transparent;
 }
@@ -120,7 +120,7 @@ h2,
   display: grid;
   align-content: center;
   gap: 1rem;
-  background: radial-gradient(#bcedfa35 1px, transparent 1px) 0 0/17px 17px;
+  background: radial-gradient(#cac6ff35 1px, transparent 1px) 0 0/17px 17px;
   padding: 1.3rem;
 }
 .terrain,
@@ -140,7 +140,7 @@ h2,
   content: "";
   position: absolute;
   width: 80%;
-  border-top: 2px dashed #94ceda80;
+  border-top: 2px dashed #b7b2ff80;
 }
 .terrain button {
   background: none;
@@ -153,20 +153,20 @@ h2,
   position: relative;
   cursor: pointer;
   perspective: 500px;
-  color: #eef8ff;
+  color: #f1f0ff;
 }
 .tile {
   transform: rotateX(48deg) rotateZ(45deg);
   position: absolute;
   width: 70%;
   height: 70%;
-  background: linear-gradient(120deg, #486687, #274263);
+  background: linear-gradient(120deg, #5b55a8, #2f2a6e);
   box-shadow:
-    2px 2px #253f58,
-    5px 5px #243955,
-    9px 9px #172d4a,
-    13px 13px 13px #06102570;
-  border: 1px solid #9bc5e5;
+    2px 2px #2c2766,
+    5px 5px #25205a,
+    9px 9px #1a1747,
+    13px 13px 13px #0a072570;
+  border: 1px solid #b3aef5;
   border-radius: 19%;
 }
 .terrain strong {
@@ -183,7 +183,7 @@ h2,
     14px 14px 30px #9991ff5c;
 }
 .terrain :is([aria-pressed="true"], button:hover) strong {
-  color: #0b3342;
+  color: #1d1850;
 }
 .atlas button:focus-visible,
 .atlas a:focus-visible,
@@ -218,6 +218,16 @@ h2,
 }
 .slide-controls {
   justify-content: space-between;
+}
+/* Proctored checkpoint (ADR-0030): nothing to navigate away with while an attempt is open. */
+:root[data-checkpoint="locked"] .topbar,
+:root[data-checkpoint="locked"] .quiz > .breadcrumbs {
+  display: none;
+}
+.notice-focus.is-warning {
+  background: var(--color-warning-soft);
+  border: 1px solid var(--color-warning);
+  color: var(--color-text);
 }
 .lesson-layout:has(.slide-controls):not(:has(.toc)) {
   grid-template-columns: minmax(0, 1fr);

@@ -217,6 +217,43 @@ function setup(overrides: Record<string, Handler> = {}) {
 }
 
 describe("Levels (ADR-0025)", () => {
+  it("takes a new learner from Home through the lesson before opening the first task", async () => {
+    const { calls } = setup({
+      get_course_progress: () => ({
+        content_id: "python-basics",
+        completed_modules: 0,
+        achievements: [],
+        integrity_flags: [],
+        xp: 0,
+        frozen_xp: 0,
+        modules: [
+          {
+            module_id: "m1",
+            title: "Values",
+            started: false,
+            unlocked: true,
+            activities_total: 3,
+            activities_passed: 0,
+            has_assessment: true,
+          },
+        ],
+        next: { kind: "level", module_id: "m1", title: "Values", activity_id: "mc-1", number: 1 },
+      }),
+      get_course_path: () => path(["current", "locked", "locked"]),
+      get_module_activities: () => ({
+        content_id: "python-basics",
+        module_id: "m1",
+        module_title: "Values",
+        activities: ACTIVITIES.map((a) => ({ ...a, progress: progress(a.id) })),
+      }),
+    });
+    await userEvent.click(await screen.findByRole("link", { name: "Start lesson" }));
+    expect(await screen.findByRole("heading", { name: "Concept" })).toBeInTheDocument();
+    expect(calls).not.toContain("get_level_card");
+    await userEvent.click(screen.getByRole("link", { name: "Start practice" }));
+    expect(await screen.findByRole("heading", { name: "Level 1: Names" })).toBeInTheDocument();
+  });
+
   it("opens the current level from the path: story, Learn card, task, then Next level", async () => {
     const { calls, container } = setup();
     await userEvent.click(await screen.findByRole("link", { name: "Course" }));

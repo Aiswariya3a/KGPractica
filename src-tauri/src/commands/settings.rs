@@ -120,12 +120,16 @@ pub async fn backup_progress(app: AppHandle, state: State<'_, AppState>) -> AppR
 }
 
 fn report(state: &AppState) -> Diagnostics {
+    // The same saved sign-in check as `github_status`; a locked store reports not connected here,
+    // because diagnostics must still be produced.
+    let connected = matches!(state.github.tokens.read_saved(), Ok(Some(_)));
     diagnostics::collect(DiagnosticsEnv {
         git: &state.git,
         store: state.store_mutex(),
         paths: &state.paths,
-        github_configured: crate::services::github::GitHubConfig::from_build().is_some(),
-        github_connected: state.github.tokens.get().is_some(),
+        github_configured: connected
+            || crate::services::github::GitHubConfig::from_build().is_some(),
+        github_connected: connected,
     })
 }
 

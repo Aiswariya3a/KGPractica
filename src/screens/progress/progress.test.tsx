@@ -206,7 +206,7 @@ describe("Home", () => {
   it.each([
     [
       { kind: "level", module_id: "m1", title: "Values", activity_id: "mc-1", number: 1 },
-      "Start the module",
+      "Continue",
       "/learn/m1/level?activity=mc-1",
     ],
     [
@@ -338,6 +338,37 @@ describe("Home course grid", () => {
 });
 
 describe("Course overview", () => {
+  it("recommends a fresh module's lesson on Home and Course, before the practice links", async () => {
+    const first = module("m2", "Loops", { started: false });
+    mockCommands({
+      get_course_progress: () =>
+        progress({
+          modules: [first],
+          next: { kind: "level", module_id: "m2", title: "Loops", number: 1, activity_id: "a1" },
+        }),
+      get_course_outline: () => OUTLINE,
+      get_course_path: () => ({
+        ...PATH,
+        modules: [PATH.modules[0], stage("m2", "Loops", { levels: [level(1, "current")] })],
+      }),
+    });
+    const home = wrap(<HomeScreen course={course()} />);
+    expect(await screen.findByRole("link", { name: "Start lesson" })).toHaveAttribute(
+      "href",
+      "/learn/m2",
+    );
+    home.unmount();
+    wrap(<CourseScreen course={course()} />);
+    const map = await screen.findByRole("region", { name: "Interactive course map" });
+    expect(await within(map).findByRole("link", { name: "Start lesson" })).toHaveAttribute(
+      "href",
+      "/learn/m2",
+    );
+    const lesson = screen.getByRole("link", { name: "Read the lesson: Loops" });
+    const track = screen.getByRole("list", { name: "Levels of Loops" });
+    expect(lesson.compareDocumentPosition(track) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("leads a project course with the project, and calls modules milestones (ADR-0022)", async () => {
     mockCommands({
       get_course_outline: () => OUTLINE,

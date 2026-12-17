@@ -43,6 +43,8 @@ const DEFAULTS: Record<string, Handler> = {
     course_complete: false,
   }),
   get_project: () => null,
+  // A checkpoint's window lock succeeds unless a test says otherwise (ADR-0030).
+  set_checkpoint_lock: (args) => Boolean(args.locked),
   get_course_path: () => ({
     modules: [],
     current: { kind: "done" },

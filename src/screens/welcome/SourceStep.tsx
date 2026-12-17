@@ -38,8 +38,7 @@ export function SourceStep({
   }
 
   return (
-    <form className="card" onSubmit={submit} noValidate>
-      <h2>Open a course</h2>
+    <form className="card course-entry" onSubmit={submit} noValidate>
       <div className="field">
         <label htmlFor={inputId}>Course address</label>
         <input
@@ -58,7 +57,7 @@ export function SourceStep({
           spellCheck={false}
         />
         <span id={hintId} className="muted">
-          Your trainer gives you this address.
+          Paste the GitHub link from your trainer. You’ll review the course before downloading.
         </span>
         {shown && (
           <span id={errorId} className="field-error" role="alert">

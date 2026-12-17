@@ -5,7 +5,7 @@ import { routes } from "../../app/routes";
 import type { InstalledCourse } from "../../ipc/bindings/InstalledCourse";
 import type { ModuleProgress } from "../../ipc/bindings/ModuleProgress";
 import type { ModuleSummary } from "../../ipc/bindings/ModuleSummary";
-import type { NextStep } from "../../ipc/bindings/NextStep";
+import { recommendation } from "./recommendation";
 import type { PathModule } from "../../ipc/bindings/PathModule";
 import { Button } from "../../ui/components/Button";
 import { ProgressBar } from "../../ui/components/ProgressBar";
@@ -38,20 +38,6 @@ function ModuleState({ p }: { p: ModuleProgress }) {
   if (!p.unlocked) return <StatusBadge tone="neutral">Locked</StatusBadge>;
   if (p.started) return <StatusBadge tone="info">In progress</StatusBadge>;
   return <StatusBadge tone="info">Ready to start</StatusBadge>;
-}
-
-function resumeLink(next: NextStep): { to: string; label: string } {
-  switch (next.kind) {
-    case "level":
-      return {
-        to: routes.level(next.module_id, next.activity_id),
-        label: next.number === 1 ? "Start the module" : "Continue",
-      };
-    case "assessment":
-      return { to: routes.quiz(next.module_id), label: "Go to the checkpoint" };
-    case "done":
-      return { to: routes.home, label: "Back to home" };
-  }
 }
 
 function StageNote({ m, p }: { m: PathModule; p: ModuleProgress | undefined }) {
@@ -88,6 +74,7 @@ function Stage({
 }) {
   const done = m.levels.filter((l) => l.state === "done").length;
   // Finished and locked modules fold to one line; the module in progress stays open (DESIGN §11).
+  const fresh = m.unlocked && !m.complete && !p?.started && !m.placed_out && done === 0;
   const folded = m.complete || !m.unlocked;
   const head = (
     <>
@@ -104,9 +91,11 @@ function Stage({
         <p className="module-meta muted">
           <ClockIcon /> {duration(m.estimated_minutes)}
           <span aria-hidden="true">·</span>
-          {m.levels.length > 0
-            ? `${String(done)} of ${String(m.levels.length)} levels done`
-            : "Lesson only"}
+          {fresh && m.levels.length > 0
+            ? m.levels.length + " practice " + (m.levels.length === 1 ? "level" : "levels")
+            : m.levels.length > 0
+              ? `${String(done)} of ${String(m.levels.length)} ${m.levels.length === 1 ? "level" : "levels"} done`
+              : "Lesson only"}
         </p>
         {!m.unlocked && (
           <p className="lock-note">
@@ -119,20 +108,28 @@ function Stage({
   );
   const body = (
     <>
-      <p className="module-description">{m.description}</p>
+      {m.description && <p className="module-description">{m.description}</p>}
       <StageNote m={m} p={p} />
       {summary && summary.prerequisites.length > 0 && m.unlocked && (
         <p className="muted module-prereq">
           Builds on: {summary.prerequisites.map((id) => titles.get(id) ?? id).join(", ")}
         </p>
       )}
-      {(m.levels.length > 0 || m.checkpoint) && <LevelTrack module={m} />}
       <p className="stage-links">
-        <Link to={routes.lesson(m.module_id)}>
+        <Link className={fresh ? "lesson-first" : undefined} to={routes.lesson(m.module_id)}>
           <BookIcon /> Read the lesson
           <span className="visually-hidden">: {m.title}</span>
         </Link>
       </p>
+      {(m.levels.length > 0 || m.checkpoint) && (
+        <>
+          <p className="practice-label">
+            {m.levels.length ? "Practice" : "Checkpoint"}
+            {m.levels.length > 0 && m.checkpoint ? " & checkpoint" : ""}
+          </p>
+          <LevelTrack module={m} />
+        </>
+      )}
       {summary && summary.learning_objectives.length > 0 && (
         <details className="objectives">
           <summary>What you will learn</summary>
@@ -148,7 +145,9 @@ function Stage({
     </>
   );
   return (
-    <li className={`stage${m.unlocked ? "" : " is-locked"}${folded ? " is-folded" : ""}`}>
+    <li
+      className={`stage${fresh ? " is-new" : ""}${m.unlocked ? "" : " is-locked"}${folded ? " is-folded" : ""}`}
+    >
       {folded ? (
         <details>
           <summary className="stage-head">
@@ -174,7 +173,7 @@ function PlacementOffer({ count }: { count: number }) {
       <div>
         <h2 id="placement-offer-title">Already know some of this?</h2>
         <p className="muted">
-          A short test of {count} questions finds where you should start. Or start from level 1.
+          Answer {count} questions to find your starting point, or begin with the first lesson.
         </p>
       </div>
       <Link className="btn btn-secondary" to={routes.placement}>
@@ -184,7 +183,7 @@ function PlacementOffer({ count }: { count: number }) {
   );
 }
 
-/** Course overview (DESIGN §4): a banner, then every module as a card with its steps. */
+/** Keep the next lesson or activity above the curriculum and optional course details. */
 export function CourseScreen({
   course,
   updates = CONTENT_UPDATE_SERVICES,
@@ -223,154 +222,180 @@ export function CourseScreen({
   const byId = new Map((progress.data?.modules ?? []).map((p) => [p.module_id, p]));
   const minutes = modules.reduce((sum, m) => sum + m.estimated_minutes, 0);
   const levels = [...new Set(modules.map((m) => m.difficulty))];
-  const resume = progress.data ? resumeLink(progress.data.next) : null;
+  const resume = progress.data ? recommendation(progress.data) : null;
 
+  const projectLesson = nextStep && byId.get(nextStep.module_id)?.started === false;
   return (
-    <div className="course-page">
+    <div className="course-page course-overview">
       <section className="course-banner" aria-labelledby="course-title">
         <div className="course-banner-inner">
-          <nav aria-label="Breadcrumb" className="breadcrumbs">
-            <Link to={routes.home}>Home</Link>
-            <span aria-hidden="true">/</span>
-            <span aria-current="page">Course</span>
-          </nav>
-          <h1 id="course-title">{course.title}</h1>
-          {outline.data.description && (
-            <p className="course-description">{outline.data.description}</p>
-          )}
-          <ul className="course-facts">
-            <li>
-              <LayersIcon /> {modules.length} {modules.length === 1 ? "module" : "modules"}
-            </li>
-            <li>
-              <ClockIcon /> {duration(minutes)}
-            </li>
-            {levels.length === 1 && levels[0] && (
-              <li>
-                <SignalIcon /> {levels[0].charAt(0).toUpperCase() + levels[0].slice(1)}
-              </li>
+          <div className="course-heading">
+            <nav aria-label="Breadcrumb" className="breadcrumbs">
+              <Link to={routes.home}>Home</Link>
+              <span aria-hidden="true">/</span>
+              <span aria-current="page">Course</span>
+            </nav>
+            <h1 id="course-title">{course.title}</h1>
+            {outline.data.description && (
+              <p className="course-description">{outline.data.description}</p>
             )}
-            <li className="course-version">
-              Version {course.content_version}
-              <button
-                type="button"
-                className="link-button"
-                aria-expanded={checking}
-                aria-controls="course-updates"
-                onClick={() => setChecking(true)}
-              >
-                Check for updates
-              </button>
-            </li>
-          </ul>
+            <ul className="course-facts">
+              <li>
+                <LayersIcon /> {modules.length} {modules.length === 1 ? "module" : "modules"}
+              </li>
+              <li>
+                <ClockIcon /> {duration(minutes)}
+              </li>
+              {levels.length === 1 && levels[0] && (
+                <li>
+                  <SignalIcon /> {levels[0].charAt(0).toUpperCase() + levels[0].slice(1)}
+                </li>
+              )}
+            </ul>
+          </div>
           {progress.data && (
             <div className="banner-progress">
               <ProgressBar percent={coursePercent(progress.data)} label="Course progress" />
-              {resume && (
-                <Link className="btn btn-primary btn-lg" to={resume.to}>
-                  {resume.label}
-                  <ArrowRightIcon />
-                </Link>
-              )}
+              <span>
+                {progress.data.completed_modules} of {modules.length}{" "}
+                {modules.length === 1 ? "module" : "modules"} finished
+              </span>
             </div>
           )}
         </div>
       </section>
 
       <div className="page">
-        {path.data && <CourseMap key={course.content_id} modules={path.data.modules} />}
+        {!!path.data?.modules.length && (
+          <CourseMap key={course.content_id} modules={path.data.modules} next={resume} />
+        )}
+        {!path.data?.modules.length && resume && (
+          <Link className="btn btn-primary" to={resume.to}>
+            {resume.label}
+          </Link>
+        )}
         {progress.isError && (
           <p role="alert">Progress could not be loaded: {describeError(progress.error)}</p>
         )}
-        {checking && (
-          <div id="course-updates" className="course-updates">
-            <ContentUpdates course={course} services={updates} autoCheck />
-            <Button variant="ghost" onClick={() => setChecking(false)}>
-              Close
-            </Button>
+        <div className="course-columns">
+          <div className="curriculum">
+            {path.data?.placement.placed_module_title && (
+              <p className="muted placement-note">
+                Your placement test started you at {path.data.placement.placed_module_title}.
+              </p>
+            )}
+            <h2 className="section-title">{building ? "Milestones" : "Your path"}</h2>
+            <p className="muted path-intro">
+              Read the lesson, practise the levels, then take the checkpoint.{" "}
+              <Link to={routes.help}>How it works</Link>
+            </p>
+            {path.isPending && <p role="status">Loading your path…</p>}
+            {path.isError && (
+              <p role="alert">
+                Your path could not be loaded: {describeError(path.error)}{" "}
+                <Button variant="ghost" onClick={() => void path.refetch()}>
+                  Try again
+                </Button>
+              </p>
+            )}
+            {path.data && (
+              <ol className="module-list path-list">
+                {path.data.modules.map((m, i) => (
+                  <Stage
+                    key={m.module_id}
+                    module={m}
+                    summary={modules.find((x) => x.id === m.module_id)}
+                    progress={byId.get(m.module_id)}
+                    index={i}
+                    titles={titles}
+                    unit={building ? "Milestone" : "Module"}
+                  />
+                ))}
+              </ol>
+            )}
           </div>
-        )}
-        {building && (
-          <section className="card goal-card" aria-labelledby="building-title">
-            <h2 className="goal-heading" id="building-title">
-              {building.title}
-            </h2>
-            <p className="goal-lead">You are building this, one step at a time.</p>
-            <p>{building.summary}</p>
-            <ProgressBar
-              label="Project steps done"
-              percent={
-                building.steps.length === 0
-                  ? 0
-                  : (100 * building.steps_passed) / building.steps.length
-              }
-              text={`${String(building.steps_passed)} of ${String(building.steps.length)} steps done`}
-            />
-            <p className="btn-row">
-              {nextStep?.unlocked && (
-                <Link
-                  className="btn btn-primary"
-                  to={routes.level(nextStep.module_id, nextStep.activity_id)}
+          <aside className="course-details" aria-label="Course details">
+            {building && (
+              <section className="card goal-card" aria-labelledby="building-title">
+                <h2 className="goal-heading" id="building-title">
+                  {building.title}
+                </h2>
+                <p className="goal-lead">You are building this, one step at a time.</p>
+                <p>{building.summary}</p>
+                <ProgressBar
+                  label="Project steps done"
+                  percent={
+                    building.steps.length === 0
+                      ? 0
+                      : (100 * building.steps_passed) / building.steps.length
+                  }
+                  text={`${String(building.steps_passed)} of ${String(building.steps.length)} steps done`}
+                />
+                <p className="btn-row">
+                  {nextStep?.unlocked && (
+                    <Link
+                      className="btn btn-secondary"
+                      to={
+                        projectLesson
+                          ? routes.lesson(nextStep.module_id)
+                          : routes.level(nextStep.module_id, nextStep.activity_id)
+                      }
+                    >
+                      {projectLesson
+                        ? "Read the project lesson"
+                        : nextStep.step === 1
+                          ? "Start step 1"
+                          : `Continue with step ${String(nextStep.step)}`}
+                      <ArrowRightIcon />
+                    </Link>
+                  )}
+                  <Link to={routes.projectOf(course.content_id)}>See all steps and your files</Link>
+                </p>
+              </section>
+            )}
+            {goal.data?.outcome && goal.data.skills.length > 0 && (
+              <section className="card goal-card" aria-labelledby="goal-title">
+                <p className="goal-lead" id="goal-title">
+                  By the end, you will be able to
+                </p>
+                <p className="goal-text">{goal.data.outcome}</p>
+                <p className="muted">
+                  {goal.data.skills_can_do} of {goal.data.skills.length} skills you can do so far.{" "}
+                  <Link to={routes.skills}>See my skills</Link>
+                </p>
+              </section>
+            )}
+            {path.data?.placement.offered && (
+              <PlacementOffer count={path.data.placement.question_count} />
+            )}
+
+            <section className="card course-release">
+              <div className="course-version">
+                Version {course.content_version}
+                <button
+                  type="button"
+                  className="link-button"
+                  aria-expanded={checking}
+                  aria-controls="course-updates"
+                  onClick={() => setChecking((v) => !v)}
                 >
-                  {nextStep.step === 1
-                    ? "Start step 1"
-                    : `Continue with step ${String(nextStep.step)}`}
-                  <ArrowRightIcon />
-                </Link>
-              )}
-              <Link to={routes.projectOf(course.content_id)}>See all steps and your files</Link>
-            </p>
-          </section>
-        )}
-        {goal.data?.outcome && goal.data.skills.length > 0 && (
-          <section className="card goal-card" aria-labelledby="goal-title">
-            <p className="goal-lead" id="goal-title">
-              By the end, you will be able to
-            </p>
-            <p className="goal-text">{goal.data.outcome}</p>
-            <p className="muted">
-              {goal.data.skills_can_do} of {goal.data.skills.length} skills you can do so far.{" "}
-              <Link to={routes.skills}>See my skills</Link>
-            </p>
-          </section>
-        )}
-        {path.data?.placement.offered && (
-          <PlacementOffer count={path.data.placement.question_count} />
-        )}
-        {path.data?.placement.placed_module_title && (
-          <p className="muted placement-note">
-            Your placement test started you at {path.data.placement.placed_module_title}.
-          </p>
-        )}
-        <h2 className="section-title">{building ? "Milestones" : "Your path"}</h2>
-        <p className="muted path-intro">
-          Each level is one short task. Finish every level in a module, then take its checkpoint
-          test. <Link to={routes.help}>How it works</Link>
-        </p>
-        {path.isPending && <p role="status">Loading your path…</p>}
-        {path.isError && (
-          <p role="alert">
-            Your path could not be loaded: {describeError(path.error)}{" "}
-            <Button variant="ghost" onClick={() => void path.refetch()}>
-              Try again
-            </Button>
-          </p>
-        )}
-        {path.data && (
-          <ol className="module-list path-list">
-            {path.data.modules.map((m, i) => (
-              <Stage
-                key={m.module_id}
-                module={m}
-                summary={modules.find((x) => x.id === m.module_id)}
-                progress={byId.get(m.module_id)}
-                index={i}
-                titles={titles}
-                unit={building ? "Milestone" : "Module"}
-              />
-            ))}
-          </ol>
-        )}
+                  Check for updates
+                </button>
+              </div>
+
+              <div id="course-updates">
+                {checking && (
+                  <div className="course-updates">
+                    <ContentUpdates course={course} services={updates} autoCheck />
+                    <Button variant="ghost" onClick={() => setChecking(false)}>
+                      Close
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </section>
+          </aside>
+        </div>
       </div>
     </div>
   );

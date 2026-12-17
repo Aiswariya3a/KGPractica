@@ -391,3 +391,21 @@ describe("Submissions", () => {
     });
   });
 });
+
+it("stops polling after cancelling device sign-in and offers browser recovery", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const poll = vi
+    .fn<GitHubServices["poll"]>()
+    .mockResolvedValue({ status: "pending", interval: 5 });
+  setup(services({ poll, openUrl: () => Promise.reject(new Error("unavailable")) }));
+  await userEvent.click(await screen.findByRole("button", { name: "Connect GitHub" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Open GitHub" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("https://github.com/login/device");
+  await userEvent.click(screen.getByRole("button", { name: "Cancel sign-in" }));
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(6000);
+  });
+  expect(poll).not.toHaveBeenCalled();
+  expect(screen.queryByText("ABCD-1234")).toBeNull();
+  expect(screen.getByRole("button", { name: "Connect GitHub" })).toBeInTheDocument();
+});

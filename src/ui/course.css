@@ -1,0 +1,240 @@
+.course-overview .course-banner {
+  background: var(--color-surface);
+}
+.course-overview .course-banner-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+  padding-block: 1.45rem;
+}
+.course-overview .course-heading {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.course-heading .breadcrumbs {
+  margin: 0 0 0.55rem;
+  font-size: 0.85rem;
+}
+.course-overview .course-heading h1 {
+  font-size: clamp(1.7rem, 2.65vw, 2.35rem);
+  margin: 0;
+}
+.course-overview .course-description {
+  margin: 0.4rem 0 0;
+  font-size: 0.97rem;
+}
+.course-overview .course-facts {
+  margin: 0.8rem 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.88rem;
+}
+.course-overview .banner-progress {
+  display: grid;
+  flex: 0 0 15rem;
+  gap: 0.45rem;
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
+}
+.course-overview .banner-progress .progress {
+  min-width: 0;
+  margin: 0;
+}
+.course-overview > .page {
+  padding-top: 1.5rem;
+}
+.course-overview .atlas {
+  grid-template-columns: 1fr 1fr;
+  margin-bottom: 1.85rem;
+}
+.course-overview .atlas-info {
+  padding: 1.55rem 2rem;
+  align-self: center;
+}
+.course-overview .atlas-title {
+  font-size: 1.65rem;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.course-overview .atlas-info p {
+  margin: 0 0 1rem;
+  font-size: 0.95rem;
+}
+.course-overview .atlas-board {
+  padding: 1rem;
+  gap: 0.25rem;
+}
+.course-overview .terrain {
+  min-height: 119px;
+}
+.course-overview .terrain button {
+  max-width: 93px;
+}
+.course-overview .atlas-tools {
+  gap: 1rem;
+  color: #edeafa;
+}
+.atlas-tools .return-current {
+  width: auto;
+  border-radius: 2rem;
+  padding-inline: 1rem;
+}
+.atlas-actions {
+  display: flex;
+  gap: 1.15rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.atlas-actions a:not(.btn) {
+  color: white;
+  font-size: 0.94rem;
+}
+.course-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(17rem, 30%);
+  align-items: start;
+  gap: clamp(1.25rem, 2.5vw, 2.25rem);
+}
+.course-columns .section-title {
+  margin: 0;
+  font-size: 1.45rem;
+}
+.course-columns .path-intro {
+  margin: 0.3rem 0 1.15rem;
+  font-size: 0.95rem;
+}
+.course-columns .stage {
+  padding: 1.25rem 1.5rem;
+  border-radius: 16px;
+  box-shadow: none;
+}
+.course-columns .stage + .stage::before {
+  left: calc(1.5rem + 21px);
+}
+.course-columns .stage:not(.is-folded) {
+  border-color: var(--color-border-strong);
+}
+.course-columns .stage h3 {
+  font-size: 1.17rem;
+}
+.course-columns .stage-links {
+  margin-block: 1rem 0.75rem;
+}
+.stage-links .lesson-first {
+  padding: 0.6rem 0.95rem;
+  border-radius: 9px;
+  background: var(--color-primary-soft);
+  color: var(--color-accent);
+  text-decoration: none;
+}
+.stage-links .lesson-first:hover {
+  text-decoration: underline;
+}
+.practice-label {
+  font-size: 0.83rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  margin: 1rem 0 0 calc(44px + var(--space-4));
+}
+.course-columns .stage .level-track {
+  margin-top: 0.55rem;
+  flex-wrap: wrap;
+}
+.course-details {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.course-details > .card {
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  box-shadow: none;
+  padding: 1.3rem;
+  font-size: 0.94rem;
+}
+.course-details .btn {
+  white-space: normal;
+  text-align: center;
+}
+.course-details .goal-text,
+.course-details .goal-heading,
+.course-details .placement-offer h2 {
+  font-size: 1.1rem;
+  line-height: 1.4;
+}
+.course-details .goal-lead {
+  font-size: 0.9rem;
+}
+.course-details .course-version {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+}
+.course-details .course-updates {
+  margin: 1rem 0 0;
+}
+.course-details .course-updates .card {
+  padding: 0.75rem;
+  box-shadow: none;
+}
+@media (max-width: 960px) {
+  .course-columns {
+    grid-template-columns: 1fr;
+  }
+  .course-overview .course-banner-inner {
+    display: block;
+  }
+  .course-overview .banner-progress {
+    margin-top: 1rem;
+  }
+  .course-overview .atlas {
+    grid-template-columns: 1fr;
+  }
+  .course-overview .atlas-info {
+    padding: 1.35rem;
+  }
+  .course-overview .atlas-board {
+    padding: 0.55rem 1rem 1rem;
+  }
+}
+@media (max-width: 620px) {
+  .course-columns .stage {
+    padding: 1rem;
+  }
+  .course-columns
+    .stage
+    :is(
+      .practice-label,
+      .level-track,
+      .stage-links,
+      .module-description,
+      .module-prereq,
+      .objectives
+    ) {
+    margin-left: 0;
+  }
+  .course-columns .stage + .stage::before {
+    left: calc(1rem + 21px);
+  }
+}
+
+.course-overview .is-new .level-pip.is-current:not(:hover) {
+  width: 40px;
+  height: 40px;
+  background: var(--color-surface);
+  color: var(--color-accent);
+  border-color: var(--color-border-strong);
+  box-shadow: none;
+}
+.course-overview .lesson-first {
+  font-size: 1rem;
+}
+.course-overview .course-facts li {
+  white-space: normal;
+}
+.course-overview .stage-head .module-meta {
+  flex-wrap: wrap;
+}

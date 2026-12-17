@@ -91,6 +91,7 @@ export const COMMAND_NAMES = [
   "install_course_packages",
   "get_assessment",
   "record_focus",
+  "set_checkpoint_lock",
   "archive_course",
   "start_assessment",
   "save_assessment_answer",
@@ -593,4 +594,8 @@ export function archiveCourse(contentId: string) {
 }
 export function recordFocus(contentId: string, moduleId: string, sessionId: number, event: string) {
   return call<boolean>("record_focus", { contentId, moduleId, sessionId, event });
+}
+/** Full screen, on top and not minimisable while a checkpoint is open (ADR-0030). */
+export function setCheckpointLock(locked: boolean) {
+  return call<boolean>("set_checkpoint_lock", { locked });
 }

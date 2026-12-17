@@ -1,15 +1,40 @@
 import { useEffect, useState } from "react";
-import { recordFocus } from "../../ipc/commands";
+import { recordFocus, setCheckpointLock } from "../../ipc/commands";
+
+/** How the checkpoint window is held: full screen and on top, or not available here. */
+export type LockState = "locking" | "locked" | "unavailable";
+
+/** How long a lost focus must last before it counts, so the switch to full screen doesn't. */
+export const AWAY_GRACE_MS = 250;
+const REPEAT_MS = 800;
+
+/**
+ * Proctored checkpoint mode (ADR-0030). While an attempt is open, the window goes full screen,
+ * stays on top and can't be minimised. The app bar and links out are hidden. Copy, paste,
+ * drag-and-drop, the context menu, and reload, print, save and developer-tool shortcuts are
+ * blocked. Switching away hides the question.
+ *
+ * This deters casual cheating; it cannot prevent it (AGENTS invariant 7). Alt+Tab, the Windows key
+ * and other devices still work. Leaving is observed and sealed for the trainer, never punished
+ * here (ADR-0014).
+ */
 export function useFocusGuard(contentId: string, moduleId: string, id: number) {
-  const [away, setAway] = useState(false),
-    [count, setCount] = useState(0),
-    [message, setMessage] = useState(""),
-    [mode, setMode] = useState("Checking review status");
+  const [away, setAway] = useState(false);
+  const [count, setCount] = useState(0);
+  const [message, setMessage] = useState("");
+  const [mode, setMode] = useState("Checking review status");
+  const [lock, setLock] = useState<LockState>("locking");
+
   useEffect(() => {
-    let outside = false,
-      live = true,
-      failed = false,
-      last = -Infinity;
+    let outside = false;
+    let live = true;
+    let failed = false;
+    let lockReported = false;
+    let last = -Infinity;
+    let pending: ReturnType<typeof setTimeout> | undefined;
+    const root = document.documentElement;
+    root.dataset.checkpoint = "locked";
+
     function report(action: string) {
       void recordFocus(contentId, moduleId, id, action)
         .then((ok) => {
@@ -20,6 +45,29 @@ export function useFocusGuard(contentId: string, moduleId: string, id: number) {
           if (live) setMode("Review log unavailable");
         });
     }
+
+    /** Full screen and on top; again after every return, in case the learner left full screen. */
+    function holdWindow() {
+      setCheckpointLock(true).then(
+        (full) => {
+          if (!live) return;
+          setLock(full ? "locked" : "unavailable");
+          if (!full && !lockReported) {
+            lockReported = true;
+            report("lock_unavailable");
+          }
+        },
+        () => {
+          if (!live) return;
+          setLock("unavailable");
+          if (!lockReported) {
+            lockReported = true;
+            report("lock_unavailable");
+          }
+        },
+      );
+    }
+
     function change(next: boolean) {
       if (outside === next) return;
       outside = next;
@@ -27,33 +75,81 @@ export function useFocusGuard(contentId: string, moduleId: string, id: number) {
       if (next) setCount((n) => n + 1);
       setMessage(next ? "" : "· Welcome back");
       report(next ? "away" : "returned");
+      if (!next) holdWindow();
     }
-    const blur = () => change(true),
-      focus = () => change(document.hidden),
-      visibility = () => change(document.hidden || !document.hasFocus());
+    const isAway = () => document.hidden || !document.hasFocus();
+    /** Counts a lost focus only if it lasts, so the move to full screen isn't an interruption. */
+    function checkSoon() {
+      clearTimeout(pending);
+      pending = setTimeout(() => change(isAway()), AWAY_GRACE_MS);
+    }
+    const blur = () => checkSoon();
+    const focus = () => {
+      clearTimeout(pending);
+      change(isAway());
+    };
+    const visibility = () => (document.hidden ? change(true) : checkSoon());
+
+    function blocked(action: "clipboard" | "drop" | "shortcut", text: string) {
+      if (performance.now() - last < REPEAT_MS) return;
+      last = performance.now();
+      setMessage("· " + text);
+      setCount((n) => n + 1);
+      report(action);
+    }
     function block(e: Event) {
       e.preventDefault();
       e.stopImmediatePropagation();
-      if (performance.now() - last < 800) return;
-      last = performance.now();
-      setMessage("· Transfer blocked");
-      setCount((n) => n + 1);
-      report(e.type === "drop" ? "drop" : "clipboard");
+      blocked(e.type === "drop" ? "drop" : "clipboard", "Transfer blocked");
     }
-    const events = ["copy", "cut", "paste", "drop"];
+    function key(e: KeyboardEvent) {
+      if (!blockedShortcut(e)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      blocked("shortcut", "Shortcut blocked");
+    }
+    const menu = (e: Event) => e.preventDefault();
+    const dragover = (e: Event) => e.preventDefault();
+
+    const transfers = ["copy", "cut", "paste", "drop"];
     report("entered");
+    holdWindow();
     window.addEventListener("blur", blur);
     window.addEventListener("focus", focus);
     document.addEventListener("visibilitychange", visibility);
-    events.forEach((key) => window.addEventListener(key, block, true));
+    window.addEventListener("keydown", key, true);
+    window.addEventListener("contextmenu", menu, true);
+    window.addEventListener("dragover", dragover, true);
+    transfers.forEach((t) => window.addEventListener(t, block, true));
     return () => {
       live = false;
+      clearTimeout(pending);
+      delete root.dataset.checkpoint;
+      void setCheckpointLock(false).catch(() => undefined);
       report("leaving");
       window.removeEventListener("blur", blur);
       window.removeEventListener("focus", focus);
       document.removeEventListener("visibilitychange", visibility);
-      events.forEach((key) => window.removeEventListener(key, block, true));
+      window.removeEventListener("keydown", key, true);
+      window.removeEventListener("contextmenu", menu, true);
+      window.removeEventListener("dragover", dragover, true);
+      transfers.forEach((t) => window.removeEventListener(t, block, true));
     };
   }, [contentId, moduleId, id]);
-  return { away, count, message, mode };
+  return { away, count, message, mode, lock };
+}
+
+/**
+ * Shortcuts that would reload the page (and reset what is on screen), print or save it, or open
+ * developer tools. Typing, Tab, arrows and Escape (which closes dialogs) are never blocked.
+ */
+export function blockedShortcut(
+  e: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "shiftKey">,
+) {
+  const k = e.key.toLowerCase();
+  if (k === "f5" || k === "f11" || k === "f12") return true;
+  const mod = e.ctrlKey || e.metaKey;
+  if (!mod) return false;
+  if (["r", "p", "s", "u"].includes(k)) return true;
+  return e.shiftKey && ["i", "j", "c"].includes(k);
 }

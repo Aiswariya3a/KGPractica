@@ -34,6 +34,7 @@ const APP_COMMANDS: &[&str] = &[
     "install_course_packages",
     "get_assessment",
     "record_focus",
+    "set_checkpoint_lock",
     "archive_course",
     "start_assessment",
     "save_assessment_answer",

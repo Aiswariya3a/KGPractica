@@ -136,3 +136,48 @@ describe("My skills (ADR-0020)", () => {
     expect(await screen.findByText("This course hasn't listed its skills yet")).toBeInTheDocument();
   });
 });
+
+it("bounds long lists and searches all pages, including secondary modules", async () => {
+  const skills: CourseOutcome["skills"] = Array.from({ length: 1000 }, (_, i) => ({
+    id: "s" + i,
+    title: "Skill " + i,
+    state: i % 2 ? "practising" : "can_do",
+    modules: [{ module_id: "main", title: "Main", done: false }],
+  }));
+  skills[999]?.modules.push({ module_id: "extra", title: "Extension", done: false });
+  const checkpoints = Array.from({ length: 100 }, (_, i) => ({
+    module_id: "module-" + i,
+    title: "Unit " + i,
+    passed: i % 2 === 0,
+    best_percent: i % 2 === 0 ? 85 : null,
+    needed_percent: 70,
+  }));
+  mockCommands({ get_course_outcome: () => outcome({ skills, skills_can_do: 500, checkpoints }) });
+  const { container } = show();
+  const input = await screen.findByRole("searchbox", { name: "Search skills" });
+  expect(container.querySelectorAll("li.skill")).toHaveLength(10);
+  expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(7);
+  const nav = screen.getByRole("navigation", { name: "Skill pages" });
+  await userEvent.click(within(nav).getByRole("button", { name: "Next" }));
+  expect(screen.getByRole("link", { name: "Skill 10" })).toBeInTheDocument();
+  await userEvent.type(input, "Extension");
+  expect(container.querySelectorAll("li.skill")).toHaveLength(1);
+  expect(screen.getByRole("link", { name: "Skill 999" })).toHaveAttribute("href", "/learn/main");
+  await userEvent.clear(input);
+  await userEvent.selectOptions(
+    screen.getByRole("combobox", { name: "Filter by module" }),
+    "extra",
+  );
+  expect(container.querySelectorAll("li.skill")).toHaveLength(1);
+  await userEvent.click(screen.getByRole("button", { name: "Can do 0" }));
+  expect(screen.getByText("No skills match these filters.")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+  expect(container.querySelectorAll("li.skill")).toHaveLength(10);
+  await userEvent.click(screen.getByRole("checkbox", { name: "Still to pass" }));
+  await userEvent.type(screen.getByRole("searchbox", { name: "Search checkpoints" }), "unit 99");
+  expect(screen.getByRole("link", { name: "Unit 99" })).toHaveAttribute(
+    "href",
+    "/learn/module-99/quiz",
+  );
+  expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(2);
+});

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { describeError } from "../../app/errors";
@@ -8,7 +8,8 @@ import type { CourseOutcome } from "../../ipc/bindings/CourseOutcome";
 import type { SkillProgress } from "../../ipc/bindings/SkillProgress";
 import type { SkillState } from "../../ipc/bindings/SkillState";
 import { getCourseOutcome } from "../../ipc/commands";
-import { ProgressBar } from "../../ui/components/ProgressBar";
+import { Button } from "../../ui/components/Button";
+import { ArrowRightIcon, ChevronDownIcon } from "../../ui/icons";
 import { StatusBadge, type Tone } from "../../ui/components/StatusBadge";
 import { StateView } from "../../ui/components/StateView";
 
@@ -36,13 +37,17 @@ export function SkillsScreen({ contentId }: { contentId: string }) {
   if (outcome.isPending) return <StateView kind="loading" title="Loading your skills…" />;
   if (outcome.isError) {
     return (
-      <StateView kind="error" title="Your skills could not be loaded">
+      <StateView
+        kind="error"
+        title="Your skills could not be loaded"
+        actions={<Button onClick={() => void outcome.refetch()}>Try again</Button>}
+      >
         <p>{describeError(outcome.error)}</p>
       </StateView>
     );
   }
   const o = outcome.data;
-  if (!o.outcome || o.skills.length === 0) {
+  if (o.skills.length === 0) {
     return (
       <>
         <h1>My skills</h1>
@@ -52,29 +57,68 @@ export function SkillsScreen({ contentId }: { contentId: string }) {
             each module teaches.
           </p>
         </StateView>
+        {o.checkpoints.length > 0 && (
+          <div className="skills-columns">
+            <Checkpoints items={o.checkpoints} />
+          </div>
+        )}
       </>
     );
   }
-  const total = o.skills.length;
-  return (
-    <>
-      <h1>My skills</h1>
-      <section className="card goal-card" aria-labelledby="goal-title">
-        <p className="goal-lead" id="goal-title">
-          Your goal in {o.title}
-        </p>
-        <p className="goal-text">{o.outcome}</p>
-        <ProgressBar
-          label="Skills you can do"
-          percent={(100 * o.skills_can_do) / total}
-          text={`${o.skills_can_do} of ${total} skills you can do`}
-        />
-        <p className="muted">
-          A skill becomes <strong>Can do</strong> when you pass the checkpoint of every module that
-          teaches it.
-        </p>
-      </section>
+  return <SkillsDashboard key={contentId} o={o} />;
+}
 
+function SkillsDashboard({ o }: { o: CourseOutcome }) {
+  const total = o.skills.length;
+  const percent = total ? Math.floor((100 * o.skills_can_do) / total) : 0;
+  const focus = useMemo(
+    () =>
+      o.skills.find((s) => s.state === "practising" && s.modules.some((m) => !m.done)) ??
+      o.skills.find((s) => s.state === "not_started" && s.modules.length),
+    [o.skills],
+  );
+  const lesson = focus?.modules.find((m) => !m.done) ?? focus?.modules[0];
+  return (
+    <div className="skills-page">
+      <header className="skills-heading">
+        <h1>My skills</h1>
+        <Link to={routes.course}>
+          {o.title} <ArrowRightIcon />
+        </Link>
+      </header>
+      {total > 0 && (
+        <section className="skill-overview" aria-label="Course skills">
+          <div
+            className="skill-gauge"
+            role="progressbar"
+            aria-label="Skills you can do"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={percent}
+          >
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+              <circle cx="50" cy="50" r="43" />
+              <circle cx="50" cy="50" r="43" pathLength="100" strokeDasharray={percent + " 100"} />
+            </svg>
+            <strong>{percent}%</strong>
+          </div>
+          <div className="skill-goal">
+            <h2>
+              {o.skills_can_do} of {total} {total === 1 ? "skill" : "skills"} you can do
+            </h2>
+            {o.outcome && <p>{o.outcome}</p>}
+          </div>
+          {focus && lesson && !o.course_complete && (
+            <div className="skill-focus">
+              <span>{focus.state === "practising" ? "Keep practising" : "Explore a lesson"}</span>
+              <strong>{focus.title}</strong>
+              <Link to={routes.lesson(lesson.module_id)}>
+                {lesson.title} <ArrowRightIcon />
+              </Link>
+            </div>
+          )}
+        </section>
+      )}
       {o.course_complete && (
         <section className="card complete-card" aria-labelledby="complete-title">
           <h2 id="complete-title">You finished {o.title}</h2>
@@ -106,49 +150,13 @@ export function SkillsScreen({ contentId }: { contentId: string }) {
         </section>
       )}
 
-      <SkillList skills={o.skills} />
-
-      {o.checkpoints.length > 0 && (
-        <section aria-labelledby="checkpoints-title">
-          <h2 id="checkpoints-title" className="section-title">
-            Checkpoints
-          </h2>
-          <div className="table-wrap">
-            <table className="checkpoint-table">
-              <thead>
-                <tr>
-                  <th scope="col">Module</th>
-                  <th scope="col">Best score</th>
-                  <th scope="col">Needed</th>
-                  <th scope="col">Result</th>
-                </tr>
-              </thead>
-              <tbody>
-                {o.checkpoints.map((c) => (
-                  <tr key={c.module_id}>
-                    <th scope="row">
-                      <Link to={routes.quiz(c.module_id)}>{c.title}</Link>
-                    </th>
-                    <td>{c.best_percent === null ? "Not taken" : `${c.best_percent}%`}</td>
-                    <td>{c.needed_percent}%</td>
-                    <td>
-                      {c.passed ? (
-                        <StatusBadge tone="success">Passed</StatusBadge>
-                      ) : (
-                        <StatusBadge tone="neutral">Not yet</StatusBadge>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
-    </>
+      <div className="skills-columns">
+        {total > 0 && <SkillList skills={o.skills} />}
+        {o.checkpoints.length > 0 && <Checkpoints items={o.checkpoints} />}
+      </div>
+    </div>
   );
 }
-
 type Filter = "all" | SkillProgress["state"];
 
 const FILTERS: { key: Filter; label: string }[] = [
@@ -158,29 +166,141 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "not_started", label: "Not started" },
 ];
 
-/**
- * Skills grouped by the module that first teaches them, with a filter, so a course with hundreds
- * of skills stays readable. Small courses open every group.
- */
+function Pager({
+  page,
+  pages,
+  onPage,
+  name,
+}: {
+  page: number;
+  pages: number;
+  onPage: (page: number) => void;
+  name: string;
+}) {
+  if (pages < 2) return null;
+  return (
+    <nav className="skills-pager" aria-label={name + " pages"}>
+      <Button disabled={page === 0} onClick={() => onPage(page - 1)}>
+        Previous
+      </Button>
+      <span role="status">
+        {page + 1} of {pages}
+      </span>
+      <Button disabled={page === pages - 1} onClick={() => onPage(page + 1)}>
+        Next
+      </Button>
+    </nav>
+  );
+}
+
+const perPage = 10;
 function SkillList({ skills }: { skills: SkillProgress[] }) {
   const [filter, setFilter] = useState<Filter>("all");
-  const groups = new Map<string, { title: string; skills: SkillProgress[] }>();
-  for (const s of skills) {
-    const first = s.modules[0];
-    const key = first?.module_id ?? "";
-    const group = groups.get(key) ?? { title: first?.title ?? "Other skills", skills: [] };
-    group.skills.push(s);
-    groups.set(key, group);
+  const [moduleId, setModuleId] = useState("");
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(0);
+  const start = useRef<HTMLHeadingElement>(null);
+  const { modules, rows } = useMemo(() => {
+    const modules = new Map<string, string>();
+    const groups = new Map<string, { title: string; skills: SkillProgress[]; passed: number }>();
+    for (const skill of skills) {
+      for (const m of skill.modules) modules.set(m.module_id, m.title);
+      const first = skill.modules[0],
+        key = first?.module_id ?? "";
+      const group = groups.get(key) ?? {
+        title: first?.title ?? "Other skills",
+        skills: [],
+        passed: 0,
+      };
+      group.skills.push(skill);
+      if (skill.state === "can_do") group.passed++;
+      groups.set(key, group);
+    }
+    const rows = Array.from(groups, ([key, group]) =>
+      group.skills.map((skill) => ({
+        key,
+        group,
+        skill,
+        text: [skill.title, ...skill.modules.map((m) => m.title)].join(" ").toLowerCase(),
+      })),
+    ).flat();
+    return { modules, rows };
+  }, [skills]);
+  const term = query.trim().toLowerCase();
+  const { matches, counts } = useMemo(() => {
+    const counts = { all: 0, can_do: 0, practising: 0, not_started: 0 };
+    const matches = rows.filter(({ skill, text }) => {
+      if (moduleId && !skill.modules.some((m) => m.module_id === moduleId)) return false;
+      if (term && !text.includes(term)) return false;
+      counts.all++;
+      counts[skill.state]++;
+      return filter === "all" || skill.state === filter;
+    });
+    return { matches, counts };
+  }, [rows, filter, moduleId, term]);
+  const pages = Math.ceil(matches.length / perPage);
+  const current = Math.min(page, Math.max(0, pages - 1));
+  const visible = new Map<
+    string,
+    { title: string; passed: number; total: number; items: SkillProgress[] }
+  >();
+  for (const { key, group, skill } of matches.slice(current * perPage, (current + 1) * perPage)) {
+    const entry = visible.get(key) ?? {
+      title: group.title,
+      passed: group.passed,
+      total: group.skills.length,
+      items: [],
+    };
+    entry.items.push(skill);
+    visible.set(key, entry);
   }
-  const count = (f: Filter) =>
-    f === "all" ? skills.length : skills.filter((s) => s.state === f).length;
-  const openAll = skills.length <= 30;
-
+  function clear() {
+    setQuery("");
+    setModuleId("");
+    setFilter("all");
+    setPage(0);
+  }
   return (
-    <section aria-labelledby="skills-title">
-      <h2 id="skills-title" className="section-title">
-        Skills
-      </h2>
+    <section className="skill-directory" aria-labelledby="skills-title">
+      <header>
+        <h2 id="skills-title" tabIndex={-1} ref={start}>
+          Skills
+        </h2>
+        {(filter !== "all" || query || moduleId) && (
+          <button type="button" className="link-button" onClick={clear}>
+            Clear filters
+          </button>
+        )}
+      </header>
+      <div className="skill-search">
+        <input
+          type="search"
+          aria-label="Search skills"
+          placeholder="Search skills or modules"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setPage(0);
+          }}
+        />
+        {modules.size > 1 && (
+          <select
+            aria-label="Filter by module"
+            value={moduleId}
+            onChange={(e) => {
+              setModuleId(e.target.value);
+              setPage(0);
+            }}
+          >
+            <option value="">All modules</option>
+            {Array.from(modules, ([id, title]) => (
+              <option key={id} value={id}>
+                {title}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
       <div className="skill-filter" role="group" aria-label="Show skills">
         {FILTERS.map((f) => (
           <button
@@ -188,33 +308,39 @@ function SkillList({ skills }: { skills: SkillProgress[] }) {
             type="button"
             className="chip-button"
             aria-pressed={filter === f.key}
-            onClick={() => setFilter(f.key)}
+            onClick={() => {
+              setFilter(f.key);
+              setPage(0);
+            }}
           >
-            {f.label} <span className="muted">{count(f.key)}</span>
+            {f.label} <span>{counts[f.key]}</span>
           </button>
         ))}
       </div>
-      {[...groups.entries()].map(([key, g]) => {
-        const shown = g.skills.filter((s) => filter === "all" || s.state === filter);
-        if (shown.length === 0) return null;
-        const canDo = g.skills.filter((s) => s.state === "can_do").length;
-        return (
-          <details
-            key={key || "other"}
-            className="skill-group"
-            open={openAll || filter !== "all" || g.skills.some((s) => s.state === "practising")}
-          >
+      <p className="muted skills-explain">
+        Pass each checkpoint that covers a skill to earn <strong>Can do</strong>.
+      </p>
+      <div key={JSON.stringify([filter, moduleId, term, current])}>
+        {Array.from(visible, ([key, g]) => (
+          <details open key={key} className="skill-group">
             <summary>
+              <ChevronDownIcon />
               <span className="skill-group-title">{g.title}</span>
               <span className="muted">
-                {canDo} of {g.skills.length} can do
+                {g.passed} of {g.total} can do
               </span>
             </summary>
             <ul className="skill-list">
-              {shown.map((s) => (
-                <li key={s.id} className={`card skill skill-${s.state}`}>
+              {g.items.map((s) => (
+                <li key={s.id} className="skill">
                   <div className="skill-head">
-                    <p className="skill-title">{s.title}</p>
+                    <p className="skill-title">
+                      {s.modules[0] ? (
+                        <Link to={routes.lesson(s.modules[0].module_id)}>{s.title}</Link>
+                      ) : (
+                        s.title
+                      )}
+                    </p>
                     <StatusBadge tone={STATE[s.state].tone}>{STATE[s.state].label}</StatusBadge>
                   </div>
                   {s.modules.length > 1 && (
@@ -232,8 +358,117 @@ function SkillList({ skills }: { skills: SkillProgress[] }) {
               ))}
             </ul>
           </details>
-        );
-      })}
+        ))}
+      </div>
+      {!matches.length && <p role="status">No skills match these filters.</p>}
+      <Pager
+        page={current}
+        pages={pages}
+        name="Skill"
+        onPage={(n) => {
+          setPage(n);
+          start.current?.focus();
+          start.current?.scrollIntoView?.({ block: "start" });
+        }}
+      />
+    </section>
+  );
+}
+
+function Checkpoints({ items }: { items: CourseOutcome["checkpoints"] }) {
+  const [page, setPage] = useState(0);
+  const [pending, setPending] = useState(false);
+  const [query, setQuery] = useState("");
+  const start = useRef<HTMLHeadingElement>(null);
+  const term = query.trim().toLowerCase();
+  const matches = items.filter(
+    (c) => (!pending || !c.passed) && c.title.toLowerCase().includes(term),
+  );
+  const size = 6;
+  const pages = Math.ceil(matches.length / size);
+  const current = Math.min(page, Math.max(0, pages - 1));
+  const visible = matches.slice(current * size, (current + 1) * size);
+  return (
+    <section className="checkpoint-panel" aria-labelledby="checkpoints-title">
+      <header>
+        <h2 ref={start} tabIndex={-1} id="checkpoints-title">
+          Checkpoints
+        </h2>
+        <span className="muted">
+          {items.filter((c) => c.passed).length} / {items.length} passed
+        </span>
+      </header>
+      {items.length > size && (
+        <div className="checkpoint-search">
+          <input
+            type="search"
+            aria-label="Search checkpoints"
+            placeholder="Find a checkpoint"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPage(0);
+            }}
+          />
+          <label>
+            <input
+              type="checkbox"
+              checked={pending}
+              onChange={(e) => {
+                setPending(e.target.checked);
+                setPage(0);
+              }}
+            />{" "}
+            Still to pass
+          </label>
+        </div>
+      )}
+      {matches.length > 0 ? (
+        <div className="table-wrap">
+          <table className="checkpoint-table" aria-label="Checkpoint results">
+            <thead>
+              <tr>
+                <th scope="col">Module</th>
+                <th scope="col">Best</th>
+                <th scope="col">Needed</th>
+                <th scope="col">Result</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((c) => (
+                <tr key={c.module_id}>
+                  <th scope="row">
+                    <Link to={routes.quiz(c.module_id)}>{c.title}</Link>
+                  </th>
+                  <td>{c.best_percent === null ? "Not taken" : `${c.best_percent}%`}</td>
+                  <td>{c.needed_percent}%</td>
+                  <td>
+                    {c.passed ? (
+                      <StatusBadge tone="success">Passed</StatusBadge>
+                    ) : (
+                      <StatusBadge tone="neutral">Not yet</StatusBadge>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p role="status">
+          {pending && !term ? "All checkpoints passed." : "No matching checkpoints."}
+        </p>
+      )}
+      <Pager
+        page={current}
+        pages={pages}
+        name="Checkpoint"
+        onPage={(n) => {
+          setPage(n);
+          start.current?.focus();
+          start.current?.scrollIntoView?.({ block: "start" });
+        }}
+      />
     </section>
   );
 }

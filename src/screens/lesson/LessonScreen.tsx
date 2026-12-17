@@ -17,6 +17,7 @@ import { LessonMarkdown } from "../../markdown/LessonMarkdown";
 import { Button } from "../../ui/components/Button";
 import { StateView } from "../../ui/components/StateView";
 import { ArrowLeftIcon, ArrowRightIcon, ClockIcon, PencilIcon } from "../../ui/icons";
+import { useCourseProgress } from "../progress/useCourseProgress";
 import { duration } from "../progress/coursePercent";
 import { useOutline } from "./useOutline";
 
@@ -44,6 +45,8 @@ export function LessonScreen({ contentId }: { contentId: string }) {
   const { moduleId = "" } = useParams();
   const navigate = useNavigate();
   const outline = useOutline(contentId);
+  const progress = useCourseProgress(contentId);
+  const status = progress.data?.modules.find((m) => m.module_id === moduleId);
   const lesson = useQuery<Lesson, AppError>({
     queryKey: ["lesson", contentId, moduleId],
     queryFn: () => getLesson(contentId, moduleId),
@@ -182,22 +185,29 @@ export function LessonScreen({ contentId }: { contentId: string }) {
             <LessonMarkdown key={index} markdown={pages[index] ?? markdown} />
           </LessonContext.Provider>
         )}
-        {(current?.activity_count ?? 0) > 0 && (
-          <section className="practice-cta" aria-label="Levels">
-            <span className="practice-cta-icon">
-              <PencilIcon />
-            </span>
-            <div>
-              <h2 className="practice-cta-title">Practise it, one level at a time</h2>
-              <p className="muted">
-                Each level is one short task. Your answers are saved on this computer.
-              </p>
-            </div>
-            <Link className="btn btn-primary" to={routes.level(moduleId)}>
-              Go to the levels <ArrowRightIcon />
-            </Link>
-          </section>
-        )}
+        {(current?.activity_count ?? 0) > 0 &&
+          status?.unlocked !== false &&
+          (index < 0 || index === pages.length - 1) && (
+            <section className="practice-cta" aria-label="Levels">
+              <span className="practice-cta-icon">
+                <PencilIcon />
+              </span>
+              <div>
+                <h2 className="practice-cta-title">Ready to practise?</h2>
+                <p className="muted">
+                  Each level is one short task. Your answers are saved on this computer.
+                </p>
+              </div>
+              <Link className="btn btn-primary" to={routes.level(moduleId)}>
+                {status?.complete
+                  ? "Review levels"
+                  : status?.started
+                    ? "Continue practice"
+                    : "Start practice"}{" "}
+                <ArrowRightIcon />
+              </Link>
+            </section>
+          )}
         <nav className="lesson-pager" aria-label="Lessons">
           {previous ? (
             <Link

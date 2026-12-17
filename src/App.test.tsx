@@ -525,3 +525,68 @@ it("restores the last removed course without a second GitHub sign-in", async () 
   ).toBeInTheDocument();
   expect(calls).not.toContain("github_sign_in_start");
 });
+
+it("keeps a large library out of course setup and returns to Settings on cancel", async () => {
+  const courses = Array.from({ length: 100 }, (_, n) => course("class-" + n, "Workshop " + n));
+  mockCommands({
+    list_courses: () => ({ active: "class-0", courses, archived: [course()] }),
+    get_app_info: () => APP_INFO,
+    github_status: SIGNED_IN,
+    check_git: () => READY,
+  });
+  renderApp();
+  await userEvent.click(await screen.findByRole("link", { name: "Settings" }));
+  const search = await screen.findByRole("searchbox", { name: "Search courses" });
+  expect(screen.getAllByRole("button", { name: "Remove from library" })).toHaveLength(5);
+  await userEvent.type(search, "Workshop 99");
+  expect(screen.getByText("Workshop 99")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Add a course" }));
+  expect(await screen.findByLabelText("Course address")).toBeInTheDocument();
+  expect(screen.queryByText(/Workshop/)).toBeNull();
+  expect(screen.queryByText(/Removed courses/)).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(await screen.findByRole("heading", { name: "Settings" })).toBeInTheDocument();
+});
+it("opens GitHub registration before requesting a sign-in code", async () => {
+  let url = "";
+  const calls = mockCommands({
+    list_courses: () => ({ active: null, courses: [], archived: [] }),
+    get_app_info: () => APP_INFO,
+    github_status: () => ({ ...SIGNED_IN(), account: null }),
+    check_git: () => READY,
+    open_external_url: (args) => {
+      url = String(args.url);
+    },
+  });
+  renderApp();
+  await userEvent.click(await screen.findByRole("button", { name: /Create a GitHub account/ }));
+  expect(url).toBe("https://github.com/signup");
+  expect(calls).not.toContain("github_sign_in_start");
+  expect(screen.getByText(/Finish creating/)).toBeInTheDocument();
+});
+
+it("opens one settings section at a time", async () => {
+  mockCommands({
+    list_courses: () => ({ active: "python-basics", courses: [course()], archived: [] }),
+    get_app_info: () => APP_INFO,
+    check_git: () => READY,
+    github_status: SIGNED_IN,
+  });
+  renderApp();
+  await userEvent.click(await screen.findByRole("link", { name: "Settings" }));
+  const nav = await screen.findByRole("navigation", { name: "Settings sections" });
+  for (const [tab, title] of [
+    ["Profile & GitHub", "Your details"],
+    ["Appearance", "Display"],
+    ["Learning tools", "Accessibility"],
+    ["Data & updates", "Your data"],
+    ["Library", "Courses"],
+  ] as const) {
+    const button = within(nav).getByRole("button", { name: tab });
+    await userEvent.click(button);
+    expect(button).toHaveAttribute("aria-current", "page");
+    expect(await screen.findByRole("heading", { name: title })).toBeInTheDocument();
+    if (tab !== "Library")
+      expect(screen.queryByRole("button", { name: "Add a course" })).toBeNull();
+  }
+});
