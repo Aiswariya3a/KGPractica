@@ -325,10 +325,10 @@ fn recommend(
             }
         }
         for (i, candidate) in candidates.iter().enumerate() {
-            if let Some(history) = recent.get(&i) {
-                if let Some(reason) = history.reason() {
-                    add(candidate, reason, history.tries);
-                }
+            if let Some(history) = recent.get(&i)
+                && let Some(reason) = history.reason()
+            {
+                add(candidate, reason, history.tries);
             }
         }
         let representative = candidates
