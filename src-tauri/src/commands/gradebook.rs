@@ -7,7 +7,8 @@
 //! memory and is never stored, logged or exported by the app.
 //!
 //! Access: the signed-in account needs write, maintain or admin rights on the course repository
-//! (its creator, trainer collaborators and organization owners). Reading protected files also
+//! (its creator, trainer collaborators and organization owners), or a key on this device for one
+//! of the course's recipients (a co-trainer the course was shared with, ADR-0034). Reading protected files also
 //! needs a device key listed in the course's recipients: this device's teaching key or an
 //! imported one, such as the organization key (`teaching import-key`).
 use crate::{
@@ -253,7 +254,7 @@ fn network() -> AppError {
 fn denied() -> AppError {
     AppError::new(
         ErrorCode::VerificationFailed,
-        "Only the course's trainers and its organization owners can see its students. Ask the owner for write access to the course repository.",
+        "Only the course's trainers and its organization owners can see its students. Ask the course owner to share it with you (Teach → Share).",
     )
 }
 fn invalid(what: &str) -> AppError {
@@ -375,7 +376,14 @@ struct Course {
     modules: Vec<ModuleInfo>,
 }
 
-fn load_course(client: &Client<'_>, owner: &str, name: &str) -> AppResult<Course> {
+/// `has_key` says whether this device holds a key for one of the listed recipients: a co-trainer
+/// the course was shared with (ADR-0034) may read it without write access.
+fn load_course(
+    client: &Client<'_>,
+    owner: &str,
+    name: &str,
+    has_key: &dyn Fn(&[String]) -> bool,
+) -> AppResult<Course> {
     let data = client.graphql(COURSE, json!({"owner": owner, "repo": name}))?;
     let repo = &data["data"]["repository"];
     if repo.is_null() {
@@ -384,12 +392,10 @@ fn load_course(client: &Client<'_>, owner: &str, name: &str) -> AppResult<Course
             "That course repository was not found on GitHub.",
         ));
     }
-    if !matches!(
+    let writer = matches!(
         repo["viewerPermission"].as_str(),
         Some("ADMIN" | "MAINTAIN" | "WRITE")
-    ) {
-        return Err(denied());
-    }
+    );
     if repo["isFork"] != false {
         return Err(invalid("course repository"));
     }
@@ -422,7 +428,7 @@ fn load_course(client: &Client<'_>, owner: &str, name: &str) -> AppResult<Course
         .as_str()
         .and_then(|s| label(s, 180))
         .unwrap_or_else(|| name.to_owned());
-    let recipients = manifest["trainer_recipients"]
+    let recipients: Vec<String> = manifest["trainer_recipients"]
         .as_array()
         .map(|a| {
             a.iter()
@@ -432,6 +438,9 @@ fn load_course(client: &Client<'_>, owner: &str, name: &str) -> AppResult<Course
                 .collect()
         })
         .unwrap_or_default();
+    if !writer && (recipients.is_empty() || repo["isPrivate"] != false || !has_key(&recipients)) {
+        return Err(denied());
+    }
     let modules = load_modules(client, owner, name, &descriptor);
     Ok(Course {
         owner: owner.to_owned(),
@@ -714,7 +723,9 @@ fn gradebook(
     device: Option<Identity>,
 ) -> AppResult<Gradebook> {
     let (owner, name) = split_repo(repository).ok_or_else(|| invalid("course repository"))?;
-    let course = load_course(client, owner, name)?;
+    let course = load_course(client, owner, name, &|r| {
+        course_key(account, r, device.clone()).is_some()
+    })?;
     let key = course_key(account, &course.recipients, device);
     let mut incomplete = false;
     let mut forks: Vec<ForkData> = vec![];
@@ -857,7 +868,9 @@ fn student_detail_from(
 ) -> AppResult<StudentDetail> {
     let (owner, name) = split_repo(repository).ok_or_else(|| invalid("course repository"))?;
     let (fork_owner, fork_name) = split_repo(fork).ok_or_else(|| invalid("student fork"))?;
-    let course = load_course(client, owner, name)?;
+    let course = load_course(client, owner, name, &|r| {
+        course_key(account, r, device.clone()).is_some()
+    })?;
     let data = client.graphql(FORK, json!({"owner": fork_owner, "repo": fork_name}))?;
     let repo = &data["data"]["repository"];
     let parent = repo["parent"]["nameWithOwner"].as_str().unwrap_or_default();

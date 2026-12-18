@@ -1,11 +1,18 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { routes } from "../../app/routes";
 import type { AppError } from "../../ipc/bindings/AppError";
 import type { TeachingRecipient } from "../../ipc/bindings/TeachingRecipient";
 import type { TeachingView } from "../../ipc/bindings/TeachingView";
-import { githubSignInStart, syncTeaching, teachingRecipient } from "../../ipc/commands";
+import type { KeyPublication } from "../../ipc/bindings/KeyPublication";
+import {
+  githubSignInStart,
+  publishTeachingKey,
+  syncTeaching,
+  teachingKeyStatus,
+  teachingRecipient,
+} from "../../ipc/commands";
 import { StatusBadge } from "../../ui/components/StatusBadge";
 import { StateView } from "../../ui/components/StateView";
 import { GitHubConnect } from "../github/GitHubConnect";
@@ -36,6 +43,21 @@ export function TeachHome({ login, id }: { login: string; id: number }) {
     staleTime: 5 * 60_000,
     refetchOnWindowFocus: false,
   });
+  const client = useQueryClient();
+  const publication = useQuery<KeyPublication, AppError>({
+    queryKey: ["teach-key-published", id],
+    queryFn: teachingKeyStatus,
+    retry: false,
+    networkMode: "always",
+    staleTime: 10 * 60_000,
+    refetchOnWindowFocus: false,
+  });
+  const publish = useMutation<KeyPublication, AppError>({
+    mutationFn: publishTeachingKey,
+    onSuccess: (status) => client.setQueryData(["teach-key-published", id], status),
+  });
+  const [shared, setShared] = useState("");
+  const sharedCourse = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(shared.trim());
   const view = live.data;
   const recipient = key.data?.recipient ?? view?.recipient ?? null;
   const courses = (view?.courses ?? []).filter((c) =>
@@ -56,6 +78,12 @@ export function TeachHome({ login, id }: { login: string; id: number }) {
           recipient={recipient}
           pending={key.isPending}
           retry={() => void key.refetch()}
+          publication={{
+            status: publish.data ?? publication.data,
+            publishing: publish.isPending,
+            error: publish.error?.message ?? null,
+            publish: () => publish.mutate(),
+          }}
         />
       </div>
 
@@ -90,6 +118,27 @@ export function TeachHome({ login, id }: { login: string; id: number }) {
           {live.isFetching ? "Loading…" : "Refresh"}
         </button>
       </div>
+
+      <form
+        className="open-shared"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (sharedCourse) void navigate(routes.teachCourse(shared.trim(), org));
+        }}
+      >
+        <label htmlFor="open-shared">Open a course shared with you</label>
+        <input
+          id="open-shared"
+          value={shared}
+          onChange={(e) => setShared(e.target.value)}
+          placeholder="owner/course, e.g. SOI-AD/python-basics"
+          spellCheck={false}
+          autoComplete="off"
+        />
+        <button className="btn btn-secondary" type="submit" disabled={!sharedCourse}>
+          Open
+        </button>
+      </form>
 
       {live.isPending ? (
         <StateView kind="loading" title="Finding your courses on GitHub…" />

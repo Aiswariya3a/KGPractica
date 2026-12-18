@@ -13,9 +13,25 @@ Identify the learner, starting knowledge, target artifact, runtime, time budget 
 
 ## Write the repository
 
-For all SOI-AD courses, enable submission encryption by default. Identify the intended creator’s numeric GitHub ID from their signed-in account (for example, `gh api user --jq .id` when the authenticated user is the creator). Keep the first manifest commit linked to their GitHub account. Teach saves only the public recipient in a local authoring file. For a different device use the creator's verified public Teach recipient instead of their numeric ID. Do not choose an agent or collaborator’s identity by default. Never read, generate, request or publish a private key. For courses outside SOI-AD use their own trusted recipients. Do not add SOI-AD as a recipient.
+### Trainer recipients: automatic for the creator
 
-From the installed skill folder, after writing the manifest, run `node scripts/protect.mjs COURSE_ROOT CREATOR_ID_OR_PUBLIC_RECIPIENT` for SOI-AD. This fetches the published organization recipient, enables protection, preserves existing recipients, adds the creator and requires 0.5.0 or later. Verify existing recipients remain authorized before publication. Run `node scripts/protect.mjs COURSE_ROOT --check`. If the public configuration is unavailable or the creator key is missing, finish a local draft, identify the missing public configuration and block publication. Never fall back to plaintext or copy the helper into a student course.
+Every course gets the creator as a trainer recipient automatically, so checkpoint interruptions and protected work are readable from the first release. Enable submission encryption by default for SOI-AD courses.
+
+1. The creator opens KGPractica → Teach once while signed in to their GitHub account. Teach creates the device key and saves only its public recipient in a local authoring file.
+2. From the installed skill folder, after writing the manifest, run `node scripts/protect.mjs COURSE_ROOT`. With no further argument it identifies the creator from the signed-in GitHub CLI account (`gh api user`), adds their public Teach recipient, records them in `trainers.json`, enables `protect_submissions`, requires KGPractica 0.5.0 or later and, for SOI-AD, adds the published organization recipient. Preserve existing recipients.
+3. When the signed-in account is not the creator (for example an agent's or a collaborator's), pass the creator's numeric GitHub ID or their public Teach recipient instead: `node scripts/protect.mjs COURSE_ROOT CREATOR_ID_OR_PUBLIC_RECIPIENT`. Never choose an agent or collaborator's identity as the creator.
+4. If the organization key is not published yet, the script still protects the course for the creator and says so. Finish the draft and block an SOI-AD release until `node scripts/protect.mjs COURSE_ROOT --check` passes.
+
+Never read, generate, request or publish a private key. Only `age1…` public recipients go in a course. For courses outside SOI-AD use their own trusted recipients and do not add SOI-AD. Never fall back to plaintext or copy the helper into a student course.
+
+### Sharing with co-trainers
+
+Co-trainers who need to read students' work are added by GitHub username, like sharing a document:
+
+- After release, the owner uses KGPractica → Teach → open the course → **Share**, types the co-trainer's username and chooses **Share**. The app adds their key, updates `trainers.json`, raises the patch version and tags the release in one step (ADR-0034).
+- While authoring, run `node scripts/protect.mjs COURSE_ROOT --share LOGIN [LOGIN…]`, then raise `content_version` for the release.
+
+Either way the co-trainer must first open Teach and choose **Let course owners find me**, which publishes their public key to a public `kgpractica-keys` repository in their account. If a username has no published key, ask them to do that; do not accept a key pasted by someone else for them. At most ten keys are allowed in total. Access covers work students send after they update; removing someone does not take back what they could already read.
 
 Public SOI-AD originals are discovered automatically from the default branch. No course-specific Actions keys or workflows for submission collection are needed. Existing courses need a version bump and a new student submission to participate. Do not rewrite existing releases, history or submissions.
 

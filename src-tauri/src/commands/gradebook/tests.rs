@@ -233,10 +233,12 @@ fn open_courses_read_the_public_student_file() {
 }
 
 #[test]
-fn readers_without_write_access_are_refused() {
+#[allow(deprecated)]
+fn readers_without_write_access_or_a_course_key_are_refused() {
     for permission in ["READ", "TRIAGE", ""] {
-        let (f, key) = fake(permission, true);
-        let err = gradebook(&client(&f), 1, "College/dispatch", Some(key)).unwrap_err();
+        let (f, _) = fake(permission, true);
+        let other = Some(Identity::generate());
+        let err = gradebook(&client(&f), 1, "College/dispatch", other).unwrap_err();
         assert_eq!(err.code, ErrorCode::VerificationFailed);
         // Nothing beyond the course check was asked for.
         assert_eq!(f.graphql_calls.lock().unwrap().len(), 1);
@@ -346,4 +348,14 @@ fn without_the_key_the_log_is_counted_but_not_read() {
     .unwrap();
     assert!(!d.events_readable);
     assert!(d.events.is_empty());
+}
+
+#[test]
+fn a_co_trainer_with_a_course_key_reads_without_write_access() {
+    let (f, key) = fake("READ", true);
+    let book = gradebook(&client(&f), 1, "College/dispatch", Some(key)).unwrap();
+    assert_eq!(book.students[0].data, DataLevel::Full);
+    // An open course with no recipients still needs write access.
+    let (f, _) = fake("READ", false);
+    assert!(gradebook(&client(&f), 1, "College/dispatch", None).is_err());
 }

@@ -36,3 +36,32 @@ it("explains a failed copy and a locked password store", async () => {
   rerender(<PublicKey id={42} recipient={null} pending retry={retry} />);
   expect(screen.getByRole("status")).toHaveTextContent("Preparing your key…");
 });
+
+it("offers to let course owners find the trainer, then confirms it", async () => {
+  const publish = vi.fn();
+  const key = `age1${"q".repeat(58)}`;
+  const props = { id: 42, recipient: key, pending: false, retry: () => undefined };
+  const { rerender } = render(
+    <PublicKey
+      {...props}
+      publication={{ status: undefined, publishing: false, error: null, publish }}
+    />,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Let course owners find me" }));
+  expect(publish).toHaveBeenCalledOnce();
+  rerender(
+    <PublicKey
+      {...props}
+      publication={{
+        status: { login: "asha", published: true, url: "" },
+        publishing: false,
+        error: null,
+        publish,
+      }}
+    />,
+  );
+  expect(screen.getByText(/Course owners can find you as/)).toHaveTextContent("@asha");
+  expect(
+    screen.queryByRole("button", { name: "Let course owners find me" }),
+  ).not.toBeInTheDocument();
+});

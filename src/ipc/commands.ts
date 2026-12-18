@@ -4,6 +4,10 @@
 import type { TeachingView } from "./bindings/TeachingView";
 import type { TeachingRecipient } from "./bindings/TeachingRecipient";
 import type { Gradebook } from "./bindings/Gradebook";
+import type { KeyPublication } from "./bindings/KeyPublication";
+import type { TrainerLookup } from "./bindings/TrainerLookup";
+import type { CourseSharing } from "./bindings/CourseSharing";
+import type { SharingChange } from "./bindings/SharingChange";
 import type { StudentDetail } from "./bindings/StudentDetail";
 import type { CourseReport } from "./bindings/CourseReport";
 import type { LearningView } from "./bindings/LearningView";
@@ -96,6 +100,12 @@ export const COMMAND_NAMES = [
   "course_gradebook",
   "student_detail",
   "save_gradebook",
+  "teaching_key_status",
+  "publish_teaching_key",
+  "find_trainer",
+  "course_sharing",
+  "share_course",
+  "unshare_course",
   "get_level_card",
   "get_placement",
   "submit_placement",
@@ -638,6 +648,36 @@ export function courseGradebook(repository: string) {
 /** Everything one student has sent for a course (ADR-0033). */
 export function studentDetail(repository: string, fork: string) {
   return call<StudentDetail>("student_detail", { repository, fork });
+}
+
+/** Whether this device's public teaching key is published for course owners (ADR-0034). */
+export function teachingKeyStatus() {
+  return call<KeyPublication>("teaching_key_status");
+}
+
+/** Publishes this device's public teaching key to the trainer's kgpractica-keys on GitHub. */
+export function publishTeachingKey() {
+  return call<KeyPublication>("publish_teaching_key");
+}
+
+/** A co-trainer by GitHub username, with the public keys they published. */
+export function findTrainer(login: string) {
+  return call<TrainerLookup>("find_trainer", { login });
+}
+
+/** Who can read a course's student work. */
+export function courseSharing(repository: string) {
+  return call<CourseSharing>("course_sharing", { repository });
+}
+
+/** Shares a course's student work with a co-trainer; publishes a new course version. */
+export function shareCourse(repository: string, login: string) {
+  return call<SharingChange>("share_course", { repository, login });
+}
+
+/** Stops sharing new student work with a co-trainer; publishes a new course version. */
+export function unshareCourse(repository: string, login: string) {
+  return call<SharingChange>("unshare_course", { repository, login });
 }
 
 /** Saves an exported gradebook CSV to Downloads. */

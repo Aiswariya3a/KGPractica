@@ -60,7 +60,8 @@ pub fn not_connected() -> AppError {
 pub enum Method {
     Get,
     Post,
-    /// Only to rename the learner's own fork (ADR-0021).
+    /// To rename the learner's own fork (ADR-0021) and to move a branch to a new commit when a
+    /// trainer shares a course or publishes their teaching key (ADR-0034).
     Patch,
 }
 

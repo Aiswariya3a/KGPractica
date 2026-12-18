@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-teaching-key-status"
+description = "Enables the teaching_key_status command without any pre-configured scope."
+commands.allow = ["teaching_key_status"]
+
+[[permission]]
+identifier = "deny-teaching-key-status"
+description = "Denies the teaching_key_status command without any pre-configured scope."
+commands.deny = ["teaching_key_status"]

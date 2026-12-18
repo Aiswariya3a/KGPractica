@@ -39,6 +39,7 @@ not edited in substance; a later ADR supersedes them.
 | [0031](0031-learning-and-teaching-pilot.md) | Local practice suggestions and private teaching reports | Pilot |
 | [0032](0032-organization-analytics.md) | Organization analytics in GitHub Actions | Pilot |
 | [0033](0033-per-student-gradebook.md) | Per-student gradebook in Teach | Accepted |
+| [0034](0034-sharing-with-co-trainers.md) | Sharing a course with co-trainers by GitHub username | Accepted |
 
 ## Open questions
 

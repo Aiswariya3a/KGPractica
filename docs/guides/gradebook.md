@@ -26,6 +26,14 @@ The student page's **Checkpoint log** shows, for each checkpoint attempt, how of
 
 The app records these only when the course lists at least one key in `trainer_recipients`, because each record is encrypted for trainers (ADR-0012). It stores them in the student's copy as `submissions/integrity/000001.age` and onwards. Reading them needs one of those keys on your device. Each record names the one before it, so the page warns when records are missing or out of order. These records show what the app observed; a determined student can still use another device, so treat them as reasons to talk, not as proof.
 
+## Sharing with co-trainers
+
+Choose **Share** at the top of a course's gradebook. Type a co-trainer's GitHub username, choose **Find**, then **Share**. The app adds their key to the course and publishes a new patch version; students' work sent after they update is readable by the co-trainer. To stop sharing, choose **Remove** next to their name. They keep access to what they could already read.
+
+The co-trainer must first open Teach and choose **Let course owners find me**. This publishes their public key (never the private one) to a public `kgpractica-keys` page on their GitHub account. If they haven't, the dialog offers a message to copy and send them. Courses in another person's account open from **Open a course shared with you** on the Teach page. See [ADR-0034](../adr/0034-sharing-with-co-trainers.md).
+
+Sharing needs write access to the course on GitHub and is refused while the main branch has changes that are not released yet.
+
 ## When names and scores are hidden
 
 For a course that protects submissions, the app needs a key listed in the course's `trainer_recipients`. If yours is not there, the gradebook shows public progress only and says so. Add your public key to the course and publish a new version; students' next submissions are then readable. Work sent earlier stays readable only with the keys it was sent to. Organization owners can import the organization key once with `teaching import-key`.

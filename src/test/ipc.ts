@@ -14,6 +14,7 @@ const DEFAULTS: Record<string, Handler> = {
   }),
   github_status: () => ({ configured: true, persistent: true, account: null }),
   teaching_recipient: () => ({ github_id: 42, recipient: null }),
+  teaching_key_status: () => ({ login: "trainer", published: false, url: "" }),
   // Setup has recorded the learner's details unless a test says otherwise (ADR-0021).
   get_student_profile: () => ({
     profile: {

@@ -1,7 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { publish } from "./analytics.mjs";
-import { protect } from "../skills/create-kgpractica-course/scripts/protect.mjs";
+import {
+  coTrainer,
+  parseKeys,
+  protect,
+  recordTrainers,
+} from "../skills/create-kgpractica-course/scripts/protect.mjs";
 const key = "age1" + "a".repeat(58),
   trainer = "age1" + "c".repeat(58);
 const config = { format: "kgpractica-analytics-v1", recipient: key };
@@ -22,6 +27,41 @@ test("protect is idempotent, preserves recipients and refuses missing organizati
   assert.throws(() => protect(input, {}, trainer));
   assert.throws(() => protect(template, config, key));
   assert.equal(protect(input, config, null, true), input);
+});
+test("the creator is added even before the organization key is published", () => {
+  const draft = protect(template, null, trainer);
+  assert.deepEqual(draft.trainer_recipients, [trainer]);
+  assert.throws(
+    () => protect(draft, null, null, true),
+    "a release still needs the organization key",
+  );
+  const co = "age1" + "d".repeat(58);
+  const shared = protect(draft, config, trainer, false, [co]);
+  assert.deepEqual(shared.trainer_recipients, [key, trainer, co]);
+  assert.throws(() => protect(draft, config, trainer, false, ["AGE-SECRET-KEY-1"]));
+});
+test("co-trainers are found by username and recorded with their keys", async () => {
+  const co = "age1" + "d".repeat(58);
+  const get = async (path) =>
+    ({
+      "users/bala": { login: "Bala", id: 7, type: "User" },
+      "repos/Bala/kgpractica-keys": { owner: { id: 7 }, fork: false, private: false },
+      "repos/Bala/kgpractica-keys/contents/teaching.pub": {
+        encoding: "base64",
+        content: Buffer.from(`${co}\nnot a key\n${co}\n`).toString("base64"),
+      },
+      "users/org": { login: "org", id: 8, type: "Organization" },
+    })[path] ?? null;
+  assert.deepEqual(await coTrainer("bala", get), { login: "Bala", github_id: 7, recipients: [co] });
+  await assert.rejects(coTrainer("org", get));
+  await assert.rejects(coTrainer("nobody", get));
+  await assert.rejects(coTrainer("../x", get));
+  assert.deepEqual(parseKeys("x\n" + co), [co]);
+  const text = recordTrainers("", [{ login: "Bala", github_id: 7, recipients: [co] }], "T");
+  const again = recordTrainers(text, [{ login: "Bala", github_id: 7, recipients: [co] }], "U");
+  assert.deepEqual(JSON.parse(again).trainers, [
+    { login: "Bala", github_id: 7, recipients: [co], added_at: "T" },
+  ]);
 });
 test("only managed ciphertext reaches the new branch", async () => {
   const content = (value) => ({

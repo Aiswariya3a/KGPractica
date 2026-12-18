@@ -18,6 +18,7 @@ pub mod progress;
 pub mod runtimes;
 pub mod settings;
 pub mod setup;
+pub mod sharing;
 pub mod submissions;
 pub mod teaching;
 pub mod updates;
@@ -66,6 +67,12 @@ pub const REGISTERED_COMMANDS: &[&str] = &[
     "course_gradebook",
     "student_detail",
     "save_gradebook",
+    "teaching_key_status",
+    "publish_teaching_key",
+    "find_trainer",
+    "course_sharing",
+    "share_course",
+    "unshare_course",
     "get_level_card",
     "get_placement",
     "submit_placement",

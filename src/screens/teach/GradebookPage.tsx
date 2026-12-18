@@ -27,6 +27,8 @@ import {
   type StudentStatus,
 } from "./analytics";
 import { Select } from "../../ui/components/Select";
+import { ShareIcon } from "../../ui/icons";
+import { ShareDialog } from "./ShareDialog";
 
 type Tab = "students" | "modules" | "activities";
 type Filter = "all" | "attention" | "finished" | "not-started";
@@ -97,6 +99,7 @@ export function GradebookView({
   now: number;
 }) {
   const [tab, setTab] = useState<Tab>("students");
+  const [sharing, setSharing] = useState(false);
   const stats = useMemo(() => courseStats(book, now), [book, now]);
   const exportCsv = useMutation<SavedFile, AppError>({
     mutationFn: () =>
@@ -113,6 +116,9 @@ export function GradebookView({
           </p>
         </div>
         <div className="gradebook-actions">
+          <button className="btn btn-secondary btn-share" onClick={() => setSharing(true)}>
+            <ShareIcon /> Share
+          </button>
           <button className="btn btn-secondary" disabled={refreshing} onClick={refresh}>
             {refreshing ? "Refreshing…" : "Refresh"}
           </button>
@@ -125,6 +131,13 @@ export function GradebookView({
           </button>
         </div>
       </header>
+      {sharing && (
+        <ShareDialog
+          repository={book.repository}
+          title={book.title}
+          onClose={() => setSharing(false)}
+        />
+      )}
       <p role="status" className="export-status">
         {exportCsv.isSuccess
           ? `Saved ${exportCsv.data.file_name} in ${exportCsv.data.folder}.`

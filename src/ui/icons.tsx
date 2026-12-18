@@ -131,6 +131,12 @@ export const TeachIcon = () => (
     <path d="M7 8.5h6M7 11.5h4M12 16v4M8.5 20h7" />
   </Icon>
 );
+export const ShareIcon = () => (
+  <Icon>
+    <circle cx="9" cy="8" r="3.2" />
+    <path d="M3.5 19.5c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M17.5 8v6M14.5 11h6" />
+  </Icon>
+);
 export const CopyIcon = () => (
   <Icon>
     <rect x="8" y="8" width="12" height="12" rx="2" />

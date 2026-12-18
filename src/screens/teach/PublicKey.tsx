@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { KeyPublication } from "../../ipc/bindings/KeyPublication";
 
 /** The trainer's public key, shown as soon as they are signed in, with a copy button. */
 export function PublicKey({
@@ -7,12 +8,20 @@ export function PublicKey({
   pending,
   retry,
   copy = (text: string) => navigator.clipboard.writeText(text),
+  publication,
 }: {
   id: number;
   recipient: string | null;
   pending: boolean;
   retry: () => void;
   copy?: (text: string) => Promise<void>;
+  /** Whether course owners can find this key by GitHub username (ADR-0034). */
+  publication?: {
+    status: KeyPublication | undefined;
+    publishing: boolean;
+    error: string | null;
+    publish: () => void;
+  };
 }) {
   const [copied, setCopied] = useState<"idle" | "copied" | "failed">("idle");
   return (
@@ -35,9 +44,31 @@ export function PublicKey({
             </button>
           </div>
           <p className="muted">
-            Send it to your organization administrator, or add it to trainer_recipients in your
-            course, to read your students’ protected work. It is safe to share. GitHub ID {id}.
+            Course owners add it to share students’ work with you. It is safe to share. GitHub ID{" "}
+            {id}.
           </p>
+          {publication &&
+            (publication.status?.published ? (
+              <p className="find-me is-on">
+                ✓ Course owners can find you as <strong>@{publication.status.login}</strong> and
+                share courses with you.
+              </p>
+            ) : (
+              <div className="find-me">
+                <button
+                  className="btn btn-primary"
+                  disabled={publication.publishing}
+                  onClick={publication.publish}
+                >
+                  {publication.publishing ? "Publishing…" : "Let course owners find me"}
+                </button>
+                <span className="muted">
+                  Publishes this public key on your GitHub as kgpractica-keys, so owners can share a
+                  course with your username.
+                </span>
+                {publication.error && <span role="alert">{publication.error}</span>}
+              </div>
+            ))}
           <p role="status">
             {copied === "copied"
               ? "Copied."
