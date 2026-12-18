@@ -1,3 +1,4 @@
+import { PracticeInsights } from "./PracticeInsights";
 import { useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
@@ -57,6 +58,7 @@ export function SkillsScreen({ contentId }: { contentId: string }) {
             each module teaches.
           </p>
         </StateView>
+        <PracticeInsights contentId={contentId} />
         {o.checkpoints.length > 0 && (
           <div className="skills-columns">
             <Checkpoints items={o.checkpoints} />
@@ -119,6 +121,7 @@ function SkillsDashboard({ o }: { o: CourseOutcome }) {
           )}
         </section>
       )}
+      <PracticeInsights contentId={o.content_id} />
       {o.course_complete && (
         <section className="card complete-card" aria-labelledby="complete-title">
           <h2 id="complete-title">You finished {o.title}</h2>

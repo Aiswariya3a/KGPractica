@@ -14,6 +14,8 @@ every learner without a server. Learners never need to use Git themselves.
 - Product and interaction design: [DESIGN.md](DESIGN.md)
 - Decisions: [docs/adr/](docs/adr/README.md)
 
+For organization-wide protected reporting, see [one-time GitHub setup](docs/guides/organization-analytics.md) and the [trainer guide](docs/guides/teaching-pilot.md).
+
 ## Prerequisites
 
 - Node.js 22+ and npm

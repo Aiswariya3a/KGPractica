@@ -1,0 +1,32 @@
+name: Encrypted course analytics
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 */6 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kgpractica-course-analytics
+  cancel-in-progress: false
+
+jobs:
+  aggregate:
+    if: github.repository == 'SOI-AD/KGPractica' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: analytics
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Compile the isolated worker without any environment secrets
+        run: cargo build --locked -p kgpractica-analytics
+      - name: Publish the public recipient and encrypted aggregates
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          KGPRACTICA_AGE_PRIVATE_KEY: ${{ secrets.KGPRACTICA_AGE_PRIVATE_KEY }}
+          KGPRACTICA_AGE_PUBLIC_KEY: ${{ vars.KGPRACTICA_AGE_PUBLIC_KEY }}
+          KGPRACTICA_REPORT_RECIPIENTS: ${{ vars.KGPRACTICA_REPORT_RECIPIENTS }}
+        run: node scripts/analytics.mjs

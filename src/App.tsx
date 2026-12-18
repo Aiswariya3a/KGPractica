@@ -5,13 +5,14 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { DISPLAY_KEY, applyDisplay } from "./app/display";
-import { MemoryRouter, useNavigate } from "react-router";
+import { MemoryRouter, useNavigate, useLocation } from "react-router";
 import { describeError } from "./app/errors";
 import type { AppError } from "./ipc/bindings/AppError";
 import type { CourseList } from "./ipc/bindings/CourseList";
 import { getDisplaySettings, listCourses, selectCourse } from "./ipc/commands";
+import { routes } from "./app/routes";
 import { Shell } from "./screens/shell/Shell";
 import { CourseGate } from "./screens/welcome/FinishSetup";
 import { WelcomeScreen } from "./screens/welcome/WelcomeScreen";
@@ -20,7 +21,12 @@ import { StateView } from "./ui/components/StateView";
 
 const COURSES_KEY = ["courses"] as const;
 
+const TeachScreen = lazy(async () => ({
+  default: (await import("./screens/shell/TeachScreen")).TeachScreen,
+}));
+
 function Root() {
+  const location = useLocation();
   const navigate = useNavigate();
   const client = useQueryClient();
   const [adding, setAdding] = useState<"add" | "choose" | null>(null);
@@ -37,6 +43,12 @@ function Root() {
     },
   });
 
+  if (location.pathname === routes.teach)
+    return (
+      <Suspense fallback={<StateView kind="loading" title="Opening teaching workspace…" />}>
+        <TeachScreen />
+      </Suspense>
+    );
   if (courses.isPending) {
     return <StateView kind="loading" title="Opening KGPractica…" />;
   }

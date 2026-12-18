@@ -36,6 +36,8 @@ not edited in substance; a later ADR supersedes them.
 | [0028](0028-windows-and-linux-only.md) | Windows and Linux only; macOS is not supported | Accepted |
 | [0029](0029-animated-concept-scenes.md) | Animated concept scenes (`viz:scene@1`) | Accepted |
 | [0030](0030-checkpoint-and-submission-privacy.md) | Checkpoint review and protected submissions | Accepted |
+| [0031](0031-learning-and-teaching-pilot.md) | Local practice suggestions and private teaching reports | Pilot |
+| [0032](0032-organization-analytics.md) | Organization analytics in GitHub Actions | Pilot |
 
 ## Open questions
 

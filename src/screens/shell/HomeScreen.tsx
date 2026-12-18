@@ -1,3 +1,4 @@
+import { PracticeInsights } from "../progress/PracticeInsights";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router";
 import { describeError } from "../../app/errors";
@@ -171,6 +172,7 @@ export function HomeScreen({
       {progress.data && <IntegrityBanner flags={progress.data.integrity_flags} />}
 
       <ContinueCard course={course} />
+      <PracticeInsights key={course.content_id} contentId={course.content_id} compact />
 
       {progress.data && (
         <section aria-labelledby="progress-title">

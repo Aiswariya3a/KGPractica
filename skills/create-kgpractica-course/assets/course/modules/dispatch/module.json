@@ -13,6 +13,8 @@
   "prerequisites": ["zones"],
   "levels": [
     {
+      "primary_skill": "dispatch",
+      "practice_rating": 1150,
       "activity": "practice",
       "learn": "learn/brief.md",
       "story": {

@@ -1,6 +1,10 @@
 // Typed wrappers for every Tauri command. UI code calls these, never `invoke` directly.
 // The list must match REGISTERED_COMMANDS in src-tauri/src/commands/mod.rs (checked by a test).
 
+import type { TeachingView } from "./bindings/TeachingView";
+import type { TeachingRecipient } from "./bindings/TeachingRecipient";
+import type { CourseReport } from "./bindings/CourseReport";
+import type { LearningView } from "./bindings/LearningView";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type { AppError } from "./bindings/AppError";
 import type { AppInfo } from "./bindings/AppInfo";
@@ -83,6 +87,10 @@ export const COMMAND_NAMES = [
   "get_course_outcome",
   "get_project",
   "get_course_path",
+  "learning_view",
+  "teaching_reports",
+  "sync_teaching",
+  "teaching_recipient",
   "get_level_card",
   "get_placement",
   "submit_placement",
@@ -395,8 +403,8 @@ export function githubStatus(): Promise<GitHubStatus> {
 }
 
 /** Starts GitHub's device sign-in: the learner enters the code on github.com. */
-export function githubSignInStart(): Promise<DeviceStart> {
-  return call<DeviceStart>("github_sign_in_start");
+export function githubSignInStart(organizations = false): Promise<DeviceStart> {
+  return call<DeviceStart>("github_sign_in_start", { organizations });
 }
 
 export function githubSignInPoll(): Promise<SignInPoll> {
@@ -598,4 +606,21 @@ export function recordFocus(contentId: string, moduleId: string, sessionId: numb
 /** Full screen, on top and not minimisable while a checkpoint is open (ADR-0030). */
 export function setCheckpointLock(locked: boolean) {
   return call<boolean>("set_checkpoint_lock", { locked });
+}
+
+export function learningView(contentId: string, action: "read" | "enable" | "disable" | "reset") {
+  return call<LearningView>("learning_view", { contentId, action });
+}
+
+export function teachingReports(scope: string, all: boolean) {
+  return call<CourseReport[]>("teaching_reports", { scope, all });
+}
+
+export function syncTeaching(organization: string | null) {
+  return call<TeachingView>("sync_teaching", { organization });
+}
+
+/** Offline: the signed-in trainer's public recipient, without a GitHub sync. */
+export function teachingRecipient() {
+  return call<TeachingRecipient>("teaching_recipient");
 }

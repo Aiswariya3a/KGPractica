@@ -13,6 +13,8 @@
   "prerequisites": ["rates"],
   "levels": [
     {
+      "primary_skill": "zones",
+      "practice_rating": 1100,
       "activity": "practice",
       "learn": "learn/brief.md",
       "story": {

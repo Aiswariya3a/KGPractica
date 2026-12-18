@@ -13,6 +13,8 @@
   "prerequisites": ["batch"],
   "levels": [
     {
+      "primary_skill": "rates",
+      "practice_rating": 1050,
       "activity": "practice",
       "learn": "learn/brief.md",
       "story": {

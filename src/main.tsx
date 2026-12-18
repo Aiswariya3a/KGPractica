@@ -7,6 +7,7 @@ import "./ui/studio.css";
 import "./ui/setup.css";
 import "./ui/course.css";
 import "./ui/skills.css";
+import "./ui/learning.css";
 
 const rootElement = document.getElementById("root");
 if (!rootElement) {

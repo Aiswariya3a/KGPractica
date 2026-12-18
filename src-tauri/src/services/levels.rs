@@ -156,7 +156,7 @@ fn activity_title(data: &Value) -> Option<String> {
         .map(str::to_owned)
 }
 
-fn modules_in_order(model: &CourseModel) -> Vec<&Module> {
+pub(crate) fn modules_in_order(model: &CourseModel) -> Vec<&Module> {
     let mut modules: Vec<&Module> = model.modules.iter().collect();
     modules.sort_by_key(|m| m.descriptor.order);
     modules

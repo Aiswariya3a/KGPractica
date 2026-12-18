@@ -7,7 +7,9 @@ use crate::error::{AppError, AppResult, ErrorCode};
 pub mod activities;
 pub mod app;
 pub mod app_update;
+pub mod discovery;
 pub mod github;
+pub mod learning;
 pub mod lessons;
 pub mod packages;
 pub mod profile;
@@ -16,6 +18,7 @@ pub mod runtimes;
 pub mod settings;
 pub mod setup;
 pub mod submissions;
+pub mod teaching;
 pub mod updates;
 
 fn check_len(value: &str, what: &str, max: usize) -> AppResult<()> {
@@ -55,6 +58,10 @@ pub const REGISTERED_COMMANDS: &[&str] = &[
     "get_course_outcome",
     "get_project",
     "get_course_path",
+    "learning_view",
+    "teaching_reports",
+    "sync_teaching",
+    "teaching_recipient",
     "get_level_card",
     "get_placement",
     "submit_placement",

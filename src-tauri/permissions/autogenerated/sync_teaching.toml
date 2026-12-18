@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-sync-teaching"
+description = "Enables the sync_teaching command without any pre-configured scope."
+commands.allow = ["sync_teaching"]
+
+[[permission]]
+identifier = "deny-sync-teaching"
+description = "Denies the sync_teaching command without any pre-configured scope."
+commands.deny = ["sync_teaching"]

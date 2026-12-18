@@ -41,7 +41,13 @@ jobs:
           repository: ${{ inputs.app-repo }}
           ref: ${{ inputs.app-ref }}
           path: app
-          sparse-checkout: scripts
+          sparse-checkout: |
+            scripts
+            skills/create-kgpractica-course/scripts
+
+      - name: Verify organization protection for course releases
+        if: github.repository_owner == 'SOI-AD' && startsWith(github.ref, 'refs/tags/')
+        run: node app/skills/create-kgpractica-course/scripts/protect.mjs course --check
 
       - name: Find the newest published KGPractica
         id: app

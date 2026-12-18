@@ -66,6 +66,8 @@ Example:
 
 Optional `project_code` (2–20 characters: `a-z`, `0-9`, `-`, starting with a letter or digit) is the short course code in each learner's fork name, `<register number>_<project code>`, for example `711726ucs123_pyf01` (ADR-0021). Without it the `content_id` is used. Courses that set it need KGPractica 0.3.0 or newer, so raise `minimum_app_version` with it.
 
+For SOI-AD course releases using centralized analytics, require at least 0.5.0. Include the published organization recipient and the trainer’s verified public recipient, and set `protect_submissions` to true. Protected outcomes from v0.5 include the course source, version, installation ID and recipient list inside the encrypted payload. See [organization setup](docs/guides/organization-analytics.md).
+
 Optional `trainer_recipients` lists one or more [age](https://age-encryption.org) public recipients (`age1…`). When present, the app encrypts detailed integrity records to these keys so that only the trainer can read them (ADR-0012). Keep the matching private key out of every repository.
 
 Starting in 0.4.0, the optional manifest boolean `protect_submissions` defaults to false. Set it to true with at least one verified `trainer_recipients` key to encrypt new submission payloads, including answers, work and student details. The app adds `.age` to encrypted filenames. Integrity records are already sealed. Missing recipients fail validation and invalid encryption keys prevent protected export. The public `snapshot.json` summary, filenames, fork name, course files and prior history remain visible. See [ADR-0030](docs/adr/0030-checkpoint-and-submission-privacy.md). Set `minimum_app_version` to at least `0.4.0` for this field or animated scenes (`viz:scene@1`).
@@ -174,6 +176,10 @@ Optional `skills` lists the course skills (`course.json` `skills`) this module t
 - Levels open one at a time; the checkpoint opens when every level is done. The whole lesson stays readable.
 
 Module file paths are relative to the module directory. A module may omit an assessment only if the schema and course policy explicitly permit it; the initial v1 contract requires the file.
+
+### Optional practice metadata (0.5.0)
+
+A level can declare `primary_skill` from the module's skills and an integer `practice_rating` from 400 through 2400. Set minimum_app_version to at least 0.5.0 when using either field. The app estimates practice mastery independently per tagged skill within each module. Untagged exercises share a module estimate. Higher ratings mean harder practice. Missing ratings use level order. Neither field affects grading, XP, prerequisites or checkpoint access.
 
 ## 6. Lesson Markdown
 

@@ -1,5 +1,6 @@
 /** Every in-app route in one place, so screens never hand-build paths. */
 export const routes = {
+  teach: "/teach",
   home: "/home",
   course: "/course",
   lesson: (moduleId: string) => `/learn/${moduleId}`,

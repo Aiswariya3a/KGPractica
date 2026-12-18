@@ -6,6 +6,7 @@ pub mod assessments;
 pub mod courses;
 pub mod drafts;
 pub mod error;
+pub mod evidence;
 pub mod forks;
 pub mod integrity;
 pub mod migrate;

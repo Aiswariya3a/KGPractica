@@ -158,6 +158,19 @@ impl Loader<'_> {
                 modules.push(module);
             }
         }
+        if modules
+            .iter()
+            .flat_map(|m| &m.levels)
+            .any(|level| level.practice_rating.is_some() || level.primary_skill.is_some())
+            && semver::Version::parse(&manifest.minimum_app_version)
+                .is_ok_and(|v| v < semver::Version::new(0, 5, 0))
+        {
+            loader.diags.error(
+                codes::SCHEMA,
+                Some("manifest.json"),
+                "Adaptive practice fields require minimum_app_version 0.5.0 or newer",
+            );
+        }
         loader.check_prerequisites(&modules, &module_ids, &manifest.course_file);
         loader.check_skills(&course, &modules, &manifest.course_file);
         loader.check_placement(&course, &modules, &manifest.course_file);
@@ -446,6 +459,8 @@ impl Loader<'_> {
                 .iter()
                 .enumerate()
                 .map(|(i, a)| Level {
+                    primary_skill: None,
+                    practice_rating: None,
                     activity: a.id.clone(),
                     learn_file: (i == 0).then(|| lesson_path.to_owned()),
                     learn_markdown: (i == 0).then(|| lesson.to_owned()),
@@ -457,6 +472,16 @@ impl Loader<'_> {
         let mut seen = HashSet::new();
         for (i, def) in defs.iter().enumerate() {
             let pointer = format!("/levels/{i}");
+            if let Some(skill) = &def.primary_skill
+                && !descriptor.skills.contains(skill)
+            {
+                self.diags.error_at(
+                    codes::UNKNOWN_REFERENCE,
+                    descriptor_path,
+                    format!("{pointer}/primary_skill"),
+                    "Choose a skill taught by this module",
+                );
+            }
             match activities.iter().find(|a| a.id == def.activity) {
                 None => self.diags.error_at(
                     codes::UNKNOWN_REFERENCE,
@@ -499,6 +524,8 @@ impl Loader<'_> {
                 }
             }
             levels.push(Level {
+                primary_skill: def.primary_skill.clone(),
+                practice_rating: def.practice_rating,
                 activity: def.activity.clone(),
                 learn_file,
                 learn_markdown,

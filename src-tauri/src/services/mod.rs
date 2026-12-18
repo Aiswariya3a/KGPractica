@@ -20,3 +20,4 @@ pub mod runtime_packs;
 pub mod settings;
 pub mod snapshot;
 pub mod submission;
+pub mod teaching_keys;

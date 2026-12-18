@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-teaching-recipient"
+description = "Enables the teaching_recipient command without any pre-configured scope."
+commands.allow = ["teaching_recipient"]
+
+[[permission]]
+identifier = "deny-teaching-recipient"
+description = "Denies the teaching_recipient command without any pre-configured scope."
+commands.deny = ["teaching_recipient"]

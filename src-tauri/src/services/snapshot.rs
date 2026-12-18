@@ -212,7 +212,11 @@ pub fn build(store: &Store, request: &SnapshotRequest<'_>) -> AppResult<Snapshot
     // The outcome and skills, worked out by the app (ADR-0020), for the trainer to read.
     if let Some(model) = request.model {
         let outcome = crate::services::progression::course_outcome(store, model)?;
-        let mut bytes = serde_json::to_vec_pretty(&outcome).map_err(|_| {
+        let mut payload = json!(outcome);
+        if model.manifest.protect_submissions {
+            payload["analytics"] = json!({"source":course.source_url,"version":course.content_version,"installation":store.installation_id()?,"recipients":model.manifest.trainer_recipients});
+        }
+        let mut bytes = serde_json::to_vec_pretty(&payload).map_err(|_| {
             AppError::new(
                 ErrorCode::Internal,
                 "the course outcome could not be written",

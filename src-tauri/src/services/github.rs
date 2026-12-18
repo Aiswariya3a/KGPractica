@@ -349,13 +349,26 @@ pub fn start_sign_in(
     http: &dyn GitHubHttp,
     config: &GitHubConfig,
 ) -> AppResult<(DeviceStart, PendingSignIn)> {
+    start_with_membership(http, config, false)
+}
+
+pub fn start_with_membership(
+    http: &dyn GitHubHttp,
+    config: &GitHubConfig,
+    organizations: bool,
+) -> AppResult<(DeviceStart, PendingSignIn)> {
+    let scope = if organizations {
+        format!("{SCOPE} read:org")
+    } else {
+        SCOPE.to_owned()
+    };
     let r = http.request(
         Method::Post,
         "https://github.com/login/device/code",
         None,
         Some(Body::Form(vec![
             ("client_id", config.client_id.clone()),
-            ("scope", SCOPE.to_owned()),
+            ("scope", scope),
         ])),
     )?;
     if r.status != 200 {

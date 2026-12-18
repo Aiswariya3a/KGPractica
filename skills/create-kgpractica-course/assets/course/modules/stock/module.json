@@ -13,6 +13,8 @@
   "prerequisites": [],
   "levels": [
     {
+      "primary_skill": "stock",
+      "practice_rating": 900,
       "activity": "practice",
       "learn": "learn/brief.md",
       "story": {

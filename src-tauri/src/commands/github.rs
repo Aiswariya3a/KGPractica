@@ -70,11 +70,18 @@ pub fn github_status(state: State<'_, AppState>) -> AppResult<GitHubStatus> {
 
 /// Starts the device flow; the learner approves the code on github.com.
 #[tauri::command]
-pub async fn github_sign_in_start(state: State<'_, AppState>) -> AppResult<DeviceStart> {
+pub async fn github_sign_in_start(
+    state: State<'_, AppState>,
+    organizations: Option<bool>,
+) -> AppResult<DeviceStart> {
     let state = state.inner().clone();
     blocking(move || {
         let config = GitHubConfig::from_build().ok_or_else(not_configured)?;
-        let (start, pending) = github::start_sign_in(&HttpGitHub::new()?, &config)?;
+        let (start, pending) = github::start_with_membership(
+            &HttpGitHub::new()?,
+            &config,
+            organizations.unwrap_or(false),
+        )?;
         if let Ok(mut slot) = state.github.pending.lock() {
             *slot = Some(pending);
         }

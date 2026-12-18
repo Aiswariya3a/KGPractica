@@ -11,6 +11,8 @@
   "prerequisites": ["stock"],
   "levels": [
     {
+      "primary_skill": "capacity",
+      "practice_rating": 950,
       "activity": "practice",
       "learn": "learn/brief.md",
       "story": {

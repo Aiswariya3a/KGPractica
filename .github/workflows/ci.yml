@@ -48,6 +48,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run format:check
       - run: npm test
+      - run: node --test scripts/analytics.test.mjs
 
       - name: cargo fmt
         run: cargo fmt --all --check

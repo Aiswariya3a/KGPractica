@@ -119,6 +119,10 @@ pub struct ModuleDescriptor {
 /// One level as module.json declares it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LevelDef {
+    #[serde(default)]
+    pub primary_skill: Option<String>,
+    #[serde(default)]
+    pub practice_rating: Option<u32>,
     pub activity: String,
     #[serde(default)]
     pub learn: Option<String>,
@@ -139,6 +143,8 @@ pub struct Story {
 /// A resolved level: its task, Learn card and story.
 #[derive(Debug, Clone, Serialize)]
 pub struct Level {
+    pub primary_skill: Option<String>,
+    pub practice_rating: Option<u32>,
     pub activity: String,
     /// Content-relative Learn file, and its Markdown.
     pub learn_file: Option<String>,

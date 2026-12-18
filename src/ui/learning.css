@@ -1,0 +1,191 @@
+.teaching {
+  height: 100%;
+  overflow: auto;
+  max-width: 980px;
+  margin: auto;
+  padding-block: 2rem;
+}
+.teaching header,
+.teaching footer,
+.practice-tip,
+.evidence-line,
+.concept-line,
+.report-row summary {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.teaching h1 {
+  margin: 1.5rem 0 1rem;
+}
+.teaching input {
+  width: 100%;
+  padding: 0.7rem 1rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 0.6rem;
+  color: inherit;
+  font: inherit;
+}
+.practice-tip > div,
+.concept-line span:first-child {
+  flex: 1;
+  min-width: 12rem;
+}
+.private-scope {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 24rem;
+  margin-bottom: 1rem;
+}
+.practice-tip,
+.learning-panel,
+.report-summary {
+  padding: 1.1rem 1.3rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  border-radius: 1rem;
+  overflow-wrap: anywhere;
+}
+.learning-panel p,
+.practice-tip p,
+.report-row small,
+.report-summary {
+  color: var(--color-text-muted);
+}
+.report-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+.report-summary strong {
+  display: block;
+  font-size: 1.65rem;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+.report-row,
+.evidence-line {
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
+}
+.report-row summary::after {
+  content: "+";
+  color: var(--color-link);
+  font-size: 1.3rem;
+}
+.report-row[open] summary::after {
+  content: "−";
+}
+.report-row summary span:first-child {
+  flex: 1;
+}
+.report-row small {
+  display: block;
+  margin-top: 0.25rem;
+}
+.concept-line {
+  margin: 0.7rem 0;
+}
+.concept-line progress {
+  accent-color: var(--color-primary);
+  max-width: 35%;
+}
+.teaching summary,
+.learning-panel summary,
+.practice-tip summary {
+  cursor: pointer;
+  color: var(--color-link);
+  font-weight: 600;
+}
+.evidence-list {
+  max-height: 20rem;
+  overflow: auto;
+  margin-bottom: 1rem;
+}
+.practice-tip summary {
+  margin-top: 0.35rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .report-row summary {
+    transition: background-color 0.15s;
+  }
+}
+
+.sync-bar {
+  display: flex;
+  gap: 1rem;
+  align-items: end;
+  flex-wrap: wrap;
+  margin: 1rem 0;
+}
+.sync-bar label {
+  display: grid;
+  gap: 0.4rem;
+  flex: 1;
+  min-width: 12rem;
+  max-width: 100%;
+}
+.sync-bar select {
+  padding: 0.65rem 0.8rem;
+  font: inherit;
+  border-radius: 0.65rem;
+  background: var(--color-surface);
+  color: inherit;
+  border: 1px solid var(--color-border-strong);
+  max-width: 100%;
+}
+.sync-bar span,
+.report-note,
+.teaching-options {
+  color: var(--color-text-muted);
+  font-size: 0.93rem;
+}
+.sync-bar span {
+  align-self: center;
+}
+.teaching-options {
+  padding-block: 1.4rem;
+}
+
+.recipient {
+  display: block;
+  overflow-wrap: anywhere;
+  user-select: all;
+  color: var(--color-text);
+}
+.public-key {
+  background: var(--color-surface-raised);
+  padding: 1rem 1.25rem;
+  margin: 1rem 0;
+  border-radius: 0.75rem;
+}
+.public-key h2 {
+  margin: 0 0 0.4rem;
+  font-size: 1.05rem;
+}
+.public-key p {
+  margin: 0.4rem 0;
+}
+.public-key-row {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+.public-key-row .recipient {
+  flex: 1;
+  min-width: 0;
+}
+.protected-summary {
+  background: var(--color-surface-raised);
+  padding: 1rem;
+  margin-top: 1rem;
+  border-radius: 0.75rem;
+}
+.protected-summary h3 {
+  margin-top: 0;
+}

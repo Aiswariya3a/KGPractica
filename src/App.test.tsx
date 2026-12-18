@@ -590,3 +590,59 @@ it("opens one settings section at a time", async () => {
       expect(screen.queryByRole("button", { name: "Add a course" })).toBeNull();
   }
 });
+
+it("automatically syncs Teach without enrollment", async () => {
+  let requests = 0;
+  mockCommands({
+    list_courses: () => ({ archived: [], courses: [], active: null }),
+    get_app_info: () => APP_INFO,
+    github_status: SIGNED_IN,
+    check_git: () => READY,
+    sync_teaching: (args) => {
+      requests++;
+      expect(args).toEqual({ organization: null });
+      return { courses: [], organizations: [], incomplete: false, check_membership: false };
+    },
+  });
+  renderApp();
+  await userEvent.click(await screen.findByRole("link", { name: "Open teaching workspace" }));
+  expect(await screen.findByText(/No public KGPractica courses/)).toBeInTheDocument();
+  expect(requests).toBe(1);
+  await userEvent.click(screen.getByRole("link", { name: "Back to learning" }));
+  expect(await screen.findByLabelText("Course address")).toBeInTheDocument();
+});
+
+it("changes owner workspace without showing results from the previous scope", async () => {
+  const user = userEvent.setup();
+  mockCommands({
+    list_courses: () => ({ archived: [], courses: [], active: null }),
+    get_app_info: () => APP_INFO,
+    github_status: SIGNED_IN,
+    check_git: () => READY,
+    sync_teaching: ({ organization }) => ({
+      organizations: ["College"],
+      check_membership: false,
+      incomplete: false,
+      courses: [
+        {
+          repository: "intro",
+          title: organization === "College" ? "College course" : "Personal course",
+          version: "1",
+          updated: "2026-12-18",
+          completed: 3,
+          reporting: 5,
+          concepts: [{ title: "Loops", proven: 2 }],
+        },
+      ],
+    }),
+  });
+  renderApp();
+  await user.click(await screen.findByRole("link", { name: "Open teaching workspace" }));
+  expect(await screen.findByText("Personal course")).toBeInTheDocument();
+  await user.selectOptions(screen.getByRole("combobox", { name: "Workspace" }), "College");
+  expect(await screen.findByText("College course")).toBeInTheDocument();
+  expect(screen.queryByText("Personal course")).not.toBeInTheDocument();
+  expect(screen.getByText("Practice finished", { exact: false })).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Back to my courses" }));
+  expect(await screen.findByText("Personal course")).toBeInTheDocument();
+});

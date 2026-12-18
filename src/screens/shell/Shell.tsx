@@ -82,6 +82,7 @@ export function Shell({
             </ul>
           </nav>
           <div className="topbar-end">
+            <NavLink to={routes.teach}>Teach</NavLink>
             <span className="saved-status" title="Your progress is saved on this computer">
               <CheckIcon />
               Saved<span className="visually-hidden"> on this computer</span>

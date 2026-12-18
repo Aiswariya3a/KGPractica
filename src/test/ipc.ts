@@ -4,6 +4,7 @@ import type { InstalledCourse } from "../ipc/bindings/InstalledCourse";
 export type Handler = (args: Record<string, unknown>) => unknown;
 
 const DEFAULTS: Record<string, Handler> = {
+  learning_view: () => ({ enabled: true, insights: [] }),
   check_integrity: () => [],
   get_display_settings: () => ({
     theme: "light",
@@ -12,6 +13,7 @@ const DEFAULTS: Record<string, Handler> = {
     contrast: "system",
   }),
   github_status: () => ({ configured: true, persistent: true, account: null }),
+  teaching_recipient: () => ({ github_id: 42, recipient: null }),
   // Setup has recorded the learner's details unless a test says otherwise (ADR-0021).
   get_student_profile: () => ({
     profile: {

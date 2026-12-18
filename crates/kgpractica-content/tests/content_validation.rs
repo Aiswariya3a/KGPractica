@@ -1114,3 +1114,28 @@ fn all_errors_are_reported_together() {
         );
     }
 }
+
+#[test]
+fn optional_practice_tags_are_checked() {
+    const MODULE: &str = "modules/m1-basics/module.json";
+    let c = Course::new();
+    c.edit_json(MODULE, |m| m["levels"][0]["practice_rating"] = json!(1200));
+    c.edit_json("manifest.json", |m| {
+        m["minimum_app_version"] = json!("0.4.0")
+    });
+    assert_rejected(&c, "schema_violation");
+    c.edit_json("manifest.json", |m| {
+        m["minimum_app_version"] = json!("0.5.0")
+    });
+    assert_eq!(
+        c.load().model.unwrap().modules[0].levels[0].practice_rating,
+        Some(1200)
+    );
+    c.edit_json(MODULE, |m| m["levels"][0]["practice_rating"] = json!(2500));
+    assert_rejected(&c, "schema_violation");
+    let c = Course::new();
+    c.edit_json(MODULE, |m| {
+        m["levels"][0]["primary_skill"] = json!("unlisted")
+    });
+    assert_rejected(&c, "unknown_reference");
+}
