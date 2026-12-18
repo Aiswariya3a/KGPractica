@@ -2,7 +2,7 @@ import type { ForkRecord } from "../../ipc/bindings/ForkRecord";
 import type { SubmissionPreview } from "../../ipc/bindings/SubmissionPreview";
 import type { SubmissionRecord } from "../../ipc/bindings/SubmissionRecord";
 import type { SyncOperation } from "../../ipc/bindings/SyncOperation";
-import { shortSha } from "./submitText";
+import { sentAt, shortSha } from "./submitText";
 
 /**
  * The technical side of submitting, closed by default (DESIGN §11.12). Student screens say what
@@ -47,6 +47,8 @@ export function SubmissionDetails({
         <dd>Public fork of the course</dd>
         {last && (
           <>
+            <dt>Last successful submission</dt>
+            <dd>{sentAt(last.confirmed_at)}</dd>
             <dt>Last commit</dt>
             <dd>
               {link(`${last.remote_url}/commit/${last.commit_sha}`, shortSha(last.commit_sha))}

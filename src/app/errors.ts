@@ -16,7 +16,7 @@ export function describeError(error: AppError): string {
     case "git_too_old":
       return "Your Git is too old. Update Git, then check again.";
     case "not_connected":
-      return `${error.message} Use “Connect GitHub” on the Submissions page.`;
+      return `${error.message} Use “Connect GitHub” in Settings → Profile & GitHub.`;
     case "verification_failed":
       return "The download could not be confirmed as genuine. Nothing was installed. Try again later; if it keeps failing, tell your trainer.";
     case "unsupported":

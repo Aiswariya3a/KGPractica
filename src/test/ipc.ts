@@ -4,7 +4,7 @@ import type { InstalledCourse } from "../ipc/bindings/InstalledCourse";
 export type Handler = (args: Record<string, unknown>) => unknown;
 
 const DEFAULTS: Record<string, Handler> = {
-  learning_view: () => ({ enabled: true, insights: [] }),
+  learning_view: () => ({ enabled: true, insights: [], plan: [] }),
   check_integrity: () => [],
   get_display_settings: () => ({
     theme: "light",

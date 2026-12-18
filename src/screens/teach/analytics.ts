@@ -3,6 +3,7 @@
 import type { Gradebook } from "../../ipc/bindings/Gradebook";
 import type { IntegrityEvent } from "../../ipc/bindings/IntegrityEvent";
 import type { StudentRow } from "../../ipc/bindings/StudentRow";
+import { practicePatterns } from "./learningSupport";
 import type { Tone } from "../../ui/components/StatusBadge";
 
 /** Days without a submission after which an unfinished student needs attention. */
@@ -14,7 +15,7 @@ export type StudentStatus =
 
 export const STATUS_TEXT: Record<StudentStatus, { text: string; tone: Tone }> = {
   finished: { text: "Finished", tone: "success" },
-  "on-track": { text: "On track", tone: "info" },
+  "on-track": { text: "In progress", tone: "info" },
   inactive: { text: "Inactive", tone: "warning" },
   flagged: { text: "Integrity flag", tone: "danger" },
   "not-started": { text: "Not started", tone: "neutral" },
@@ -50,10 +51,17 @@ export function needsAttention(status: StudentStatus): boolean {
 
 /** Average best checkpoint score across the modules where the student took one. */
 export function checkpointAverage(s: StudentRow): number | null {
+  if (s.data !== "full") return null;
   const scores = s.modules.flatMap((m) =>
     m.checkpoint_percent === null ? [] : [m.checkpoint_percent],
   );
   return scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null;
+}
+
+export function checkpointCompletion(s: StudentRow): string {
+  return s.data === "full" && s.checkpoints_total && s.checkpoints_passed !== null
+    ? String(s.checkpoints_passed) + "/" + String(s.checkpoints_total)
+    : "—";
 }
 
 export function relativeDay(iso: string | null, now: number): string {
@@ -74,14 +82,16 @@ export interface CourseStats {
   started: number;
   finished: number;
   attention: number;
-  averageProgress: number | null;
+  checkpointsPassed: number;
+  checkpointsTotal: number;
   averageCheckpoint: number | null;
 }
 
 export function courseStats(book: Gradebook, now: number): CourseStats {
   const started = book.students.filter((s) => s.data !== "missing" && s.activities_total > 0);
   const statuses = book.students.map((s) => studentStatus(s, book.version, now));
-  const checkpoints = started.flatMap((s) => {
+  const readable = book.students.filter((s) => s.data === "full");
+  const checkpoints = readable.flatMap((s) => {
     const c = checkpointAverage(s);
     return c === null ? [] : [c];
   });
@@ -92,7 +102,8 @@ export function courseStats(book: Gradebook, now: number): CourseStats {
     started: started.length,
     finished: statuses.filter((s) => s === "finished").length,
     attention: statuses.filter(needsAttention).length,
-    averageProgress: avg(started.map(percentDone)),
+    checkpointsPassed: readable.reduce((n, s) => n + (s.checkpoints_passed ?? 0), 0),
+    checkpointsTotal: readable.reduce((n, s) => n + (s.checkpoints_total ?? 0), 0),
     averageCheckpoint: avg(checkpoints),
   };
 }
@@ -204,7 +215,12 @@ export function gradebookCsv(book: Gradebook, now: number): string {
     "Modules complete",
     "Modules total",
     "Current module",
-    "Average checkpoint %",
+    "Assessment average %",
+    "Checkpoints passed",
+    "Checkpoints total",
+    "Checkpoints below pass mark",
+    "Repeated unpassed tasks",
+    "Tasks passed after multiple tries",
     ...book.modules.map((m) => `Checkpoint: ${m.title}`),
     "Project",
     "XP",
@@ -214,6 +230,8 @@ export function gradebookCsv(book: Gradebook, now: number): string {
   ];
   const titles = new Map(book.modules.map((m) => [m.id, m.title]));
   const rows = book.students.map((s) => {
+    const patterns = practicePatterns(s, book);
+    const hasCurrentData = s.data === "full" && s.content_version === book.version;
     const cp = new Map(s.modules.map((m) => [m.module_id, m.checkpoint_percent]));
     return [
       s.name,
@@ -227,6 +245,11 @@ export function gradebookCsv(book: Gradebook, now: number): string {
       s.modules_total,
       s.current_module ? (titles.get(s.current_module) ?? s.current_module) : "",
       checkpointAverage(s),
+      s.checkpoints_passed,
+      s.checkpoints_total,
+      hasCurrentData ? s.checkpoints_below_pass : null,
+      hasCurrentData ? patterns.needsPractice.length : null,
+      hasCurrentData ? patterns.persisted.length : null,
       ...modules.map((id) => cp.get(id) ?? null),
       s.project
         ? `${String(s.project.steps_passed)}/${String(s.project.steps_total)}${s.project.finished ? " finished" : ""}`

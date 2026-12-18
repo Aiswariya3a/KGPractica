@@ -4,25 +4,30 @@ Open **Teach** from Home and sign in with the GitHub account that owns your cour
 
 ## Your courses
 
-The start page lists courses you created and, under **Courses from**, courses of organizations you own. **Your public key** is at the top with a **Copy** button: send it to your organization administrator, or add it to `trainer_recipients` in your course, so you can read protected work. Open a course to see its gradebook.
+The start page lists courses you created and, under **Courses from**, courses of organizations you own. Expand **Course access settings** to copy your public key or publish it for sharing. Choose **Open a shared course** to enter a repository shared with you. Open a course to see its gradebook.
 
 ## Gradebook
 
-- **Tiles:** students (and how many started), finished the course, average progress, average checkpoint score, and students who need attention.
-- **Students:** one row per student, with name, register number and GitHub login, progress, the module they are working on, average checkpoint score, project steps, when they last sent work, and a status. Search by name, register number or login; filter to *Need attention*, *Finished* or *Not started*; sort by clicking a column heading. Click a student to open their page.
+- **Assessment average** uses each student's best percentage for each attempted assessment. A zero counts. A missing mark does not. The class average weights each scored student equally.
+- **Checkpoints passed** shows passed checkpoints out of all checkpoints in the submitted course outcome. The class tile sums these counts. A dash means there is no reported total or no applicable checkpoint.
+- **Students** opens with the highest averages first. Choose a module under **Assessment** to see individual best marks for that module. Only modules with reported marks appear. Students without marks stay below scored students. Search by name, register number or login; filter to *Need attention*, *Finished* or *Not started*; sort by clicking a column heading. Click a student to open their page. Filter **Practice support** for students with at least two attempts on an unpassed activity, or two distinct unpassed scored tasks tagged with the same concept. **Assessment support** identifies students who have taken a checkpoint and have a recorded best mark below the pass requirement. The filters use readable submissions for the current course version.
 - **Modules:** how many students completed and started each module, with the average checkpoint score.
 - **Hardest activities:** activities with the lowest pass rate among students who tried them, and the average number of attempts.
-- **Download CSV** saves the table to your Downloads folder for a spreadsheet.
+- **Download CSV** saves the table to your Downloads folder for a spreadsheet. It includes assessment averages, passed and total checkpoint counts, and each module's mark.
 
-Statuses: *Finished*; *On track*; *Inactive* (no work sent for 7 days); *Integrity flag* (the app recorded something to talk about, not proof); *Old course version* (the student should update the course); *Not started*.
+Statuses: *Finished*; *In progress*; *Inactive* (no work sent for 7 days); *Integrity flag* (the app recorded something to talk about, not proof); *Old course version* (the student should update the course); *Not started*.
 
 ## Student page
 
-Progress by module with every activity and its attempts, checkpoint results and skills, the full attempt history, the student's code and project files, and details such as the placement test, name changes and achievements. **Open fork on GitHub** shows the raw files.
+**Results** opens first. Each assessment shows the best mark and the required pass mark. Below-pass results come first, followed by untaken and passed assessments. Expand **Skills** to see which skills need practice, which have been demonstrated and which have not been started.
+
+**Practice observations** identifies repeated unpassed tasks and tasks passed after multiple tries. When author-declared primary skills are available, it also highlights concepts with multiple distinct unpassed tasks and concepts with multiple passing tasks but no recorded unpassed task. These are submitted task outcomes, not necessarily independent attempts. The counts come from the latest submitted work and do not measure effort, intelligence or time spent.
+
+**Practice** shows the activities completed per module. Expand a module to review individual activities. Use **Review submitted work** for code files, attempt history or the student's GitHub copy. Attempt history shows up to 500 recent entries and displays basis-point scores as percentages.
 
 ## Checkpoint interruptions
 
-The student page's **Checkpoint log** shows, for each checkpoint attempt, how often the student left the KGPractica window, the total time away, blocked copy, paste, drag-and-drop and shortcuts, and whether full screen was available, followed by the full timeline. The tile at the top counts interruptions.
+The student page's **Checkpoint log** shows, for each checkpoint attempt, how often the student left the KGPractica window, the total time away, blocked copy, paste, drag-and-drop and shortcuts, and whether full screen was available, followed by the full timeline. The tab shows an interruption count when one is available.
 
 The app records these only when the course lists at least one key in `trainer_recipients`, because each record is encrypted for trainers (ADR-0012). It stores them in the student's copy as `submissions/integrity/000001.age` and onwards. Reading them needs one of those keys on your device. Each record names the one before it, so the page warns when records are missing or out of order. These records show what the app observed; a determined student can still use another device, so treat them as reasons to talk, not as proof.
 

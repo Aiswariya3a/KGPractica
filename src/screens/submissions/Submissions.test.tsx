@@ -8,8 +8,8 @@ import type { IntegrityNotice } from "../../ipc/bindings/IntegrityNotice";
 import type { SignInPoll } from "../../ipc/bindings/SignInPoll";
 import type { SubmitOutcome } from "../../ipc/bindings/SubmitOutcome";
 import type { SubmitProgress } from "../../ipc/bindings/SubmitProgress";
-import { SubmissionsScreen } from "./SubmissionsScreen";
-import type { GitHubServices } from "./SubmissionsScreen";
+import { ProfileGitHub } from "./ProfileGitHub";
+import type { GitHubServices } from "../github/services";
 
 const ACCOUNT = { login: "ada", id: 42 };
 const FORK = {
@@ -74,7 +74,7 @@ function setup(s: GitHubServices) {
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <SubmissionsScreen contentId="python-basics" services={s} />
+      <ProfileGitHub contentId="python-basics" services={s} />
     </QueryClientProvider>,
   );
 }
@@ -83,7 +83,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("Submissions", () => {
+describe("Profile & GitHub submissions", () => {
   it("explains when this build can't sign in to GitHub", async () => {
     setup(
       services({
@@ -277,7 +277,7 @@ describe("Submissions", () => {
 
       await userEvent.click(within(card).getByRole("button", { name: "Submit to GitHub" }));
       expect(submitWork).toHaveBeenCalledWith("python-basics", expect.any(Function));
-      expect(await within(card).findByText(/Sent to your trainer at/)).toBeInTheDocument();
+      expect(await within(card).findByText("Submitted")).toBeInTheDocument();
       const link = await within(card).findByRole("link", { name: "abcdef1" });
       expect(link.closest("details")).not.toBeNull();
       await userEvent.click(link);

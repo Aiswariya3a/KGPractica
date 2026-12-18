@@ -269,10 +269,7 @@ describe("Home integrity record", () => {
     const banner = await screen.findByRole("region", { name: "A note about your work" });
     expect(banner).toHaveTextContent("were changed or removed");
     expect(container.querySelector("s")).toHaveTextContent("40 XP");
-    expect(screen.getByRole("link", { name: "Submissions" })).toHaveAttribute(
-      "href",
-      "/submissions",
-    );
+    expect(within(banner).queryByRole("link")).toBeNull();
   });
 
   it("shows no banner for a clean course", async () => {

@@ -5,7 +5,7 @@ This guide is for learners. Your trainer's version is
 
 ## What a submission sends
 
-Submitting is always something you do yourself, from the **Submissions** page. Before anything is sent, the page lists every file and its size. Your work goes to your own **public** fork of the course on GitHub, on branch `main`, in the `submissions/` folder only:
+KGPractica sends work after you pass a level or finish a checkpoint. Offline submissions retry when you reconnect. To review the active course, open **Settings → Profile & GitHub**. Expand **Details** under **Submit your work** to check file names and sizes. Choose **Submit to GitHub** to send manually. Your work goes to your own **public** fork of the course on GitHub, on branch `main`, in the `submissions/` folder only:
 
 - `snapshot.json`: a summary of your progress, plus details that help check it.
 - `attempts.jsonl`: every answer you gave, in order, linked together so that edits can be noticed.
@@ -41,7 +41,7 @@ A flag has these effects:
 
 - **Assessment results from the affected period are void and must be retaken.** The affected period runs from your last clean submission to the moment of detection. Results from before then are kept.
 - **XP earned in that period is frozen:** it is shown struck through and not counted.
-- **The flag is permanent.** It appears on Home and on the Submissions page, and it is included in your submissions. Restoring an old copy of your progress doesn't remove it: the flag is in your fork, so KGPractica brings it back, and records the restore as well.
+- **The flag is permanent.** It appears on Home and in **Settings → Profile & GitHub**, and it is included in your submissions. Restoring an old copy of your progress doesn't remove it: the flag is in your fork, so KGPractica brings it back, and records the restore as well.
 
 Everything else you have done is kept, and nothing is deleted.
 

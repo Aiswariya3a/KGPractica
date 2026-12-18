@@ -4,4 +4,8 @@ export type ActivityInfo = { id: string,
 /**
  * A short label: the start of the activity's prompt, or its ID.
  */
-label: string, };
+label: string, 
+/**
+ * Author-declared primary skill, never inferred from the exercise text.
+ */
+skill_id?: string, skill_title?: string, };

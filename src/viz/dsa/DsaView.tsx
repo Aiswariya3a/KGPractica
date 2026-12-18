@@ -1,3 +1,4 @@
+import { useId } from "react";
 import type { ReactNode } from "react";
 import type { Scalar, Structure, StructureState } from "./types";
 import { scalarText } from "./types";
@@ -208,29 +209,37 @@ function Tree({
   };
   return (
     <>
-      <svg className="dsa-svg" width={width} height={height} aria-hidden="true">
-        {s.nodes.flatMap((n) =>
-          [n.left, n.right].map((child) => {
-            const a = pos(n.id);
-            const b = child ? pos(child) : null;
-            return a && b ? (
-              <line key={`${n.id}-${child ?? ""}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
-            ) : null;
-          }),
-        )}
-        {[...placed.keys()].map((id) => {
-          const p = pos(id);
-          if (!p) return null;
-          return (
-            <g key={id} className={hl(id) ? "changed" : undefined}>
-              <circle cx={p.x} cy={p.y} r={NODE} />
-              <text x={p.x} y={p.y + 5} textAnchor="middle">
-                {scalarText(byId.get(id)?.value ?? null).slice(0, 4)}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
+      <div
+        className="dsa-diagram-scroll"
+        role="region"
+        aria-label={`${label} diagram`}
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- wide diagrams must be keyboard-scrollable.
+        tabIndex={0}
+      >
+        <svg className="dsa-svg" width={width} height={height} aria-hidden="true">
+          {s.nodes.flatMap((n) =>
+            [n.left, n.right].map((child) => {
+              const a = pos(n.id);
+              const b = child ? pos(child) : null;
+              return a && b ? (
+                <line key={`${n.id}-${child ?? ""}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
+              ) : null;
+            }),
+          )}
+          {[...placed.keys()].map((id) => {
+            const p = pos(id);
+            if (!p) return null;
+            return (
+              <g key={id} className={hl(id) ? "changed" : undefined}>
+                <circle cx={p.x} cy={p.y} r={NODE} />
+                <text x={p.x} y={p.y + 5} textAnchor="middle">
+                  {scalarText(byId.get(id)?.value ?? null).slice(0, 4)}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
       <details>
         <summary>Text outline of {label}</summary>
         <ul className="dsa-outline">{outline(s.root, new Set())}</ul>
@@ -248,10 +257,11 @@ function Graph({
   label: string;
   hl: Highlighted;
 }) {
+  const markerId = useId();
   const n = s.nodes.length;
   if (n === 0) return <p className="muted">{label} has no nodes.</p>;
-  const r = Math.max(60, n * 14);
-  const size = r * 2 + 60;
+  const r = Math.max(68, n * 20);
+  const size = r * 2 + 120;
   const pos = new Map(
     s.nodes.map((node, i) => [
       node.id,
@@ -262,61 +272,82 @@ function Graph({
     ]),
   );
   const name = (id: string) => s.nodes.find((x) => x.id === id)?.label ?? id;
+  const edges = new Set(s.edges.map((e) => JSON.stringify([e.from, e.to])));
   const arrow = s.directed ? "→" : "—";
   return (
     <>
-      <svg className="dsa-svg" width={size} height={size} aria-hidden="true">
-        <defs>
-          <marker
-            id={`dsa-arrow-${label}`}
-            markerWidth="8"
-            markerHeight="8"
-            refX="22"
-            refY="4"
-            orient="auto"
-          >
-            <path d="M0,0 L8,4 L0,8 z" />
-          </marker>
-        </defs>
-        {s.edges.map((e, i) => {
-          const a = pos.get(e.from);
-          const b = pos.get(e.to);
-          if (!a || !b) return null;
-          return (
-            <g key={i} className={hl(`${e.from}-${e.to}`) ? "changed" : undefined}>
-              <line
-                x1={a.x}
-                y1={a.y}
-                x2={b.x}
-                y2={b.y}
-                markerEnd={s.directed ? `url(#dsa-arrow-${label})` : undefined}
-              />
-              {e.weight !== undefined && (
-                <text
-                  x={(a.x + b.x) / 2}
-                  y={(a.y + b.y) / 2 - 4}
-                  textAnchor="middle"
-                  className="dsa-weight"
-                >
-                  {e.weight}
+      <div
+        className="dsa-diagram-scroll"
+        role="region"
+        aria-label={`${label} diagram`}
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- wide diagrams must be keyboard-scrollable.
+        tabIndex={0}
+      >
+        <svg className="dsa-svg" width={size} height={size} aria-hidden="true">
+          <defs>
+            <marker id={markerId} markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto">
+              <path d="M0,0 L8,4 L0,8 z" />
+            </marker>
+          </defs>
+          {s.edges.map((e, i) => {
+            const a = pos.get(e.from);
+            const b = pos.get(e.to);
+            if (!a || !b) return null;
+            const length = Math.hypot(b.x - a.x, b.y - a.y);
+            const reciprocal = s.directed && edges.has(JSON.stringify([e.to, e.from]));
+            const offset = reciprocal ? 22 : 0;
+            const middle = length
+              ? {
+                  x: (a.x + b.x) / 2 - ((b.y - a.y) / length) * offset,
+                  y: (a.y + b.y) / 2 + ((b.x - a.x) / length) * offset,
+                }
+              : { x: a.x, y: a.y - 44 };
+            const trim = (from: { x: number; y: number }, toward: { x: number; y: number }) => {
+              const d = Math.hypot(toward.x - from.x, toward.y - from.y) || 1;
+              return {
+                x: from.x + ((toward.x - from.x) / d) * (NODE + 3),
+                y: from.y + ((toward.y - from.y) / d) * (NODE + 3),
+              };
+            };
+            const from = trim(a, middle);
+            const to = trim(b, middle);
+            const path = length
+              ? `M ${from.x} ${from.y} Q ${middle.x} ${middle.y} ${to.x} ${to.y}`
+              : `M ${a.x - 13} ${a.y - 16} C ${a.x - 40} ${a.y - 52}, ${a.x + 40} ${a.y - 52}, ${a.x + 13} ${a.y - 16}`;
+            return (
+              <g key={i} className={hl(`${e.from}-${e.to}`) ? "changed" : undefined}>
+                <path
+                  className="dsa-edge"
+                  d={path}
+                  markerEnd={s.directed ? `url(#${markerId})` : undefined}
+                />
+                {e.weight !== undefined && (
+                  <text
+                    x={length ? (from.x + 2 * middle.x + to.x) / 4 : middle.x}
+                    y={(length ? (from.y + 2 * middle.y + to.y) / 4 : middle.y) - 5}
+                    textAnchor="middle"
+                    className="dsa-weight"
+                  >
+                    {e.weight}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+          {s.nodes.map((node) => {
+            const p = pos.get(node.id);
+            if (!p) return null;
+            return (
+              <g key={node.id} className={hl(node.id) ? "changed" : undefined}>
+                <circle cx={p.x} cy={p.y} r={NODE} />
+                <text x={p.x} y={p.y + 5} textAnchor="middle">
+                  {name(node.id).slice(0, 4)}
                 </text>
-              )}
-            </g>
-          );
-        })}
-        {s.nodes.map((node) => {
-          const p = pos.get(node.id);
-          if (!p) return null;
-          return (
-            <g key={node.id} className={hl(node.id) ? "changed" : undefined}>
-              <circle cx={p.x} cy={p.y} r={NODE} />
-              <text x={p.x} y={p.y + 5} textAnchor="middle">
-                {name(node.id).slice(0, 4)}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
       <details>
         <summary>Text list of {label}</summary>
         <ul>

@@ -3,6 +3,70 @@ import { Link } from "react-router";
 import { useState } from "react";
 import { routes } from "../../app/routes";
 import { learningView } from "../../ipc/commands";
+import type { PracticeRecommendation } from "../../ipc/bindings/PracticeRecommendation";
+
+const REASON = {
+  targeted: "Try a different exercise in this topic to strengthen your understanding.",
+  retry: "Your latest independent try did not pass.",
+  reinforce: "You passed after a miss. Try again to check your understanding.",
+  next: "You have passed practice in this topic. Try another available exercise.",
+} satisfies Record<PracticeRecommendation["reason"], string>;
+
+const CONCEPT_STATE = {
+  needs_practice: "Needs practice",
+  improving: "Improving",
+  more_evidence: "More evidence needed",
+  demonstrated: "Independent passes",
+} as const;
+
+/** A short intervention in the task itself, only after repeated scored misses. */
+export function PracticeCoach({
+  contentId,
+  moduleId,
+  attempts,
+}: {
+  contentId: string;
+  moduleId: string;
+  attempts: number;
+}) {
+  const view = useQuery({
+    queryKey: ["practice-insights", contentId],
+    queryFn: () => learningView(contentId, "read"),
+    retry: false,
+    networkMode: "always",
+  });
+  if (!view.data?.enabled) return null;
+  return (
+    <aside className="practice-coach" aria-label="Practice guidance">
+      <span>{attempts} attempts so far. Take a moment to revisit the explanation.</span>
+      <Link to={routes.lesson(moduleId)}>Review the lesson</Link>
+    </aside>
+  );
+}
+
+function Plan({ items }: { items: PracticeRecommendation[] }) {
+  return (
+    <ol className="personal-plan">
+      {items.map((item) => (
+        <li key={item.module + "/" + item.activity}>
+          <div>
+            <small className="muted">{item.title}</small>
+            <strong>{item.label}</strong>
+            <p>{REASON[item.reason]}</p>
+          </div>
+          <Link className="btn btn-secondary" to={routes.level(item.module, item.activity)}>
+            {item.reason === "retry"
+              ? "Review"
+              : item.reason === "reinforce"
+                ? "Practise again"
+                : "Try"}{" "}
+            {item.label}
+          </Link>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 export function PracticeInsights({
   contentId,
@@ -27,70 +91,85 @@ export function PracticeInsights({
   });
   const data = view.data;
   if (!data) return null;
-  const next = data.insights[0];
   if (compact) {
-    if (!next || !next.review || dismissed) return null;
+    if (!data.enabled || !data.plan.length || dismissed) return null;
+    const weak = data.insights.filter((i) => i.state === "needs_practice").length;
     return (
-      <aside className="practice-tip" aria-label="Optional practice">
-        <div>
-          <span className="eyeline">Optional review · {next.title}</span>
-          <details>
-            <summary>Why this exercise?</summary>
+      <section className="learning-panel personalized-practice" aria-label="Optional practice">
+        <div className="practice-plan-heading">
+          <div>
+            <h2>Your practice plan</h2>
             <p>
-              You missed this exercise on your first recorded unaided try. Replaying it is optional
-              and won’t change your checkpoint score.
+              {weak > 0
+                ? `${weak} ${weak === 1 ? "topic needs" : "topics need"} practice.`
+                : "Selected for your current practice needs."}
             </p>
-          </details>
+          </div>
+          <button type="button" className="btn" onClick={() => dismiss(true)}>
+            Dismiss
+          </button>
         </div>
-        <Link className="btn btn-secondary" to={routes.level(next.module, next.activity)}>
-          Review {next.label}
-        </Link>
-        <button type="button" className="btn" onClick={() => dismiss(true)}>
-          Dismiss
-        </button>
-      </aside>
+        <Plan items={data.plan} />
+      </section>
     );
   }
   return (
     <details className="learning-panel">
-      <summary>Practice insights · {data.enabled ? "On" : "Off"}</summary>
-      <p>
-        Estimates use your first unassisted try per level in the latest 512 eligible attempts on
-        this device. These experimental estimates stay on this computer and never affect grades.
-      </p>
+      <summary>Personalized practice · {data.enabled ? "On" : "Off"}</summary>
       {data.enabled &&
-        (!next ? (
-          <p>Complete practice without hints to see your first insight.</p>
+        (data.plan.length > 0 ? (
+          <Plan items={data.plan} />
         ) : (
+          <p>
+            {data.insights.length
+              ? "No extra practice suggested right now. Continue along your course path."
+              : "Complete independent practice to build your plan."}
+          </p>
+        ))}
+      {data.enabled && data.insights.length > 0 && (
+        <details className="practice-evidence">
+          <summary>How you are doing by topic</summary>
           <div className="evidence-list">
             {data.insights.map((i) => (
               <div className="evidence-line" key={i.module + "/" + i.activity}>
                 <strong>{i.title}</strong>
                 <span>
-                  {i.correct} of {i.attempts} correct
+                  {i.latest_passed} of {i.attempts} distinct exercises passed on latest independent
+                  try
                 </span>
-                <span>
-                  {i.estimate === null
-                    ? "More evidence needed"
-                    : String(i.estimate) + "% estimated mastery"}
+                <span className={`evidence-state evidence-${i.state}`}>
+                  {CONCEPT_STATE[i.state]}
                 </span>
-                <Link to={routes.level(i.module, i.activity)}>Practise</Link>
+                {i.recovered > 0 && (
+                  <small className="muted">{i.recovered} passed after a miss</small>
+                )}
               </div>
             ))}
           </div>
-        ))}
-      <button
-        className="btn btn-secondary"
-        disabled={update.isPending}
-        onClick={() => update.mutate(data.enabled ? "disable" : "enable")}
-      >
-        {data.enabled ? "Turn off suggestions" : "Enable suggestions"}
-      </button>
-      {next && (
-        <button className="btn" disabled={update.isPending} onClick={() => update.mutate("reset")}>
-          Start estimates from now
-        </button>
+          <p className="muted">
+            Uses the latest 512 scored, unaided practice attempts on this computer. Suggestions
+            never change marks or unlock levels.
+          </p>
+        </details>
       )}
+      <div className="btn-row">
+        <button
+          className="btn btn-secondary"
+          disabled={update.isPending}
+          onClick={() => update.mutate(data.enabled ? "disable" : "enable")}
+        >
+          {data.enabled ? "Turn off suggestions" : "Enable suggestions"}
+        </button>
+        {data.enabled && data.insights.length > 0 && (
+          <button
+            className="btn"
+            disabled={update.isPending}
+            onClick={() => update.mutate("reset")}
+          >
+            Reset suggestions
+          </button>
+        )}
+      </div>
       {update.isError && <p role="alert">Could not update your practice preferences.</p>}
     </details>
   );

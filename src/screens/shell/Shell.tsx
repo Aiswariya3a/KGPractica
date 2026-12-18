@@ -1,6 +1,6 @@
 import { NavLink, Navigate, Route, Routes, useParams } from "react-router";
 import { routes } from "../../app/routes";
-import { CheckIcon, SettingsIcon, TeachIcon } from "../../ui/icons";
+import { SettingsIcon, TeachIcon } from "../../ui/icons";
 import { CourseScreen } from "../course/CourseScreen";
 import type { CourseList } from "../../ipc/bindings/CourseList";
 import type { InstalledCourse } from "../../ipc/bindings/InstalledCourse";
@@ -9,7 +9,6 @@ import { LessonScreen } from "../lesson/LessonScreen";
 import { LevelScreen } from "../level/LevelScreen";
 import { PlacementScreen } from "../placement/PlacementScreen";
 import { HomeScreen } from "./HomeScreen";
-import { SubmissionsScreen } from "../submissions/SubmissionsScreen";
 import { GITHUB_SERVICES } from "../github/services";
 import { useRetryWaitingSend } from "../submissions/autoSubmit";
 import { checkIntegrity } from "../../ipc/commands";
@@ -86,10 +85,6 @@ export function Shell({
               <TeachIcon />
               Teach
             </NavLink>
-            <span className="saved-status" title="Your progress is saved on this computer">
-              <CheckIcon />
-              Saved<span className="visually-hidden"> on this computer</span>
-            </span>
             <NavLink
               to={routes.settings}
               className="topbar-settings"
@@ -171,14 +166,6 @@ export function Shell({
             element={
               <Page>
                 <AchievementsScreen contentId={id} />
-              </Page>
-            }
-          />
-          <Route
-            path={routes.submissions}
-            element={
-              <Page>
-                <SubmissionsScreen contentId={id} services={GITHUB_SERVICES} />
               </Page>
             }
           />

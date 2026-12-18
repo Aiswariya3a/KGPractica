@@ -2,13 +2,13 @@ import type { IntegrityNotice } from "../../ipc/bindings/IntegrityNotice";
 import type { SubmitProgress } from "../../ipc/bindings/SubmitProgress";
 
 /**
- * Wording shared by the Submissions screen and the in-place Submit buttons. Plain language
+ * Wording shared by the submission controls in Profile & GitHub. Plain language
  * (DESIGN §11.12): no Git words here; commit ids and addresses live in SubmissionDetails.
  */
 export const SUBMIT_STAGES: Record<SubmitProgress["stage"], string> = {
   checking: "Checking your work on GitHub…",
   preparing: "Getting your work ready…",
-  pushing: "Sending to your trainer…",
+  pushing: "Submitting to GitHub…",
   done: "Done.",
 };
 

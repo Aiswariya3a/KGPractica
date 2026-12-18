@@ -70,6 +70,13 @@ pub struct ActivityInfo {
     pub id: String,
     /// A short label: the start of the activity's prompt, or its ID.
     pub label: String,
+    /// Author-declared primary skill, never inferred from the exercise text.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub skill_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub skill_title: Option<String>,
 }
 
 /// How much the app could read for a student.
@@ -101,6 +108,10 @@ pub struct StudentRow {
     pub xp: Option<u64>,
     pub activities_passed: u32,
     pub activities_total: u32,
+    pub checkpoints_passed: Option<u32>,
+    pub checkpoints_total: Option<u32>,
+    /// Finished checkpoints whose reported best score has not met the pass condition.
+    pub checkpoints_below_pass: Option<u32>,
     pub modules_complete: u32,
     pub modules_total: u32,
     /// The first module, in course order, that is not complete.
@@ -462,6 +473,18 @@ fn load_modules(
     name: &str,
     descriptor: &Value,
 ) -> Vec<ModuleInfo> {
+    let skills: HashMap<String, String> = descriptor["skills"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .take(200)
+        .filter_map(|s| {
+            Some((
+                label(s["id"].as_str()?, 128)?,
+                label(s["title"].as_str()?, 180)?,
+            ))
+        })
+        .collect();
     let mut entries: Vec<(i64, String, String)> = descriptor["modules"]
         .as_array()
         .map(|list| {
@@ -516,9 +539,28 @@ fn load_modules(
                         .and_then(|s| s.lines().find(|l| !l.trim().is_empty()))
                         .and_then(|s| label(s.trim_start_matches('#'), 80))
                         .unwrap_or_else(|| aid.clone());
+                    let skill = module["levels"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .take(200)
+                        .find(|level| level["activity"].as_str() == Some(aid.as_str()))
+                        .and_then(|level| level["primary_skill"].as_str())
+                        .filter(|skill| {
+                            module["skills"]
+                                .as_array()
+                                .is_some_and(|list| list.iter().any(|s| s.as_str() == Some(*skill)))
+                        })
+                        .and_then(|skill| {
+                            skills
+                                .get(skill)
+                                .map(|title| (skill.to_owned(), title.clone()))
+                        });
                     Some(ActivityInfo {
                         id: aid,
                         label: text,
+                        skill_id: skill.as_ref().map(|(id, _)| id.clone()),
+                        skill_title: skill.map(|(_, title)| title),
                     })
                 })
                 .collect();
@@ -622,7 +664,11 @@ fn build_row(course: &Course, data: &ForkData, locked: bool) -> StudentRow {
                             activity_id: label(a["activity_id"].as_str()?, 128)?,
                             attempts: small(&a["attempts"]),
                             passed: a["passed"] == true,
-                            best_percent: percent(&a["best_score"]),
+                            best_percent: if locked {
+                                None
+                            } else {
+                                percent(&a["best_score"])
+                            },
                         })
                     })
                     .collect()
@@ -633,7 +679,11 @@ fn build_row(course: &Course, data: &ForkData, locked: bool) -> StudentRow {
             passed: small(&m["activities_passed"]).min(total),
             total,
             attempts: activities.iter().map(|a| a.attempts).sum(),
-            checkpoint_percent: percent(&m["best_assessment"]),
+            checkpoint_percent: if locked {
+                None
+            } else {
+                percent(&m["best_assessment"])
+            },
             activities,
             module_id: id,
         });
@@ -662,6 +712,10 @@ fn build_row(course: &Course, data: &ForkData, locked: bool) -> StudentRow {
             finished: p["finished"] == true,
         })
     });
+    let checkpoints = outcome
+        .filter(|_| data_level == DataLevel::Full)
+        .and_then(|o| o["checkpoints"].as_array())
+        .filter(|list| list.len() <= MAX_MODULES && list.iter().all(|c| c["passed"].is_boolean()));
     StudentRow {
         fork: data.fork.clone(),
         login: data.login.clone(),
@@ -673,6 +727,16 @@ fn build_row(course: &Course, data: &ForkData, locked: bool) -> StudentRow {
         xp: snapshot.and_then(|s| s["summary"]["xp_total"].as_u64()),
         activities_passed,
         activities_total,
+        checkpoints_passed: checkpoints
+            .map(|list| list.iter().filter(|c| c["passed"] == true).count() as u32),
+        checkpoints_total: checkpoints.map(|list| list.len() as u32),
+        checkpoints_below_pass: checkpoints.map(|list| {
+            list.iter()
+                .filter(|c| {
+                    c["passed"] == false && c["best_percent"].as_u64().is_some_and(|n| n <= 100)
+                })
+                .count() as u32
+        }),
         modules_complete,
         modules_total,
         current_module,

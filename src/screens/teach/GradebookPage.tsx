@@ -5,7 +5,6 @@ import { routes } from "../../app/routes";
 import type { AppError } from "../../ipc/bindings/AppError";
 import type { Gradebook } from "../../ipc/bindings/Gradebook";
 import type { SavedFile } from "../../ipc/bindings/SavedFile";
-import type { StudentRow } from "../../ipc/bindings/StudentRow";
 import { courseGradebook, saveGradebook } from "../../ipc/commands";
 import { ProgressBar } from "../../ui/components/ProgressBar";
 import { StateView } from "../../ui/components/StateView";
@@ -15,6 +14,7 @@ import { useTeachOrg } from "./useTeachOrg";
 import {
   STATUS_TEXT,
   checkpointAverage,
+  checkpointCompletion,
   courseStats,
   displayName,
   gradebookCsv,
@@ -22,17 +22,17 @@ import {
   moduleStats,
   needsAttention,
   percentDone,
-  relativeDay,
   studentStatus,
   type StudentStatus,
 } from "./analytics";
 import { Select } from "../../ui/components/Select";
 import { ShareIcon } from "../../ui/icons";
 import { ShareDialog } from "./ShareDialog";
+import { practicePatterns, submittedConcepts } from "./learningSupport";
 
 type Tab = "students" | "modules" | "activities";
-type Filter = "all" | "attention" | "finished" | "not-started";
-type SortKey = "name" | "progress" | "checkpoint" | "last" | "status";
+type Filter = "all" | "attention" | "practice" | "assessment" | "finished" | "not-started";
+type SortKey = "name" | "progress" | "marks" | "checkpoint" | "status";
 
 const STATUS_ORDER: StudentStatus[] = [
   "flagged",
@@ -111,8 +111,7 @@ export function GradebookView({
         <div>
           <h1>{book.title}</h1>
           <p className="muted">
-            {book.repository} · version {book.version} · updated{" "}
-            {new Date(now).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+            Updated {new Date(now).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
           </p>
         </div>
         <div className="gradebook-actions">
@@ -148,15 +147,7 @@ export function GradebookView({
 
       {book.protected && !book.readable && (
         <div className="teach-banner tone-warning" role="note">
-          <strong>Names, scores and code are hidden.</strong> This course encrypts student work, and
-          this device has no key listed in its trainer_recipients. You are seeing public progress
-          only. Copy your public key on the Teach start page and add it to the course.
-        </div>
-      )}
-      {!book.protected && (
-        <div className="teach-banner tone-info" role="note">
-          This course does not protect submissions, so students’ work is public on GitHub. Turn on
-          protect_submissions to keep it private to trainers.
+          <strong>Names, scores and code are hidden.</strong> This device needs the course key.
         </div>
       )}
       {book.incomplete && (
@@ -167,32 +158,24 @@ export function GradebookView({
 
       <dl className="stat-tiles">
         <div>
+          <dt>Assessment average</dt>
+          <dd>{stats.averageCheckpoint === null ? "—" : String(stats.averageCheckpoint) + "%"}</dd>
+        </div>
+        <div>
+          <dt>Checkpoints passed</dt>
+          <dd>
+            {stats.checkpointsTotal
+              ? String(stats.checkpointsPassed) + "/" + String(stats.checkpointsTotal)
+              : "—"}
+          </dd>
+        </div>
+        <div>
           <dt>Students</dt>
           <dd>{stats.students}</dd>
-          <span className="muted">{stats.started} started</span>
-        </div>
-        <div>
-          <dt>Finished the course</dt>
-          <dd>{stats.finished}</dd>
-          <span className="muted">
-            {stats.started ? `${String(Math.round((100 * stats.finished) / stats.started))}%` : "—"}{" "}
-            of those started
-          </span>
-        </div>
-        <div>
-          <dt>Average progress</dt>
-          <dd>{stats.averageProgress === null ? "—" : `${String(stats.averageProgress)}%`}</dd>
-          <span className="muted">activities passed</span>
-        </div>
-        <div>
-          <dt>Average checkpoint</dt>
-          <dd>{stats.averageCheckpoint === null ? "—" : `${String(stats.averageCheckpoint)}%`}</dd>
-          <span className="muted">best score per checkpoint</span>
         </div>
         <div className={stats.attention ? "tile-alert" : undefined}>
           <dt>Need attention</dt>
           <dd>{stats.attention}</dd>
-          <span className="muted">inactive, flagged or outdated</span>
         </div>
       </dl>
 
@@ -223,33 +206,80 @@ function StudentTable({ book, now }: { book: Gradebook; now: number }) {
   const org = useTeachOrg();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
-  const [sort, setSort] = useState<{ key: SortKey; asc: boolean }>({ key: "status", asc: true });
-  const titles = new Map(book.modules.map((m) => [m.id, m.title]));
+  const [sort, setSort] = useState<{ key: SortKey; asc: boolean }>({ key: "marks", asc: false });
 
+  const [assessment, setAssessment] = useState("");
+  const options = useMemo(() => {
+    const ids = new Set(
+      book.students.flatMap((s) =>
+        s.data === "full"
+          ? s.modules.filter((m) => m.checkpoint_percent !== null).map((m) => m.module_id)
+          : [],
+      ),
+    );
+    return book.modules.filter((m) => ids.has(m.id)).map((m) => ({ value: m.id, label: m.title }));
+  }, [book]);
+  const selected = options.some((o) => o.value === assessment) ? assessment : "";
+  const practiceSupport = useMemo(
+    () =>
+      new Set(
+        book.students
+          .filter(
+            (s) =>
+              practicePatterns(s, book).needsPractice.length > 0 ||
+              submittedConcepts(s, book).some((c) => c.unpassed >= 2),
+          )
+          .map((s) => s.fork),
+      ),
+    [book],
+  );
+  const assessmentSupport = useMemo(
+    () =>
+      new Set(
+        book.students
+          .filter(
+            (s) =>
+              s.data === "full" &&
+              s.content_version === book.version &&
+              (s.checkpoints_below_pass ?? 0) > 0,
+          )
+          .map((s) => s.fork),
+      ),
+    [book],
+  );
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
     const withStatus = book.students.map((s) => ({
       s,
+      mark: selected
+        ? s.data === "full"
+          ? (s.modules.find((m) => m.module_id === selected)?.checkpoint_percent ?? null)
+          : null
+        : checkpointAverage(s),
       status: studentStatus(s, book.version, now),
     }));
     const filtered = withStatus.filter(({ s, status }) => {
       if (q && !`${s.name ?? ""} ${s.register_number ?? ""} ${s.login}`.toLowerCase().includes(q))
         return false;
       if (filter === "attention") return needsAttention(status);
+      if (filter === "practice") return practiceSupport.has(s.fork);
+      if (filter === "assessment") return assessmentSupport.has(s.fork);
       if (filter === "finished") return status === "finished";
       if (filter === "not-started") return status === "not-started";
       return true;
     });
-    const value = (r: { s: StudentRow; status: StudentStatus }): number | string => {
+    const value = (r: (typeof withStatus)[number]): number | string => {
       switch (sort.key) {
         case "name":
           return displayName(r.s).toLowerCase();
         case "progress":
           return percentDone(r.s);
         case "checkpoint":
-          return checkpointAverage(r.s) ?? -1;
-        case "last":
-          return r.s.last_sent ? Date.parse(r.s.last_sent) : 0;
+          return r.s.checkpoints_total && r.s.checkpoints_passed !== null
+            ? r.s.checkpoints_passed / r.s.checkpoints_total
+            : -1;
+        case "marks":
+          return r.mark ?? -1;
         case "status":
           return STATUS_ORDER.indexOf(r.status);
       }
@@ -257,10 +287,11 @@ function StudentTable({ book, now }: { book: Gradebook; now: number }) {
     return filtered.sort((a, b) => {
       const x = value(a);
       const y = value(b);
+      if (x === -1 || y === -1) return Number(x === -1) - Number(y === -1);
       const c = x < y ? -1 : x > y ? 1 : 0;
       return sort.asc ? c : -c;
     });
-  }, [book, now, search, filter, sort]);
+  }, [book, now, search, filter, sort, selected, practiceSupport, assessmentSupport]);
 
   const header = (key: SortKey, text: string) => (
     <th scope="col" aria-sort={sort.key === key ? (sort.asc ? "ascending" : "descending") : "none"}>
@@ -287,10 +318,24 @@ function StudentTable({ book, now }: { book: Gradebook; now: number }) {
         <input
           type="search"
           aria-label="Find a student"
-          placeholder="Find by name, register number or GitHub"
+          placeholder="Name, register number or GitHub"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
+        {options.length > 0 && (
+          <div className="toolbar-field marks-field">
+            <label htmlFor="gradebook-marks">Assessment</label>
+            <Select
+              id="gradebook-marks"
+              value={selected}
+              onChange={(value) => {
+                setAssessment(value);
+                setSort({ key: "marks", asc: false });
+              }}
+              options={[{ value: "", label: "Overall average" }, ...options]}
+            />
+          </div>
+        )}
         <div className="toolbar-field">
           <label htmlFor="gradebook-filter">Show</label>
           <Select<Filter>
@@ -300,6 +345,11 @@ function StudentTable({ book, now }: { book: Gradebook; now: number }) {
             options={[
               { value: "all", label: "All students" },
               { value: "attention", label: "Need attention" },
+              { value: "practice", label: `Practice support (${String(practiceSupport.size)})` },
+              {
+                value: "assessment",
+                label: `Assessment support (${String(assessmentSupport.size)})`,
+              },
               { value: "finished", label: "Finished" },
               { value: "not-started", label: "Not started" },
             ]}
@@ -307,21 +357,18 @@ function StudentTable({ book, now }: { book: Gradebook; now: number }) {
         </div>
       </div>
       <div className="table-scroll">
-        <table className="gradebook">
+        <table className="gradebook roster">
           <thead>
             <tr>
               {header("name", "Student")}
+              {header("marks", selected ? "Best mark" : "Assessment avg.")}
+              {header("checkpoint", "Checkpoints passed")}
               {header("progress", "Progress")}
-              <th scope="col">Working on</th>
-              {header("checkpoint", "Checkpoints")}
-              <th scope="col">Project</th>
-              {header("last", "Last sent")}
               {header("status", "Status")}
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ s, status }) => {
-              const cp = checkpointAverage(s);
+            {rows.map(({ s, status, mark: cp }) => {
               const open = () => void navigate(routes.teachStudent(book.repository, s.fork, org));
               return (
                 <tr key={s.fork} className="clickable" onClick={open}>
@@ -332,34 +379,38 @@ function StudentTable({ book, now }: { book: Gradebook; now: number }) {
                     >
                       {displayName(s)}
                     </Link>
-                    <small className="muted">
-                      {[s.register_number, s.name ? `@${s.login}` : null]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </small>
+                    {s.register_number && <small className="muted">{s.register_number}</small>}
+                    <span className="compact-status">
+                      <StatusBadge tone={STATUS_TEXT[status].tone}>
+                        {STATUS_TEXT[status].text}
+                      </StatusBadge>
+                    </span>
                   </th>
                   <td>
-                    {s.data === "missing" ? (
-                      <span className="muted">No work sent yet</span>
-                    ) : (
-                      <ProgressBar
-                        size="sm"
-                        percent={percentDone(s)}
-                        label={`${displayName(s)} progress`}
-                        text={`${String(percentDone(s))}% · ${String(s.modules_complete)}/${String(s.modules_total)} modules`}
-                      />
+                    <strong>{cp === null ? "—" : String(cp) + "%"}</strong>
+                  </td>
+                  <td>
+                    {checkpointCompletion(s)}
+                    {assessmentSupport.has(s.fork) && (
+                      <small className="assessment-support">
+                        {s.checkpoints_below_pass} below pass mark
+                      </small>
                     )}
                   </td>
                   <td>
-                    {s.current_module ? (titles.get(s.current_module) ?? s.current_module) : "—"}
+                    {s.data === "missing" || !s.activities_total ? (
+                      "—"
+                    ) : (
+                      <span className="class-progress">
+                        <progress
+                          value={percentDone(s)}
+                          max={100}
+                          aria-label={displayName(s) + " progress"}
+                        />
+                        {percentDone(s)}%
+                      </span>
+                    )}
                   </td>
-                  <td>{cp === null ? "—" : `${String(cp)}%`}</td>
-                  <td>
-                    {s.project
-                      ? `${String(s.project.steps_passed)}/${String(s.project.steps_total)}${s.project.finished ? " ✓" : ""}`
-                      : "—"}
-                  </td>
-                  <td>{relativeDay(s.last_sent, now)}</td>
                   <td>
                     <StatusBadge tone={STATUS_TEXT[status].tone}>
                       {STATUS_TEXT[status].text}
@@ -388,7 +439,7 @@ function ModuleTable({ book }: { book: Gradebook }) {
             <th scope="col">Module</th>
             <th scope="col">Completed</th>
             <th scope="col">Started</th>
-            <th scope="col">Average checkpoint</th>
+            <th scope="col">Assessment average</th>
           </tr>
         </thead>
         <tbody>

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -211,7 +211,9 @@ describe("Assessment screen", () => {
     expect(screen.getByText(/Pass mark \d+%\./)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try the assessment again" })).toBeInTheDocument();
     // The result is sent to the trainer by itself (ADR-0027); here GitHub isn't connected.
-    expect(await screen.findByText(/connect GitHub on the Submissions page/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Connect GitHub in Settings → Profile & GitHub/),
+    ).toBeInTheDocument();
   });
 
   it("shows the result of an attempt that ran out of time while the app was closed", async () => {
@@ -270,6 +272,74 @@ describe("Assessment screen", () => {
     expect(
       screen.getByText("You saved an answer earlier. Saving again replaces it."),
     ).toBeInTheDocument();
+  });
+
+  it("allows internal ordering in a locked checkpoint while blocking external drops", async () => {
+    const question = mc("q1", "Order the steps");
+    const session: SessionView = {
+      ...SESSION,
+      questions: [
+        {
+          ...question,
+          activity: {
+            ...question.activity,
+            type: "ordering",
+            data: {
+              id: "q1",
+              type: "ordering",
+              version: 1,
+              prompt: "Order the steps",
+              items: [
+                { id: "a", text: "Print" },
+                { id: "b", text: "Read" },
+                { id: "c", text: "Compute" },
+              ],
+            },
+          },
+        },
+      ],
+    };
+    const { container, calls } = setup({
+      get_assessment: () => intro({ session, can_start: false }),
+      set_checkpoint_lock: () => true,
+      record_focus: () => true,
+      save_assessment_answer: () => ({ attempt_id: 11, needs_review: false }),
+    });
+    const handle = await screen.findByRole("button", { name: /Reorder: Print/ });
+    expect(document.documentElement.dataset.checkpoint).toBe("locked");
+    const list = container.querySelector("ol.ordering");
+    if (!list) throw new Error("Missing ordering list");
+    vi.spyOn(list, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 300, 150));
+    Array.from(list.children).forEach((row, i) => {
+      vi.spyOn(row, "getBoundingClientRect").mockReturnValue(new DOMRect(0, i * 50, 300, 50));
+    });
+    fireEvent.pointerDown(handle, {
+      pointerId: 1,
+      isPrimary: true,
+      button: 0,
+      clientX: 20,
+      clientY: 25,
+    });
+    fireEvent.pointerMove(handle, { pointerId: 1, isPrimary: true, clientX: 20, clientY: 125 });
+    fireEvent.pointerUp(handle, { pointerId: 1, isPrimary: true, clientX: 20, clientY: 125 });
+    await userEvent.click(screen.getByRole("button", { name: "Save answer" }));
+    await waitFor(() =>
+      expect(calls.find(([name]) => name === "save_assessment_answer")?.[1].response).toEqual({
+        kind: "order",
+        order: ["b", "c", "a"],
+      }),
+    );
+    expect(
+      calls.filter(([name, args]) => name === "record_focus" && args.event === "drop"),
+    ).toHaveLength(0);
+    act(() => {
+      expect(window.dispatchEvent(new Event("drop", { cancelable: true }))).toBe(false);
+    });
+    await waitFor(() =>
+      expect(calls.some(([name, args]) => name === "record_focus" && args.event === "drop")).toBe(
+        true,
+      ),
+    );
   });
 });
 

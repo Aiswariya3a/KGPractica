@@ -16,6 +16,7 @@ import {
 } from "./analytics";
 import { GradebookView } from "./GradebookPage";
 import { StudentView } from "./StudentPage";
+import { practicePatterns, submittedConcepts } from "./learningSupport";
 import { chooseOption } from "../../test/select";
 
 const NOW = Date.parse("2026-12-18T12:00:00Z");
@@ -32,6 +33,9 @@ function student(over: Partial<StudentRow> & { fork: string }): StudentRow {
     xp: 100,
     activities_passed: 1,
     activities_total: 2,
+    checkpoints_passed: over.data === "missing" ? null : 1,
+    checkpoints_total: over.data === "missing" ? null : 2,
+    checkpoints_below_pass: over.data === "missing" ? null : 0,
     modules_complete: 1,
     modules_total: 2,
     current_module: "capacity",
@@ -106,6 +110,66 @@ function wrap(children: ReactNode) {
 }
 
 describe("gradebook analytics", () => {
+  it("groups only explicitly tagged current-version scored tasks across modules", () => {
+    const tagged = {
+      ...book,
+      modules: book.modules.map((m) => ({
+        ...m,
+        activities: m.activities.map((a) => ({ ...a, skill_id: "count", skill_title: "Counting" })),
+      })),
+    };
+    const s = book.students[0];
+    if (!s) throw new Error("Missing student fixture");
+    expect(submittedConcepts(s, tagged)).toEqual([
+      { id: "count", title: "Counting", passed: 1, unpassed: 1 },
+    ]);
+    const missed = {
+      ...s,
+      modules: s.modules.map((m) => ({
+        ...m,
+        activities: m.activities.map((a) => ({ ...a, passed: false, attempts: 1 })),
+      })),
+    };
+    expect(submittedConcepts(missed, tagged)[0]?.unpassed).toBe(2);
+    expect(submittedConcepts({ ...s, content_version: "old" }, tagged)).toEqual([]);
+    expect(submittedConcepts({ ...s, data: "locked" }, tagged)).toEqual([]);
+    expect(submittedConcepts(s, book)).toEqual([]);
+    const unknown = {
+      ...s,
+      modules: s.modules.map((m) => ({
+        ...m,
+        activities: m.activities.map((a) => ({ ...a, best_percent: null })),
+      })),
+    };
+    expect(submittedConcepts(unknown, tagged)).toEqual([]);
+  });
+  it("finds repeated unpassed practice and passes after multiple attempts, without inferring from locked or stale data", () => {
+    const s = book.students[0];
+    if (!s) throw new Error("Missing student fixture");
+    expect(practicePatterns(s, book)).toEqual({
+      needsPractice: [{ moduleId: "capacity", activityId: "practice", attempts: 2 }],
+      persisted: [{ moduleId: "stock", activityId: "practice", attempts: 3 }],
+    });
+    for (const row of [
+      { ...s, data: "locked" as const },
+      { ...s, data: "missing" as const },
+      { ...s, content_version: "old" },
+    ]) {
+      expect(practicePatterns(row, book)).toEqual({ needsPractice: [], persisted: [] });
+    }
+    expect(
+      practicePatterns(
+        {
+          ...s,
+          modules: s.modules.map((m) => ({
+            ...m,
+            activities: m.activities.map((a) => ({ ...a, attempts: 1 })),
+          })),
+        },
+        book,
+      ).needsPractice,
+    ).toHaveLength(0);
+  });
   it("gives each student one status, most urgent first", () => {
     const statuses = book.students.map((s) => studentStatus(s, book.version, NOW));
     expect(statuses).toEqual(["on-track", "finished", "inactive", "flagged", "not-started"]);
@@ -120,7 +184,8 @@ describe("gradebook analytics", () => {
       started: 4,
       finished: 1,
       attention: 2,
-      averageProgress: 63,
+      checkpointsPassed: 4,
+      checkpointsTotal: 8,
       averageCheckpoint: 80,
     });
     const modules = moduleStats(book);
@@ -136,22 +201,65 @@ describe("gradebook analytics", () => {
     const lines = csv.trim().split("\r\n");
     expect(lines).toHaveLength(6);
     expect(lines[0]).toContain("Checkpoint: Count the parcels");
-    expect(lines[1]).toContain("Asha R,711726UCS123,asha,On track,50");
+    expect(lines[1]).toContain("Asha R,711726UCS123,asha,In progress,50");
     expect(csv).toContain("'=HYPERLINK(1)");
     expect(csv).not.toMatch(/(^|,)=HYPERLINK/m);
   });
 });
 
 describe("gradebook screen", () => {
+  it("puts marks first and keeps missing marks below a zero in both directions", async () => {
+    const user = userEvent.setup();
+    const zero = student({
+      fork: "zero/course",
+      name: "Zero",
+      checkpoints_passed: 0,
+      checkpoints_below_pass: 1,
+    });
+    zero.modules = zero.modules.map((m) => ({ ...m, checkpoint_percent: 0 }));
+    const missing = student({ fork: "none/course", name: "None", data: "missing", modules: [] });
+    const high = student({ fork: "high/course", name: "High" });
+    render(
+      wrap(
+        <GradebookView
+          book={{ ...book, protected: false, students: [missing, zero, high] }}
+          now={NOW}
+        />,
+      ),
+    );
+    const order = () =>
+      screen.getAllByRole("rowheader").map((r) => within(r).getByRole("link").textContent);
+    expect(order()).toEqual(["High", "Zero", "None"]);
+    expect(screen.getByText("0%")).toBeInTheDocument();
+    expect(screen.getByText("0/2")).toBeInTheDocument();
+    await chooseOption("Assessment", "Route a delivery", user);
+    expect(screen.getByRole("columnheader", { name: /Best mark/ })).toBeInTheDocument();
+    expect(screen.queryByText("80%", { selector: "strong" })).toBeNull();
+    expect(screen.getByText("0%", { selector: "strong" })).toBeInTheDocument();
+    await chooseOption("Assessment", "Overall average", user);
+    expect(screen.queryByText(/protect_submissions/)).toBeNull();
+    await chooseOption("Show", "Assessment support (1)", user);
+    expect(order()).toEqual(["Zero"]);
+    expect(screen.getByText("1 below pass mark")).toBeVisible();
+    await chooseOption("Show", "All students", user);
+    await user.click(screen.getByRole("button", { name: /Assessment avg/ }));
+    expect(order()).toEqual(["Zero", "High", "None"]);
+    await user.click(screen.getByRole("button", { name: /Checkpoints passed/ }));
+    expect(order()).toEqual(["High", "Zero", "None"]);
+  });
+
   it("lists students, filters those needing attention and sorts", async () => {
     const user = userEvent.setup();
     render(wrap(<GradebookView book={book} now={NOW} />));
     expect(screen.getByRole("heading", { name: "Dispatch Lab" })).toBeInTheDocument();
+    expect(screen.getAllByRole("columnheader")).toHaveLength(5);
     const tiles = screen.getByText("Need attention", { selector: "dt" }).closest("div");
     expect(within(tiles as HTMLElement).getByText("2")).toBeInTheDocument();
     expect(screen.getAllByRole("row")).toHaveLength(6);
     await chooseOption("Show", "Need attention", user);
     expect(screen.getAllByRole("row")).toHaveLength(3);
+    await chooseOption("Show", "Practice support (4)", user);
+    expect(screen.getAllByRole("row")).toHaveLength(5);
     await chooseOption("Show", "All students", user);
     await user.type(screen.getByRole("searchbox", { name: "Find a student" }), "711726");
     expect(screen.getAllByRole("row")).toHaveLength(2);
@@ -202,7 +310,10 @@ describe("student screen", () => {
         passed: true,
       },
     ],
-    skills: [{ title: "Count", state: "can_do" }],
+    skills: [
+      { title: "Count", state: "can_do" },
+      { title: "Route", state: "practising" },
+    ],
     attempts: [
       {
         at: daysAgo(1),
@@ -212,6 +323,15 @@ describe("student screen", () => {
         passed: false,
         score: 0,
         max_score: 1,
+      },
+      {
+        at: daysAgo(2),
+        kind: "assessment",
+        module_id: "stock",
+        activity_id: null,
+        passed: null,
+        score: 10000,
+        max_score: 10000,
       },
     ],
     placement: null,
@@ -240,15 +360,81 @@ describe("student screen", () => {
     })),
   };
 
+  it("prioritises below-pass results and keeps untaken marks distinct from zero", () => {
+    const checks = [
+      { module_id: "stock", title: "Count", needed_percent: 60, best_percent: 85, passed: true },
+      {
+        module_id: "later",
+        title: "Schedule",
+        needed_percent: 50,
+        best_percent: null,
+        passed: false,
+      },
+      { module_id: "capacity", title: "Plan", needed_percent: 70, best_percent: 0, passed: false },
+    ];
+    render(wrap(<StudentView detail={{ ...detail, checkpoints: checks }} book={book} now={NOW} />));
+    const results = within(screen.getByRole("tabpanel")).getAllByRole("listitem");
+    expect(results[0]).toHaveTextContent("Plan");
+    expect(results[0]?.querySelector(".mark-value")).toHaveTextContent(/^0%$/);
+    expect(results[0]).toHaveTextContent("Below pass mark");
+    expect(results[1]).toHaveTextContent("Not taken");
+    expect(results[2]?.querySelector(".mark-value")).toHaveTextContent(/^85%$/);
+    expect(results[2]).toHaveTextContent("Passed");
+  });
+
+  it("shows a concept weakness from distinct scored tasks without prescribing trainer actions", () => {
+    const tagged: Gradebook = {
+      ...book,
+      modules: book.modules.map((m) => ({
+        ...m,
+        activities: m.activities.map((a) => ({ ...a, skill_id: "count", skill_title: "Counting" })),
+      })),
+    };
+    const row = {
+      ...detail.row,
+      modules: detail.row.modules.map((m) => ({
+        ...m,
+        activities: m.activities.map((a) => ({ ...a, passed: false, attempts: 1 })),
+      })),
+    };
+    render(wrap(<StudentView detail={{ ...detail, row }} book={tagged} now={NOW} />));
+    const observations = screen.getByRole("region", { name: "Practice observations" });
+    expect(within(observations).getByText("Concepts needing practice")).toBeVisible();
+    expect(within(observations).getByText("Counting")).toBeVisible();
+    expect(within(observations).getByText("2 unpassed of 2 attempted")).toBeVisible();
+    expect(within(observations).queryByText(/Discuss the approach/)).toBeNull();
+  });
+
   it("shows progress, attempts and code", async () => {
     const user = userEvent.setup();
     const open = vi.fn(() => Promise.resolve());
     render(wrap(<StudentView detail={detail} book={book} now={NOW} open={open} />));
     expect(screen.getByRole("heading", { name: "Asha R" })).toBeInTheDocument();
-    expect(screen.getByText("Fit the van")).toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: /Attempts/ }));
+    expect(screen.getByRole("tab", { name: "Results" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("Pass mark 70%")).toBeVisible();
+    expect(screen.queryByRole("tab", { name: /Attempts|Code|Details/ })).toBeNull();
+    expect(screen.queryByText("Failed 0/1")).toBeNull();
+    await user.click(screen.getByText(/Skills ·/));
+    expect(screen.getByText("Count")).toBeVisible();
+    expect(screen.getByText("Route")).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Needs practice" })).toBeVisible();
+    expect(
+      within(screen.getByRole("region", { name: "Practice observations" })).getByText(
+        "Fit the van",
+      ),
+    ).toBeVisible();
+    await user.click(screen.getByRole("tab", { name: "Practice" }));
+    await user.click(screen.getByText("Route a delivery"));
+    expect(screen.getByText("Fit the van")).toBeVisible();
+    const review = screen.getByRole("button", { name: "Review submitted work" });
+    expect(review).toHaveAttribute("aria-expanded", "false");
+    review.focus();
+    await user.keyboard("{Enter}");
+    expect(review).toHaveAttribute("aria-expanded", "true");
+    await user.click(await screen.findByText(/Attempt history/));
+    expect(await screen.findByText("100%")).toBeInTheDocument();
     expect(screen.getByText("Failed 0/1")).toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: /Code/ }));
+    await user.click(screen.getByText(/Code files/));
     expect(screen.getByLabelText("work/stock/practice.py")).toHaveTextContent("print(1)");
     await user.click(screen.getByRole("button", { name: "Open their copy on GitHub" }));
     expect(open).toHaveBeenCalledWith("https://github.com/asha/dispatch");
@@ -259,15 +445,15 @@ describe("student screen", () => {
     const locked = { ...detail, row: { ...detail.row, data: "locked" as const }, files: [] };
     render(wrap(<StudentView detail={locked} book={book} now={NOW} />));
     expect(screen.getByRole("note")).toHaveTextContent(/no key for this course/);
-    await user.click(screen.getByRole("tab", { name: /Code/ }));
+    expect(screen.queryByText("Review submitted work")).toBeNull();
+    await user.click(screen.getByRole("tab", { name: "Results" }));
     expect(screen.getByText("Hidden without the course key.")).toBeInTheDocument();
   });
 
   it("shows checkpoint interruptions per attempt and as a timeline", async () => {
     const user = userEvent.setup();
     render(wrap(<StudentView detail={detail} book={book} now={NOW} />));
-    const tile = screen.getByText("Checkpoint interruptions", { selector: "dt" }).closest("div");
-    expect(within(tile as HTMLElement).getByText("2")).toBeInTheDocument();
+    expect(screen.queryByText("Left the KGPractica window")).toBeNull();
     await user.click(screen.getByRole("tab", { name: "Checkpoint log (2)" }));
     const row = screen.getByRole("row", { name: /Count the parcels/ });
     expect(within(row).getByText("1 time")).toBeInTheDocument();

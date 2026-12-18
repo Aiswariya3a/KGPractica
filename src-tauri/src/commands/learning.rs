@@ -20,12 +20,77 @@ pub struct PracticeInsight {
     attempts: u32,
     correct: u32,
     estimate: Option<u32>,
+    state: ConceptState,
+    latest_passed: u32,
+    latest_missed: u32,
+    recovered: u32,
 }
 #[derive(Serialize, TS)]
 #[ts(export)]
 pub struct LearningView {
     enabled: bool,
     insights: Vec<PracticeInsight>,
+    plan: Vec<PracticeRecommendation>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum ConceptState {
+    NeedsPractice,
+    Improving,
+    MoreEvidence,
+    Demonstrated,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum PracticeReason {
+    Targeted,
+    Retry,
+    Reinforce,
+    Next,
+}
+
+#[derive(Serialize, TS)]
+#[ts(export)]
+pub struct PracticeRecommendation {
+    module: String,
+    title: String,
+    activity: String,
+    label: String,
+    reason: PracticeReason,
+    attempts: u32,
+}
+
+#[derive(Default)]
+struct RecentPractice {
+    tries: u32,
+    had_miss: bool,
+    consecutive_passes: u32,
+}
+
+impl RecentPractice {
+    fn observe(&mut self, passed: bool) {
+        self.tries += 1;
+        if passed {
+            self.consecutive_passes += 1;
+        } else {
+            self.had_miss = true;
+            self.consecutive_passes = 0;
+        }
+    }
+
+    fn reason(&self) -> Option<PracticeReason> {
+        if self.consecutive_passes == 0 {
+            Some(PracticeReason::Retry)
+        } else if self.had_miss && self.consecutive_passes == 1 {
+            Some(PracticeReason::Reinforce)
+        } else {
+            None
+        }
+    }
 }
 
 struct Model {
@@ -87,9 +152,10 @@ pub async fn learning_view(
             _ => (),
         }
         let enabled = store.setting(&key)?.as_deref() != Some("disable");
-        let mut result = LearningView {
+        let result = LearningView {
             enabled,
             insights: vec![],
+            plan: vec![],
         };
         if !enabled {
             return Ok(result);
@@ -103,120 +169,302 @@ pub async fn learning_view(
             return Ok(result);
         }
         let path = course_path(&store, &model)?;
-        let mut by_module = HashMap::new();
-        for e in &events {
-            by_module
-                .entry(e.module.as_str())
-                .or_insert_with(Vec::new)
-                .push(e);
-        }
-        for (m, source) in path
-            .modules
-            .iter()
-            .zip(crate::services::levels::modules_in_order(&model))
-        {
-            if !m.unlocked {
-                continue;
-            }
-            let Some(events) = by_module.get(m.module_id.as_str()) else {
-                continue;
-            };
-            let versions: HashMap<_, _> = source
-                .activities
-                .iter()
-                .map(|a| (a.id.as_str(), a.version))
-                .collect();
-            let items: HashMap<_, _> = m
-                .levels
-                .iter()
-                .enumerate()
-                .filter(|(_, l)| l.state != LevelState::Locked)
-                .map(|(i, l)| (l.activity_id.as_str(), i))
-                .collect();
-            let rating = |index: usize| {
-                source.levels[index]
-                    .practice_rating
-                    .map(f64::from)
-                    .unwrap_or_else(|| difficulty(index))
-            };
-            let mut groups = std::collections::BTreeMap::new();
-            for e in events {
-                if let Some(&i) = items.get(e.activity.as_str()) {
-                    groups
-                        .entry(source.levels[i].primary_skill.as_deref())
-                        .or_insert_with(Vec::new)
-                        .push(*e);
-                }
-            }
-            for (skill, events) in groups {
-                let mut profile = Model::new();
-                let mut seen = HashSet::new();
-                let mut missed = HashSet::new();
-                for e in events {
-                    let id = e.activity.as_str();
-                    if versions.get(id) != Some(&e.version) {
-                        continue;
-                    }
-                    if let Some(&i) = items.get(id) {
-                        if !seen.insert(id) {
-                            if e.passed {
-                                missed.remove(id);
-                            }
-                            continue;
-                        }
-                        profile.observe(e.passed, rating(i));
-                        if !e.passed {
-                            missed.insert(id);
-                        }
-                    }
-                }
-                if profile.n == 0 {
-                    continue;
-                }
-                let Some((_, level)) = m
-                    .levels
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, l)| seen.contains(l.activity_id.as_str()))
-                    .min_by_key(|(i, l)| {
-                        (
-                            !missed.contains(l.activity_id.as_str()),
-                            (rating(*i) - profile.rating).abs() as u32,
-                        )
-                    })
-                else {
-                    continue;
-                };
-                result.insights.push(PracticeInsight {
-                    module: m.module_id.clone(),
-                    title: skill
-                        .and_then(|id| model.course.skills.iter().find(|s| s.id == id))
-                        .map(|s| s.title.clone())
-                        .unwrap_or_else(|| m.title.clone()),
-                    activity: level.activity_id.clone(),
-                    label: level
-                        .title
-                        .clone()
-                        .unwrap_or_else(|| format!("Level {}", level.number)),
-                    review: !missed.is_empty(),
-                    attempts: profile.n,
-                    correct: profile.correct,
-                    estimate: (profile.n >= 3).then_some((profile.p * 100.).round() as u32),
-                });
-            }
-        }
-        result
-            .insights
-            .sort_by_key(|i| (!i.review, i.estimate.unwrap_or(50)));
-        Ok(result)
+        Ok(recommend(&model, &path, &events))
     })
     .await
     .map_err(|_| AppError::new(ErrorCode::Internal, "Practice history could not be read"))?
 }
 
+#[derive(Clone)]
+struct Candidate {
+    module: String,
+    activity: String,
+    label: String,
+    version: u32,
+    rating: f64,
+    state: LevelState,
+}
+
+fn concept_state(passed: u32, missed: u32, recovered: u32) -> ConceptState {
+    if missed >= 2 {
+        ConceptState::NeedsPractice
+    } else if passed >= 2 && missed == 0 {
+        ConceptState::Demonstrated
+    } else if recovered > 0 {
+        ConceptState::Improving
+    } else {
+        ConceptState::MoreEvidence
+    }
+}
+
+fn recommend(
+    model: &kgpractica_content::model::CourseModel,
+    path: &crate::services::levels::CoursePath,
+    events: &[kgpractica_store::evidence::Observation],
+) -> LearningView {
+    let mut result = LearningView {
+        enabled: true,
+        insights: vec![],
+        plan: vec![],
+    };
+    // Author-tagged skills aggregate across modules; untagged work remains a module topic.
+    // Never infer concept membership from a prompt or a module's broad list of skills.
+    let mut groups: std::collections::BTreeMap<(bool, String), (String, Vec<Candidate>)> =
+        std::collections::BTreeMap::new();
+    for (m, source) in path
+        .modules
+        .iter()
+        .zip(crate::services::levels::modules_in_order(model))
+    {
+        if !m.unlocked {
+            continue;
+        }
+        let versions: HashMap<_, _> = source
+            .activities
+            .iter()
+            .map(|a| (a.id.as_str(), a.version))
+            .collect();
+        for (i, level) in m.levels.iter().enumerate() {
+            if level.state == LevelState::Locked {
+                continue;
+            }
+            let Some(version) = versions.get(level.activity_id.as_str()) else {
+                continue;
+            };
+            let skill = source.levels[i]
+                .primary_skill
+                .as_ref()
+                .and_then(|id| model.course.skills.iter().find(|s| &s.id == id));
+            let (key, title) = match skill {
+                Some(s) => ((true, s.id.clone()), s.title.clone()),
+                None => ((false, m.module_id.clone()), m.title.clone()),
+            };
+            groups
+                .entry(key)
+                .or_insert_with(|| (title, Vec::new()))
+                .1
+                .push(Candidate {
+                    module: m.module_id.clone(),
+                    activity: level.activity_id.clone(),
+                    label: level
+                        .title
+                        .clone()
+                        .unwrap_or_else(|| format!("Level {}", level.number)),
+                    version: *version,
+                    rating: source.levels[i]
+                        .practice_rating
+                        .map(f64::from)
+                        .unwrap_or_else(|| difficulty(i)),
+                    state: level.state,
+                });
+        }
+    }
+    // Each topic combines distinct current-version exercises, not raw attempt volume.
+    let mut priorities = Vec::new();
+    for ((tagged, _), (title, candidates)) in groups {
+        let items: HashMap<_, _> = candidates
+            .iter()
+            .enumerate()
+            .map(|(i, c)| ((c.module.as_str(), c.activity.as_str()), i))
+            .collect();
+        let mut model = Model::new();
+        let mut seen = HashSet::new();
+        let mut recent: HashMap<usize, RecentPractice> = HashMap::new();
+        for e in events {
+            let Some(&i) = items.get(&(e.module.as_str(), e.activity.as_str())) else {
+                continue;
+            };
+            if candidates[i].version != e.version {
+                continue;
+            }
+            recent.entry(i).or_default().observe(e.passed);
+            if seen.insert(i) {
+                model.observe(e.passed, candidates[i].rating);
+            }
+        }
+        if model.n == 0 {
+            continue;
+        }
+        let missed = recent
+            .values()
+            .filter(|h| h.consecutive_passes == 0)
+            .count() as u32;
+        let passed = model.n - missed;
+        let recovered = recent
+            .values()
+            .filter(|h| h.had_miss && h.consecutive_passes > 0)
+            .count() as u32;
+        let state = concept_state(passed, missed, recovered);
+        let mut add = |candidate: &Candidate, reason: PracticeReason, attempts: u32| {
+            priorities.push((
+                state,
+                PracticeRecommendation {
+                    module: candidate.module.clone(),
+                    title: title.clone(),
+                    activity: candidate.activity.clone(),
+                    label: candidate.label.clone(),
+                    reason,
+                    attempts,
+                },
+            ));
+        };
+        // A distinct available exercise for the same authored concept can target a weakness,
+        // even when the learner has not passed any of that concept's existing attempts.
+        let fresh = candidates
+            .iter()
+            .enumerate()
+            .filter(|(i, c)| {
+                matches!(c.state, LevelState::Current | LevelState::Open) && !seen.contains(i)
+            })
+            .min_by_key(|(_, c)| (c.rating - model.rating).abs() as u32);
+        if let Some((_, c)) = fresh {
+            if tagged && missed > 0 {
+                add(c, PracticeReason::Targeted, 0);
+            } else if missed == 0 && passed > 0 {
+                add(c, PracticeReason::Next, 0);
+            }
+        }
+        for (i, candidate) in candidates.iter().enumerate() {
+            if let Some(history) = recent.get(&i) {
+                if let Some(reason) = history.reason() {
+                    add(candidate, reason, history.tries);
+                }
+            }
+        }
+        let representative = candidates
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| seen.contains(i))
+            .min_by_key(|(i, c)| {
+                (
+                    recent.get(i).and_then(RecentPractice::reason) != Some(PracticeReason::Retry),
+                    (c.rating - model.rating).abs() as u32,
+                )
+            })
+            .map(|(_, c)| c);
+        if let Some(c) = representative {
+            result.insights.push(PracticeInsight {
+                module: c.module.clone(),
+                title,
+                activity: c.activity.clone(),
+                label: c.label.clone(),
+                review: missed > 0,
+                attempts: model.n,
+                correct: model.correct,
+                estimate: (model.n >= 3).then_some((model.p * 100.).round() as u32),
+                state,
+                latest_passed: passed,
+                latest_missed: missed,
+                recovered,
+            });
+        }
+    }
+    result
+        .insights
+        .sort_by_key(|i| (i.state, std::cmp::Reverse(i.latest_missed), i.title.clone()));
+    // Weak concepts outrank ordinary new practice. Targeted alternatives outrank replays.
+    priorities.sort_by_key(|(state, p)| {
+        let priority = if p.reason == PracticeReason::Next {
+            3
+        } else if *state == ConceptState::NeedsPractice {
+            0
+        } else if p.reason == PracticeReason::Reinforce {
+            2
+        } else {
+            1
+        };
+        (priority, p.reason, std::cmp::Reverse(p.attempts))
+    });
+    result.plan = priorities.into_iter().take(4).map(|(_, p)| p).collect();
+    result
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn latest_independent_results_change_the_plan() {
+        let mut h = RecentPractice::default();
+        h.observe(true);
+        assert_eq!(h.reason(), None);
+        h.observe(false);
+        assert_eq!(h.reason(), Some(PracticeReason::Retry));
+        h.observe(true);
+        assert_eq!(h.reason(), Some(PracticeReason::Reinforce));
+        h.observe(true);
+        assert_eq!(h.reason(), None);
+        h.observe(false);
+        assert_eq!(h.reason(), Some(PracticeReason::Retry));
+    }
+    #[test]
+    fn plan_respects_course_path_and_activity_versions() {
+        use kgpractica_content::loader::{app_version, load_course};
+        use kgpractica_store::{Store, evidence::Observation};
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../test-fixtures/courses/valid-full");
+        let model = load_course(&root, &app_version()).model.unwrap();
+        let store = Store::open_in_memory("2026-12-14T10:00:00Z").unwrap();
+        let path = course_path(&store, &model).unwrap();
+        let module = &path.modules[0];
+        let source = crate::services::levels::modules_in_order(&model)[0];
+        let event = |index: usize, passed: bool, stale: bool| {
+            let activity = module.levels[index].activity_id.clone();
+            let version = source
+                .activities
+                .iter()
+                .find(|a| a.id == activity)
+                .unwrap()
+                .version;
+            Observation {
+                module: module.module_id.clone(),
+                activity,
+                version: version + u32::from(stale),
+                passed,
+            }
+        };
+        assert!(
+            recommend(
+                &model,
+                &path,
+                &[event(0, false, true), event(1, false, false)]
+            )
+            .plan
+            .is_empty()
+        );
+        let retry = recommend(&model, &path, &[event(0, false, false)]);
+        assert_eq!(retry.plan.len(), 1);
+        assert_eq!(retry.plan[0].reason, PracticeReason::Retry);
+        let reinforce = recommend(
+            &model,
+            &path,
+            &[event(0, false, false), event(0, true, false)],
+        );
+        assert_eq!(reinforce.plan.len(), 1);
+        assert_eq!(reinforce.plan[0].reason, PracticeReason::Reinforce);
+        assert!(
+            recommend(
+                &model,
+                &path,
+                &[
+                    event(0, false, false),
+                    event(0, true, false),
+                    event(0, true, false)
+                ]
+            )
+            .plan
+            .is_empty()
+        );
+        let mut opened_path = path.clone();
+        opened_path.modules[0].levels[0].state = LevelState::Done;
+        opened_path.modules[0].levels[1].state = LevelState::Current;
+        let same_skill = source.levels[0].primary_skill == source.levels[1].primary_skill;
+        let plan = recommend(&model, &opened_path, &[event(0, true, false)]);
+        assert_eq!(plan.plan.len(), usize::from(same_skill));
+        if same_skill {
+            assert_eq!(plan.plan[0].reason, PracticeReason::Next);
+        }
+    }
+
     #[test]
     fn evidence_changes_estimates() {
         let mut m = Model::new();
@@ -226,5 +474,74 @@ mod tests {
             m.observe(true, 1100.);
         }
         assert!(m.p > 0.9 && m.p <= 1. && m.rating > 1000.);
+    }
+
+    #[test]
+    fn diagnosis_requires_distinct_exercises_and_combines_authored_skills() {
+        use kgpractica_content::loader::{app_version, load_course};
+        use kgpractica_store::{Store, evidence::Observation};
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../test-fixtures/courses/valid-full");
+        let mut model = load_course(&root, &app_version()).model.unwrap();
+        for module in &mut model.modules {
+            for level in &mut module.levels {
+                level.primary_skill = Some("variables".to_owned());
+            }
+        }
+        let store = Store::open_in_memory("2026-12-14T10:00:00Z").unwrap();
+        let mut path = course_path(&store, &model).unwrap();
+        for m in &mut path.modules {
+            m.unlocked = true;
+            for l in &mut m.levels {
+                l.state = LevelState::Open;
+            }
+        }
+        let event = |module: usize, activity: usize, passed: bool| {
+            let m = &path.modules[module];
+            let id = &m.levels[activity].activity_id;
+            let version = model
+                .modules
+                .iter()
+                .find(|s| s.descriptor.id == m.module_id)
+                .unwrap()
+                .activities
+                .iter()
+                .find(|a| &a.id == id)
+                .unwrap()
+                .version;
+            Observation {
+                module: m.module_id.clone(),
+                activity: id.clone(),
+                version,
+                passed,
+            }
+        };
+        let single = recommend(&model, &path, &[event(0, 0, false), event(0, 0, false)]);
+        assert_eq!(single.insights[0].state, ConceptState::MoreEvidence);
+        assert_eq!(single.insights[0].latest_missed, 1);
+        let weak = recommend(&model, &path, &[event(0, 0, false), event(1, 0, false)]);
+        assert_eq!(weak.insights.len(), 1);
+        assert_eq!(weak.insights[0].state, ConceptState::NeedsPractice);
+        assert_eq!(weak.insights[0].latest_missed, 2);
+        assert_eq!(weak.plan[0].reason, PracticeReason::Targeted);
+        let improved = recommend(
+            &model,
+            &path,
+            &[event(0, 0, false), event(1, 0, false), event(0, 0, true)],
+        );
+        assert_eq!(improved.insights[0].state, ConceptState::Improving);
+        assert_eq!(improved.insights[0].recovered, 1);
+        let demonstrated = recommend(
+            &model,
+            &path,
+            &[
+                event(0, 0, false),
+                event(1, 0, false),
+                event(0, 0, true),
+                event(1, 0, true),
+            ],
+        );
+        assert_eq!(demonstrated.insights[0].state, ConceptState::Demonstrated);
+        assert_eq!(demonstrated.insights[0].latest_passed, 2);
     }
 }

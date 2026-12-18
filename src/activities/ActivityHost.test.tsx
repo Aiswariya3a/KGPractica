@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
@@ -285,7 +285,7 @@ describe("ActivityHost", () => {
     );
   });
 
-  it("ordering moves items with buttons and announces each move", async () => {
+  it("ordering moves items with keyboard shortcuts and announces each move", async () => {
     const calls: Record<string, unknown>[] = [];
     mockCommands({ submit_attempt: (args) => (calls.push(args), result(true, [])) });
     host(
@@ -299,15 +299,79 @@ describe("ActivityHost", () => {
         ],
       }),
     );
-    expect(screen.getByRole("button", { name: "Move up: Compute" })).toBeDisabled();
-    await userEvent.click(screen.getByRole("button", { name: "Move up: Read" }));
+    const handle = screen.getByRole("button", { name: /Reorder: Read/ });
+    handle.focus();
+    await userEvent.keyboard("{ArrowUp}");
     expect(screen.getByText("Read moved to position 1 of 3.")).toBeInTheDocument();
     // Focus follows the moved item so keyboard users can keep moving it.
-    expect(screen.getByRole("button", { name: "Move down: Read" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: /Reorder: Read, position 1/ })).toHaveFocus();
     await userEvent.click(screen.getByRole("button", { name: "Check answer" }));
     await waitFor(() =>
       expect(calls[0]?.response).toEqual({ kind: "order", order: ["i1", "i2", "i3"] }),
     );
+  });
+
+  it("ordering drags directly across several rows without native data transfers", async () => {
+    const calls: Record<string, unknown>[] = [];
+    mockCommands({ submit_attempt: (args) => (calls.push(args), result(true, [])) });
+    const { container } = host(
+      view("ordering", {
+        id: "o",
+        prompt: "Order the steps.",
+        items: [
+          { id: "a", text: "Print" },
+          { id: "b", text: "Read" },
+          { id: "c", text: "Compute" },
+        ],
+      }),
+    );
+    const list = container.querySelector("ol.ordering");
+    if (!list) throw new Error("Missing ordering list");
+    vi.spyOn(list, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 300, 150));
+    Array.from(list.children).forEach((row, i) => {
+      vi.spyOn(row, "getBoundingClientRect").mockReturnValue(new DOMRect(0, i * 50, 300, 50));
+    });
+    const handle = screen.getByRole("button", { name: /Reorder: Print/ });
+    fireEvent.pointerDown(handle, {
+      pointerId: 1,
+      isPrimary: true,
+      button: 0,
+      clientX: 20,
+      clientY: 25,
+    });
+    fireEvent.pointerMove(handle, { pointerId: 1, isPrimary: true, clientX: 20, clientY: 125 });
+    expect(list.children[2]).toHaveClass("order-drop-after");
+    fireEvent.pointerUp(handle, { pointerId: 1, isPrimary: true, clientX: 20, clientY: 125 });
+    expect(screen.getByRole("button", { name: /Reorder: Print, position 3/ })).toHaveFocus();
+    await userEvent.click(screen.getByRole("button", { name: "Check answer" }));
+    await waitFor(() =>
+      expect(calls[0]?.response).toEqual({ kind: "order", order: ["b", "c", "a"] }),
+    );
+    expect(screen.getByRole("button", { name: /Reorder: Print/ })).toBeDisabled();
+  });
+
+  it("ordering supports click-to-place and cancellation", async () => {
+    mockCommands({});
+    const { container } = host(
+      view("ordering", {
+        id: "o",
+        prompt: "Order the steps.",
+        items: [
+          { id: "a", text: "Print" },
+          { id: "b", text: "Read" },
+          { id: "c", text: "Compute" },
+        ],
+      }),
+    );
+    expect((await axe(container)).violations).toEqual([]);
+    const handle = screen.getByRole("button", { name: /Reorder: Print/ });
+    await userEvent.click(handle);
+    expect(handle).toHaveAttribute("aria-pressed", "true");
+    await userEvent.keyboard("{Escape}");
+    expect(handle).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(handle);
+    await userEvent.click(screen.getByRole("button", { name: /Reorder: Compute/ }));
+    expect(screen.getByRole("button", { name: /Reorder: Print, position 3/ })).toHaveFocus();
   });
 
   it("ordering keeps the indentation of lines of code", async () => {
@@ -327,9 +391,10 @@ describe("ActivityHost", () => {
     expect(lines).toEqual(["    print(count)", "while count > 0:", "    count = count - 1"]);
     // Screen readers hear the indentation instead of four silent spaces.
     expect(
-      screen.getByRole("button", { name: "Move down: print(count) (indented 4 spaces)" }),
+      screen.getByRole("button", { name: /Reorder: print\(count\) \(indented 4 spaces\)/ }),
     ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Move up: while count > 0:" }));
+    screen.getByRole("button", { name: /Reorder: while count > 0:/ }).focus();
+    await userEvent.keyboard("{Home}");
     expect(screen.getByText("while count > 0: moved to position 1 of 3.")).toBeInTheDocument();
   });
 

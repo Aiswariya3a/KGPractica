@@ -19,11 +19,13 @@ export function Stepper({
   count,
   caption,
   children,
+  guided = false,
 }: {
   label: string;
   count: number;
   caption: (index: number) => string;
   children: (index: number) => ReactNode;
+  guided?: boolean;
 }) {
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -65,69 +67,77 @@ export function Stepper({
   return (
     // The group takes arrow keys while focus is inside it (buttons, the view itself).
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
-    <section className="stepper" aria-label={label} onKeyDown={onKeyDown}>
+    <section
+      className={`stepper${guided ? " stepper-guided" : ""}`}
+      aria-label={label}
+      onKeyDown={onKeyDown}
+    >
       <div className="stepper-controls">
-        <Button
-          variant="ghost"
-          onClick={() => (setPlaying(false), go(0))}
-          aria-disabled={index === 0}
-          aria-label="First step"
-        >
-          ⏮
-        </Button>
-        <Button
-          variant="ghost"
-          onClick={() => (setPlaying(false), go(index - 1))}
-          aria-disabled={index === 0}
-          aria-label="Previous step"
-        >
-          ◀
-        </Button>
-        <Button
-          variant="primary"
-          onClick={() => {
-            if (index >= last && !playing) return;
-            setPlaying((p) => !p);
-          }}
-          aria-disabled={index >= last && !playing}
-          aria-pressed={playing}
-        >
-          {playing ? "Pause" : "Play"}
-        </Button>
-        <Button
-          variant="ghost"
-          onClick={() => (setPlaying(false), go(index + 1))}
-          aria-disabled={index >= last}
-          aria-label="Next step"
-        >
-          ▶
-        </Button>
-        <Button
-          variant="ghost"
-          onClick={() => (setPlaying(false), go(last))}
-          aria-disabled={index >= last}
-          aria-label="Last step"
-        >
-          ⏭
-        </Button>
-        <label htmlFor={sliderId} className="visually-hidden">
-          Step
-        </label>
-        <input
-          id={sliderId}
-          type="range"
-          min={0}
-          max={last}
-          value={index}
-          aria-valuetext={`Step ${String(index + 1)} of ${String(count)}`}
-          onChange={(e) => {
-            setPlaying(false);
-            go(Number(e.target.value));
-          }}
-        />
-        <span className="muted">
-          Step {index + 1} of {count}
-        </span>
+        <div className="stepper-transport" role="group" aria-label="Playback controls">
+          <Button
+            variant="ghost"
+            onClick={() => (setPlaying(false), go(0))}
+            aria-disabled={index === 0}
+            aria-label="First step"
+          >
+            ⏮
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() => (setPlaying(false), go(index - 1))}
+            aria-disabled={index === 0}
+            aria-label="Previous step"
+          >
+            {guided ? "Previous" : "◀"}
+          </Button>
+          <Button
+            variant={guided ? "secondary" : "primary"}
+            onClick={() => {
+              if (index >= last && !playing) return;
+              setPlaying((p) => !p);
+            }}
+            aria-disabled={index >= last && !playing}
+            aria-pressed={playing}
+          >
+            {playing ? "Pause" : "Play"}
+          </Button>
+          <Button
+            variant={guided ? "primary" : "ghost"}
+            onClick={() => (setPlaying(false), go(index + 1))}
+            aria-disabled={index >= last}
+            aria-label="Next step"
+          >
+            {guided ? "Next step" : "▶"}
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() => (setPlaying(false), go(last))}
+            aria-disabled={index >= last}
+            aria-label="Last step"
+          >
+            ⏭
+          </Button>
+        </div>
+        <div className="stepper-timeline">
+          <label htmlFor={sliderId} className="visually-hidden">
+            Step
+          </label>
+          <input
+            id={sliderId}
+            type="range"
+            min={0}
+            max={last}
+            value={index}
+            aria-valuetext={`Step ${String(index + 1)} of ${String(count)}`}
+            onChange={(e) => {
+              setPlaying(false);
+              go(Number(e.target.value));
+            }}
+          />
+          <span className="muted">
+            Step {index + 1} of {count}
+          </span>
+        </div>
         <label htmlFor={speedId} className="visually-hidden">
           Speed
         </label>

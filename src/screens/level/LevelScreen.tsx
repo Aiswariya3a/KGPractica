@@ -38,6 +38,7 @@ import { useOutline } from "../lesson/useOutline";
 import { useGitHubServices } from "../github/services";
 import { requestSend } from "../submissions/autoSubmit";
 import { SendStatus } from "../submissions/SendStatus";
+import { PracticeCoach } from "../progress/PracticeInsights";
 
 export const coursePathKey = (contentId: string) => ["course-path", contentId] as const;
 
@@ -198,6 +199,7 @@ export function LevelScreen({ contentId }: { contentId: string }) {
       );
       void queryClient.invalidateQueries({ queryKey: coursePathKey(contentId) });
       void queryClient.invalidateQueries({ queryKey: ["course-progress"] });
+      void queryClient.invalidateQueries({ queryKey: ["practice-insights", contentId] });
     },
     [queryClient, activitiesKey, contentId, github],
   );
@@ -414,6 +416,16 @@ function LevelView({
               </section>
             ))}
           <section className="level-task" aria-label="Your task" ref={taskRef} tabIndex={-1}>
+            {!passed &&
+              activity.progress.attempts >= 2 &&
+              activity.progress.awaiting_review === null &&
+              activity.progress.best_score !== null && (
+                <PracticeCoach
+                  contentId={contentId}
+                  moduleId={moduleId}
+                  attempts={activity.progress.attempts}
+                />
+              )}
             <CoderServicesContext.Provider value={coder}>
               <ActivityHost
                 contentId={contentId}

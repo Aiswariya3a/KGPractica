@@ -102,6 +102,38 @@ describe("DsaState", () => {
     expect(screen.getByText("head → null (the list is empty)")).toBeInTheDocument();
     expect(screen.getAllByText("Not shown in this step.")).toHaveLength(3);
   });
+
+  it("separates opposing graph arrows and scopes arrow markers to each diagram", () => {
+    const structures: Structure[] = [{ id: "g", kind: "graph", label: "Routes" }];
+    const state: Record<string, StructureState> = {
+      g: {
+        kind: "graph",
+        directed: true,
+        nodes: [
+          { id: "a", label: "A" },
+          { id: "b", label: "B" },
+        ],
+        edges: [
+          { from: "a", to: "b" },
+          { from: "b", to: "a" },
+          { from: "a", to: "a" },
+        ],
+      },
+    };
+    const { container } = render(
+      <>
+        <DsaState structures={structures} state={state} />
+        <DsaState structures={structures} state={state} />
+      </>,
+    );
+    const markers = [...container.querySelectorAll("marker")];
+    expect(new Set(markers.map((m) => m.id)).size).toBe(2);
+    const paths = [...container.querySelectorAll(".dsa-edge")];
+    expect(paths[0]?.getAttribute("d")).not.toBe(paths[1]?.getAttribute("d"));
+    expect(paths[2]?.getAttribute("d")).toContain("C ");
+    expect(paths[0]?.getAttribute("marker-end")).toBe(`url(#${markers[0]?.id})`);
+    expect(paths[3]?.getAttribute("marker-end")).toBe(`url(#${markers[1]?.id})`);
+  });
 });
 
 describe("authored dsa visualizations", () => {
@@ -203,8 +235,8 @@ describe("data structures derived from Python traces", () => {
     };
     render(<PythonTraceView trace={trace} code={"xs = [4, 5]\nprint(xs)\n"} />);
     await userEvent.click(
-      screen.getByRole("checkbox", {
-        name: "Show lists, dicts and linked nodes as data structures",
+      screen.getByRole("button", {
+        name: "Data structures",
       }),
     );
     expect(screen.getByText("No lists, dicts or linked nodes in this step.")).toBeInTheDocument();

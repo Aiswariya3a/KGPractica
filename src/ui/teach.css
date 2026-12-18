@@ -1,6 +1,10 @@
 /* Teach: courses, gradebook and student pages (ADR-0033). */
 .page.teaching {
-  max-width: 1280px;
+  width: 100%;
+  max-width: 1160px;
+  padding: 1.4rem clamp(1rem, 4vw, 3rem) 3rem;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
 .teach-bar {
   display: flex;
@@ -48,7 +52,7 @@
   align-items: start;
   margin-bottom: var(--space-6);
 }
-.teach-title h1 {
+.teaching .teach-title h1 {
   margin: 0 0 var(--space-1);
 }
 @media (max-width: 900px) {
@@ -99,11 +103,13 @@
   font-size: 0.85rem;
   color: var(--color-text-muted);
 }
-.teach-toolbar input[type="search"] {
-  flex: 1;
-  min-width: 14rem;
+.marks-field {
+  width: min(19rem, 100%);
+  grid-template-columns: minmax(0, 1fr);
 }
 .teach-toolbar input[type="search"] {
+  flex: 1;
+  min-width: min(14rem, 100%);
   padding: 0.6rem 0.8rem;
   font: inherit;
   color: inherit;
@@ -173,7 +179,7 @@
   gap: var(--space-4);
   flex-wrap: wrap;
 }
-.gradebook-head h1 {
+.teaching .gradebook-head h1 {
   margin: 0 0 var(--space-1);
 }
 .gradebook-actions {
@@ -202,39 +208,123 @@
   color: var(--color-text);
 }
 
+.teaching .gradebook-head p {
+  margin: 0;
+  font-size: 0.88rem;
+}
+.teaching h1 {
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  line-height: 1.25;
+}
+.teaching .teach-bar {
+  margin-bottom: 1.5rem;
+}
+.teaching .back-link {
+  font-size: 0.88rem;
+  text-decoration: none;
+}
+.teaching .back-link:hover {
+  text-decoration: underline;
+}
+.access-tools:not([open]) {
+  justify-self: end;
+  align-self: center;
+}
+.access-tools summary,
+.shared-entry summary {
+  font-size: 0.9rem;
+}
+.access-tools .public-key {
+  margin-top: 0.8rem;
+}
+.shared-entry {
+  margin-bottom: 1.5rem;
+}
 .stat-tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-  gap: var(--space-3);
-  margin: var(--space-5) 0 var(--space-6);
-}
-.stat-tiles > div {
-  padding: var(--space-4);
-  background: var(--color-surface);
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 1px;
+  background: var(--color-border);
+  margin: 1.4rem 0 1.6rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.stat-tiles > div {
+  background: var(--color-surface);
+  padding: 1rem 1.35rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
 }
 .stat-tiles dt {
-  font-size: 0.85rem;
   color: var(--color-text-muted);
+  font-size: 0.86rem;
+  font-weight: 500;
 }
 .stat-tiles dd {
-  margin: var(--space-1) 0;
-  font-size: 1.8rem;
+  margin: 0.3rem 0 0;
+  font-size: 1.65rem;
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
 }
-.stat-tiles dd.small-dd {
-  font-size: 1.3rem;
+.stat-tiles > div:first-child dd,
+.mark-value,
+.roster td strong {
+  color: var(--color-accent);
 }
-.stat-tiles span {
-  font-size: 0.8rem;
+.stat-tiles .tile-alert dd {
+  color: var(--color-warning);
 }
-.stat-tiles .tile-alert {
-  border-color: var(--color-warning);
-  background: var(--color-warning-soft);
+.teaching .tabs {
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-1);
 }
-
+.teaching .tab-list {
+  padding: 0 1.2rem;
+  gap: 1.4rem;
+  flex-wrap: wrap;
+}
+.teaching .tab {
+  border: none;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  padding: 1rem 0 0.8rem;
+  font-weight: 600;
+  font-size: 0.94rem;
+}
+.teaching .tab[aria-selected="true"] {
+  background: transparent;
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  margin: 0;
+}
+.teaching .tab-panel {
+  padding: 1.25rem;
+  border: 0;
+  border-radius: var(--radius-lg);
+  min-width: 0;
+}
+.teaching .tab-panel .teach-toolbar {
+  margin: 0 0 1rem;
+}
+.teaching .teach-toolbar input,
+.teaching .teach-toolbar .select-button {
+  min-height: 2.7rem;
+  font-size: 0.91rem;
+}
+.teaching .toolbar-field {
+  min-width: 0;
+  max-width: 100%;
+}
+.teaching .gradebook-head > div,
+.teach-title > * {
+  min-width: 0;
+}
 .table-scroll {
   overflow-x: auto;
 }
@@ -252,10 +342,10 @@ table.gradebook {
 }
 .gradebook thead th {
   font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+  background: var(--color-surface-raised);
+  font-weight: 600;
   color: var(--color-text-muted);
-  white-space: nowrap;
+  white-space: normal;
 }
 .gradebook tbody th {
   font-weight: 600;
@@ -266,6 +356,7 @@ table.gradebook {
 .gradebook tr.clickable {
   cursor: pointer;
 }
+.gradebook tr.clickable:focus-within,
 .gradebook tr.clickable:hover {
   background: var(--color-surface-raised);
 }
@@ -293,12 +384,7 @@ table.gradebook {
   border-radius: var(--radius-lg);
   background: var(--color-surface);
 }
-.module-line {
-  display: grid;
-  grid-template-columns: minmax(10rem, 1fr) minmax(12rem, 2fr) auto;
-  gap: var(--space-4);
-  align-items: center;
-}
+
 .activity-list {
   list-style: none;
   padding: 0;
@@ -312,27 +398,231 @@ table.gradebook {
   grid-template-columns: 1.2rem minmax(0, 1fr) auto;
   gap: var(--space-2);
 }
-.two-col {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: var(--space-6);
+
+.gradebook tbody tr:last-child > * {
+  border-bottom: 0;
 }
-@media (max-width: 900px) {
-  .two-col,
-  .module-line {
-    grid-template-columns: 1fr;
+.roster {
+  table-layout: fixed;
+}
+.roster thead th:first-child {
+  width: 29%;
+}
+.roster tbody th a {
+  text-decoration: none;
+  color: var(--color-text);
+}
+.roster tbody th a:hover,
+.roster tr:hover a {
+  text-decoration: underline;
+  color: var(--color-link);
+}
+.roster td strong {
+  font-size: 1.05rem;
+}
+.class-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.86rem;
+}
+.class-progress progress {
+  width: min(50%, 5rem);
+  height: 0.5rem;
+  accent-color: var(--color-accent);
+}
+.teaching .badge {
+  white-space: normal;
+}
+.teaching .module-line {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: calc(100% - 1.6rem);
+  flex-wrap: wrap;
+}
+.student-results h2,
+.teaching .tab-panel h2 {
+  font-size: 1.08rem;
+  margin: 0 0 0.6rem;
+}
+.mark-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mark-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5rem 10rem;
+  gap: 1rem;
+  align-items: center;
+  padding: 1rem 0;
+  border-top: 1px solid var(--color-border);
+}
+.mark-list .badge {
+  justify-self: end;
+}
+.mark-value {
+  font-size: 1.16rem;
+  text-align: right;
+}
+.project-result,
+.skill-review {
+  border-top: 1px solid var(--color-border);
+  padding-top: 1rem;
+}
+.student-results h3 {
+  font-size: 0.94rem;
+  margin: 1rem 0 0.5rem;
+}
+.skill-review ul {
+  list-style: none;
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  padding: 0;
+  margin: 0;
+}
+.skill-review li {
+  padding: 0.3rem 0.65rem;
+  background: var(--color-surface-sunken);
+  border-radius: var(--radius-md);
+  font-size: 0.88rem;
+}
+.record-review {
+  margin-top: 1.3rem;
+  font-size: 0.9rem;
+}
+.record-review > button:first-child {
+  background: none;
+  border: 0;
+  cursor: pointer;
+  padding: 0.5rem 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+.record-review details {
+  margin: 1rem 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  padding: 1rem;
+  border-radius: var(--radius-md);
+}
+.record-review details[open] summary {
+  margin-bottom: 1rem;
+}
+.record-review .table-scroll {
+  max-height: 28rem;
+}
+.code-browser ul {
+  max-height: 25rem;
+  overflow: auto;
+}
+.code-browser > div {
+  min-width: 0;
+}
+@media (max-width: 940px) {
+  .roster th,
+  .roster td {
+    padding: 0.75rem 0.45rem;
+  }
+  .roster thead th:first-child {
+    width: 24%;
+  }
+  .class-progress progress {
+    display: none;
+  }
+  .teaching .marks-field {
+    width: min(15rem, 100%);
   }
 }
-.skill-list {
-  list-style: none;
-  padding: 0;
-  display: grid;
-  gap: var(--space-2);
+@media (max-width: 740px) {
+  .teaching .tab-panel {
+    padding: 0.85rem;
+  }
+  .teaching .tab-list {
+    gap: 0.9rem;
+    padding: 0 0.85rem;
+  }
+  .teaching .tab {
+    font-size: 0.84rem;
+  }
+  .teaching .code-browser,
+  .teaching .event-timeline li {
+    grid-template-columns: 1fr;
+    gap: 0.6rem;
+  }
+  .stat-tiles > div {
+    padding: 0.75rem;
+  }
+  .stat-tiles dd {
+    font-size: 1.3rem;
+  }
+  .stat-tiles dt {
+    font-size: 0.78rem;
+  }
+  .stat-tiles:has(> div:nth-child(4)) {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .roster thead th:nth-child(4),
+  .roster tbody td:nth-child(4) {
+    display: none;
+  }
+  .roster thead th:first-child {
+    width: 30%;
+  }
+  .teaching .activity-list li {
+    grid-template-columns: 1rem 1fr;
+  }
+  .teaching .activity-list .muted {
+    grid-column: 2;
+  }
+  .access-tools:not([open]) {
+    justify-self: start;
+  }
 }
-.skill-list li {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
+.compact-status {
+  display: none;
+}
+@media (max-width: 540px) {
+  .compact-status {
+    display: block;
+    margin-top: 0.35rem;
+  }
+  .roster thead th:last-child,
+  .roster tbody td:last-child {
+    display: none;
+  }
+  .roster thead th:first-child {
+    width: 40%;
+  }
+  .mark-list li {
+    grid-template-columns: 1fr auto;
+    gap: 0.35rem;
+  }
+  .mark-list .badge {
+    grid-column: 1/-1;
+    justify-self: start;
+  }
+  .teaching .teach-toolbar .toolbar-field {
+    width: 100%;
+  }
+  .teaching .gradebook-actions {
+    gap: 0.3rem;
+  }
+  .teaching .gradebook-actions button {
+    padding: 0.6rem;
+    font-size: 0.85rem;
+  }
+  .teaching .teach-bar-end {
+    flex-wrap: wrap;
+  }
+  .course-grid {
+    grid-template-columns: 1fr;
+  }
 }
 .code-browser {
   display: grid;
@@ -372,13 +662,6 @@ table.gradebook {
   font-size: 0.85rem;
   overflow: auto;
   max-height: 32rem;
-}
-.details-list dt {
-  font-weight: 600;
-  margin-top: var(--space-3);
-}
-.details-list dd {
-  margin: var(--space-1) 0 0;
 }
 .flag-list {
   list-style: none;
@@ -435,13 +718,23 @@ table.gradebook {
   width: 1.1em;
   height: 1.1em;
 }
+.dialog:has(> .share-dialog) {
+  width: min(38rem, calc(100vw - 2rem));
+  padding: clamp(1rem, 4vw, var(--space-6));
+  overflow-wrap: anywhere;
+}
+.dialog:has(> .share-dialog) > h2 {
+  margin-top: 0;
+}
 .share-dialog {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
-  min-width: min(34rem, 80vw);
+  container-type: inline-size;
 }
 .share-add {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1);
 }
 .share-add label {
@@ -453,6 +746,7 @@ table.gradebook {
 }
 .share-add-row input {
   flex: 1;
+  min-width: 0;
   min-height: 2.6rem;
   padding: 0 var(--space-3);
   border: 1px solid var(--color-border-strong);
@@ -480,14 +774,10 @@ table.gradebook {
 }
 .share-who {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   flex: 1;
   min-width: 0;
   line-height: 1.3;
-}
-.share-who > * {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .share-invite {
   display: grid;
@@ -507,6 +797,7 @@ table.gradebook {
   margin: 0;
   padding: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   max-height: 16rem;
   overflow-y: auto;
@@ -517,7 +808,21 @@ table.gradebook {
 }
 .share-confirm {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
+}
+@container (max-width: 29rem) {
+  .share-person,
+  .share-candidate {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: var(--space-2);
+  }
+  .share-person > :last-child,
+  .share-candidate > :last-child {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
 }
 .share-status:empty {
   display: none;
@@ -557,7 +862,7 @@ table.gradebook {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  margin: calc(-1 * var(--space-2)) 0 var(--space-4);
+  margin: var(--space-3) 0;
   font-size: 0.93rem;
 }
 .open-shared input {
@@ -574,4 +879,47 @@ table.gradebook {
   background: var(--color-danger);
   color: var(--color-surface);
   border-color: transparent;
+}
+.assessment-support {
+  display: block;
+  color: var(--color-warning);
+  font-size: 0.78rem;
+  margin-top: 0.25rem;
+}
+.teaching-focus {
+  border-top: 1px solid var(--color-border);
+  margin-top: 1rem;
+  padding-top: 1rem;
+}
+.focus-observation {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 0.9rem;
+  margin: 0.65rem 0;
+}
+.focus-observation p {
+  margin: 0.25rem 0;
+  font-size: 0.86rem;
+}
+.focus-observation ul {
+  list-style: none;
+  padding: 0;
+  margin: 0.55rem 0;
+}
+.focus-observation li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0;
+  border-top: 1px solid var(--color-border);
+}
+.concept-observations {
+  display: grid;
+  gap: .6rem;
+}
+.concept-observations li small {
+  color: var(--color-text-muted);
+  font-size: .8rem;
 }

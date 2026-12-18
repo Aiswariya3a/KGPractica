@@ -11,7 +11,7 @@ const REPEAT_MS = 800;
 /**
  * Proctored checkpoint mode (ADR-0030). While an attempt is open, the window goes full screen,
  * stays on top and can't be minimised. The app bar and links out are hidden. Copy, paste,
- * drag-and-drop, the context menu, and reload, print, save and developer-tool shortcuts are
+ * native drag-and-drop transfers, the context menu, and reload, print, save and developer-tool shortcuts are
  * blocked. Switching away hides the question.
  *
  * This deters casual cheating; it cannot prevent it (AGENTS invariant 7). Alt+Tab, the Windows key

@@ -44,7 +44,7 @@ Primary navigation is a top bar (KGPractica mark, then the links below, a "Saved
 - **Home** — continue learning, progress tiles, every installed course as a card, sync/update status.
 - **Course** — the course overview: modules, their steps (lesson, practice, checkpoint), prerequisites, completion state.
 - **Achievements** — XP, badges, streak, milestones.
-- **Submissions** — not in the top bar: work is sent automatically (ADR-0027). Reached from Settings → Sending to your trainer, the "connect GitHub" prompts and the integrity notice; it has the details, the history and "Send now".
+- **Settings → Profile & GitHub** contains the account, submission setup, file preview and manual submission for the active course.
 - **Settings** — course source, GitHub connection, appearance, accessibility, updates, diagnostics.
 
 ## 4. Core screens
@@ -125,6 +125,7 @@ The page fills the first screen at 1366×768 in three bands, then a footer row:
 - Do not reveal a correct answer before the learner has made an attempt unless the activity explicitly teaches by demonstration.
 - Code activities: a slim header (the language, and an (i) button whose tooltip lists the keyboard shortcuts), the editor, then one action bar: **Run** and **Run tests** on the left, Reset as a quiet link, and the save state beside **Submit for checking** at the right end. Results sit in tabs: Output, Tests (N), Visualize.
 - Ordering tasks made of code lines show each line in the code font with its indentation exactly as written; screen readers hear "(indented 4 spaces)".
+- Ordering tasks use grip handles for direct pointer reordering with a visible insertion indicator. Selecting a handle and then another handle moves the selected item without dragging. Keyboard users can move the focused item with Up/Down or Home/End; moves are announced and focus follows the item. Internal reordering never uses native data transfers, so it remains available during checkpoints.
 - Support keyboard-only operation and readable focus states.
 
 ### Assessment
@@ -157,8 +158,8 @@ The page fills the first screen at 1366×768 in three bands, then a footer row:
 - Avoid manipulative streak mechanics; do not punish a learner for taking a break.
 - XP rules must be documented and consistent (ADR-0007), and explained in plain language on this screen.
 
-### Submission center
-- Not in the top bar (ADR-0027): sending is automatic after passed levels and checkpoints. Settings shows how sending stands (connected account, last sent, anything waiting) and links here.
+### Submissions in Profile & GitHub
+- Show one GitHub account card. Show submission controls for the active course when signed in.
 - Explain exactly which files will be committed and pushed.
 - Show repository destination, branch, and visibility. Submissions to a fork of a public course are public (ADR-0004).
 - Only files under `submissions/` are committed (ADR-0003).
@@ -167,8 +168,7 @@ The page fills the first screen at 1366×768 in three bands, then a footer row:
 - List encrypted integrity files as "Integrity record — encrypted, readable only by your trainer" (ADR-0012). Never hide a file from the preview.
 - Do not describe submissions as tamper-proof. Explain in plain language that the trainer receives answers and an attempt history, not just scores.
 - Preview changed files and allow excluding optional personal metadata.
-- Submission is explicit and user-initiated: only a press of **Submit to GitHub** commits and pushes.
-- The same **Submit to GitHub** bar appears where the learner finishes something: the end of a lesson, under a checked practice result, after a project's self-review, and on checkpoint results. It names the public fork it sends to and links to this screen ("What is sent"). It runs the same submission (fork check, `submissions/` only); offline, it says nothing was sent and nothing is lost. Without a GitHub sign-in it links here instead of showing the button.
+- After a passed level or finished checkpoint, KGPractica sends work automatically and retries offline submissions (ADR-0027). **Submit to GitHub** starts a manual submission. Opening Settings never starts a submission.
 - Clearly distinguish “saved locally”, “committed locally”, and “pushed to GitHub”.
 
 ### Settings and diagnostics
@@ -287,6 +287,15 @@ and visualization (ADR-0016, ADR-0017, ADR-0018).
    warning in validation.
 9. **Motion with a purpose.** Animation is used only to show change or causality, never as
    decoration. Under reduced motion, transitions become instant and animations become steppable.
+   Python trace references use matching object identifiers and selectable links instead of lines
+   drawn over variables, code or output. Each reference opens its own object, including function
+   and class details; missing objects are labelled rather than linking to an empty location.
+   Code and state panels stack at narrow widths, while large authored diagrams scroll locally.
+   The default Python walkthrough shows actual recorded variable values, before/after changes,
+   list cells, dictionary keys and values, function results and printed output. Caller variables
+   and large groups of variables are disclosed on request. Separate Data structures and Memory
+   details views retain the same step position and provide deeper inspection; neither is required
+   to follow the program. Preview expansion is bounded and unavailable values are labelled.
 10. **Dual coding.** Every visual has a text equivalent (description, captions, transcript), which
     also serves screen-reader users.
 11. **Limits are explained.** When a trace or output is cut short, say why and what to try

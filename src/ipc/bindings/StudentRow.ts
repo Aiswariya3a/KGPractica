@@ -11,7 +11,11 @@ fork: string, login: string, name: string | null, register_number: string | null
 /**
  * The course version the last submission was made with.
  */
-content_version: string | null, last_sent: string | null, xp: number | null, activities_passed: number, activities_total: number, modules_complete: number, modules_total: number, 
+content_version: string | null, last_sent: string | null, xp: number | null, activities_passed: number, activities_total: number, checkpoints_passed: number | null, checkpoints_total: number | null, 
+/**
+ * Finished checkpoints whose reported best score has not met the pass condition.
+ */
+checkpoints_below_pass: number | null, modules_complete: number, modules_total: number, 
 /**
  * The first module, in course order, that is not complete.
  */

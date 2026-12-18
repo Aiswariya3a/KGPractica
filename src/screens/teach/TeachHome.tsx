@@ -69,22 +69,22 @@ export function TeachHome({ login, id }: { login: string; id: number }) {
       <div className="teach-title">
         <div>
           <h1>Your courses</h1>
-          <p className="muted">
-            Open a course to see every student: progress, checkpoint scores, attempts and code.
-          </p>
         </div>
-        <PublicKey
-          id={id}
-          recipient={recipient}
-          pending={key.isPending}
-          retry={() => void key.refetch()}
-          publication={{
-            status: publish.data ?? publication.data,
-            publishing: publish.isPending,
-            error: publish.error?.message ?? null,
-            publish: () => publish.mutate(),
-          }}
-        />
+        <details className="access-tools">
+          <summary>Course access settings</summary>
+          <PublicKey
+            id={id}
+            recipient={recipient}
+            pending={key.isPending}
+            retry={() => void key.refetch()}
+            publication={{
+              status: publish.data ?? publication.data,
+              publishing: publish.isPending,
+              error: publish.error?.message ?? null,
+              publish: () => publish.mutate(),
+            }}
+          />
+        </details>
       </div>
 
       <div className="teach-toolbar">
@@ -119,26 +119,29 @@ export function TeachHome({ login, id }: { login: string; id: number }) {
         </button>
       </div>
 
-      <form
-        className="open-shared"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (sharedCourse) void navigate(routes.teachCourse(shared.trim(), org));
-        }}
-      >
-        <label htmlFor="open-shared">Open a course shared with you</label>
-        <input
-          id="open-shared"
-          value={shared}
-          onChange={(e) => setShared(e.target.value)}
-          placeholder="owner/course, e.g. SOI-AD/python-basics"
-          spellCheck={false}
-          autoComplete="off"
-        />
-        <button className="btn btn-secondary" type="submit" disabled={!sharedCourse}>
-          Open
-        </button>
-      </form>
+      <details className="shared-entry">
+        <summary>Open a shared course</summary>
+        <form
+          className="open-shared"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (sharedCourse) void navigate(routes.teachCourse(shared.trim(), org));
+          }}
+        >
+          <label htmlFor="open-shared">Open a course shared with you</label>
+          <input
+            id="open-shared"
+            value={shared}
+            onChange={(e) => setShared(e.target.value)}
+            placeholder="owner/course"
+            spellCheck={false}
+            autoComplete="off"
+          />
+          <button className="btn btn-secondary" type="submit" disabled={!sharedCourse}>
+            Open
+          </button>
+        </form>
+      </details>
 
       {live.isPending ? (
         <StateView kind="loading" title="Finding your courses on GitHub…" />
@@ -175,9 +178,9 @@ export function TeachHome({ login, id }: { login: string; id: number }) {
                   <span className="course-tile-foot">
                     {protectedCourse ? (
                       protectedCourse.locked ? (
-                        <StatusBadge tone="warning">Protected · your key is not added</StatusBadge>
+                        <StatusBadge tone="warning">Key needed</StatusBadge>
                       ) : (
-                        <StatusBadge tone="success">Protected · you can read results</StatusBadge>
+                        <StatusBadge tone="success">Protected</StatusBadge>
                       )
                     ) : (
                       <StatusBadge tone="neutral">Open course</StatusBadge>

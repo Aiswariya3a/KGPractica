@@ -125,9 +125,7 @@ describe("Welcome", () => {
     expect(seen[1]).toMatchObject({ url: PREVIEW.url, refName: "v1.0.0" });
     // The fork is made right after the download, before the course opens (ADR-0019).
     expect(seen[2]).toMatchObject({ contentId: "python-basics" });
-    expect(screen.getByTitle("Your progress is saved on this computer")).toHaveTextContent(
-      "Saved on this computer",
-    );
+    expect(screen.queryByText(/Saved on this computer/i)).toBeNull();
   });
 
   it("explains a repository that cannot be found", async () => {

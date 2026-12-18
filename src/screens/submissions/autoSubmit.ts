@@ -15,7 +15,7 @@ export type SendState =
   | { kind: "sent"; at: string; notice: IntegrityNotice | null }
   /** Kept on this computer; retried later (no internet, GitHub busy, …). */
   | { kind: "waiting"; reason: string }
-  /** Sending needs GitHub sign-in and the course's copy; set up on the Submissions page. */
+  /** Sending needs GitHub sign-in and the course's copy; set up in Profile & GitHub. */
   | { kind: "not_set_up" };
 
 const RETRY_MS = 3 * 60 * 1000;

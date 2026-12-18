@@ -458,7 +458,7 @@ Required in this order (ADR-0019, ADR-0021); the course opens only after step 4.
   - A token GitHub rejects (401) is forgotten, and the learner is asked to connect again.
 - **Requests** go over HTTPS to `github.com` and `api.github.com` only, without following redirects, with a 1 MiB response cap and a generic user agent.
 - **Fork** (`services/fork.rs`, ADR-0004, ADR-0011):
-  - Before creating anything, setup (and the Submissions screen) shows the destination `github.com/<login>/<repo>`, branch `main`, **public** visibility, and that only `submissions/` is ever written.
+  - Before creating anything, setup (and Profile & GitHub) shows the destination `github.com/<login>/<repo>`, branch `main`, **public** visibility, and that only `submissions/` is ever written.
   - The app reuses `<login>/<repo>` if it is a fork of the course. It refuses a same-named repository that isn't, explaining what to do. Otherwise it creates the fork with `default_branch_only` and waits until GitHub reports it.
   - It clones the default branch with full history into `courses/<id>/fork` through the allowlisted runner's `clone_branch`.
   - An existing clone is never replaced, because it may hold unpushed submission commits.
@@ -470,8 +470,8 @@ Required in this order (ADR-0019, ADR-0021); the course opens only after step 4.
   - Built only from SQLite: `snapshot.json` (`schemas/snapshot.schema.json`), `attempts.jsonl` (every chain event, `schemas/attempt-event.schema.json`), and `work/<module>/<activity>.<ext>` holding the saved code of code activities.
   - Summary scores are display values only.
   - It contains no tokens, local paths or logs; a test checks for paths.
-  - The Submissions screen lists the exact files and sizes, the destination, the branch and public visibility before anything is sent.
-  - The same `submit_work` command also runs from the **Submit to GitHub** bar at the end of lessons, under practice and project results, and on checkpoint results (`src/screens/submissions/QuickSubmit.tsx`). The bar names the public fork and links to the full preview. It only ever runs on a click.
+  - Profile & GitHub lists the exact files and sizes, the destination, the branch and public visibility before anything is sent.
+  - **Settings → Profile & GitHub** offers manual submission for the active course. Automatic submissions after passing levels and finishing checkpoints use the same command (ADR-0027).
 - **Git** (`kgpractica-git/src/repo.rs`):
   - The allowlist gains `fetch`, `checkout`, `add`, `commit`, `push`, `merge-base`, `log` and `show`.
   - Revisions are only commit ids, `HEAD`, or `refs/remotes/origin/<branch>`, all built by the app; `add` and `log` take only `submissions`.
@@ -510,7 +510,7 @@ Required in this order (ADR-0019, ADR-0021); the course opens only after step 4.
   - XP awarded in the window goes into `xp_freezes`.
   - Flag ids are deterministic per observation, so a detection is never applied twice.
 - **What the learner sees:**
-  - Home and Submissions show a permanent, factual banner.
+  - Home and Profile & GitHub show a permanent, factual banner.
   - XP shows frozen amounts struck through.
   - `snapshot.json` carries `integrity_flags[]`.
 - **Sealed records** (ADR-0012):

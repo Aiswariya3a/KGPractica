@@ -6,7 +6,7 @@ import { StatusBadge } from "../../ui/components/StatusBadge";
 import { errorText, GitHubConnect } from "./GitHubConnect";
 import { GITHUB_STATUS_KEY, type GitHubServices } from "./services";
 
-/** The GitHub account: who is signed in, connect and disconnect. On Settings and Submissions. */
+/** The GitHub account: who is signed in, connect and disconnect. Shown in Profile & GitHub. */
 export function GitHubCard({ services }: { services: GitHubServices }) {
   const queryClient = useQueryClient();
   const status = useQuery({ queryKey: GITHUB_STATUS_KEY, queryFn: services.status });

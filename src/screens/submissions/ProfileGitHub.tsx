@@ -11,9 +11,7 @@ import { GITHUB_STATUS_KEY, LINK_STAGES } from "../github/services";
 import type { GitHubServices } from "../github/services";
 import { IntegrityBanner } from "../progress/IntegrityNotices";
 import { SubmissionDetails } from "./SubmissionDetails";
-import { noticeText, sentAt, SUBMIT_STAGES } from "./submitText";
-
-export type { GitHubServices } from "../github/services";
+import { noticeText, SUBMIT_STAGES } from "./submitText";
 
 function ForkCard({
   contentId,
@@ -39,6 +37,7 @@ function ForkCard({
     try {
       const record = await services.linkFork(contentId, setProgress);
       queryClient.setQueryData(["fork", contentId], record);
+      void queryClient.invalidateQueries({ queryKey: ["submission-status", contentId] });
     } catch (e: unknown) {
       setError(errorText(e));
     } finally {
@@ -62,7 +61,7 @@ function ForkCard({
         <>
           <p>
             KGPractica makes your own <strong>public</strong> copy of this course on your GitHub
-            account (@{login}). It only adds your submissions, and only when you choose to submit.
+            account (@{login}). It only adds your submissions.
           </p>
           <div className="btn-row">
             <Button variant="primary" onClick={() => void link()} disabled={working}>
@@ -123,10 +122,9 @@ function SubmitCard({ contentId, services }: { contentId: string; services: GitH
       <IntegrityBanner flags={s.flags} />
       <section className="card" aria-labelledby="submit-title">
         <h2 id="submit-title">Submit your work</h2>
-        {s.last ? (
+        {outcome || s.pending ? null : s.last ? (
           <p>
-            <StatusBadge tone="success">Submitted</StatusBadge> Last sent to your trainer{" "}
-            {sentAt(s.last.confirmed_at)}.
+            <StatusBadge tone="success">Submitted</StatusBadge>
           </p>
         ) : (
           <p>You haven&apos;t submitted yet.</p>
@@ -180,8 +178,7 @@ function SubmitCard({ contentId, services }: { contentId: string; services: GitH
         {outcome?.status === "submitted" && (
           <div role="status">
             <p>
-              <StatusBadge tone="success">Submitted</StatusBadge> Sent to your trainer at{" "}
-              {sentAt(outcome.record.confirmed_at)}.
+              <StatusBadge tone="success">Submitted</StatusBadge>
             </p>
             {outcome.notice && (
               <p role="note">
@@ -202,27 +199,24 @@ function SubmitCard({ contentId, services }: { contentId: string; services: GitH
   );
 }
 
-/** Submissions (ARCHITECTURE §9): GitHub account, the learner's fork, and submitting. */
-export function SubmissionsScreen({
+/** Account controls and the active course’s submission tools in Profile & GitHub. */
+export function ProfileGitHub({
   contentId,
   services,
 }: {
-  contentId: string;
+  contentId: string | null;
   services: GitHubServices;
 }) {
   const status = useQuery({ queryKey: GITHUB_STATUS_KEY, queryFn: services.status });
   return (
     <>
-      <h1>Submissions</h1>
-      <p className="muted">
-        Your progress is always saved on this computer first. Submitting sends a copy of your
-        answers and progress to your trainer through GitHub.
-      </p>
       <GitHubCard services={services} />
-      {status.data?.account && (
-        <ForkCard contentId={contentId} login={status.data.account.login} services={services} />
+      {contentId && status.data?.account && (
+        <>
+          <ForkCard contentId={contentId} login={status.data.account.login} services={services} />
+          <SubmitCard contentId={contentId} services={services} />
+        </>
       )}
-      {status.data?.account && <SubmitCard contentId={contentId} services={services} />}
     </>
   );
 }

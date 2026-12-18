@@ -116,5 +116,8 @@ export function caption(trace: ExecutionTrace, index: number): string {
   const shown = changes.slice(0, 3);
   const more = changes.length > 3 ? ` and ${plural(changes.length - 3, "more change")}` : "";
   const what = shown.length > 0 ? `: ${shown.join("; ")}${more}.` : ".";
+  if (before.event === "return" && before.stack.at(-1)?.id !== top.id) {
+    return `Back in ${name === "Global frame" ? "the main program" : name}${what}${printedText}`;
+  }
   return `Line ${String(before.line)} ran${what}${printedText}`;
 }

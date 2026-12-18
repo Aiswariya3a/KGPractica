@@ -31,7 +31,7 @@ fn fake(permission: &'static str, protected: bool) -> (Fake, Identity) {
     );
     blobs.insert(
         oid(2),
-        seal(json!({"content_id":COURSE_ID,"modules_complete":1,"modules_total":2,"skills_can_do":1,"skills":[{"title":"Count","state":"can_do"},{"title":"Route","state":"learning"}],"course_complete":false,"checkpoints":[{"module_id":"stock","title":"Count the parcels","best_percent":90,"needed_percent":80,"passed":true}],"project":{"title":"Van planner","steps_passed":1,"steps_total":3,"finished":false}})),
+        seal(json!({"content_id":COURSE_ID,"modules_complete":1,"modules_total":2,"skills_can_do":1,"skills":[{"title":"Count","state":"can_do"},{"title":"Route","state":"learning"}],"course_complete":false,"checkpoints":[{"module_id":"stock","title":"Count the parcels","best_percent":90,"needed_percent":80,"passed":true},{"module_id":"capacity","title":"Route a delivery","best_percent":0,"needed_percent":70,"passed":false}],"project":{"title":"Van planner","steps_passed":1,"steps_total":3,"finished":false}})),
     );
     // attempts.jsonl is one JSON object per line: rebuild it as two lines.
     let lines = format!(
@@ -115,7 +115,7 @@ impl GitHubHttp for Fake {
         let data = if query.contains("viewerPermission") {
             json!({"repository":{"isPrivate":false,"isFork":false,"viewerPermission":self.permission,"name":"dispatch",
                 "manifest":{"text":manifest.to_string()},
-                "descriptor":{"text":json!({"title":"Dispatch Lab","modules":[
+                "descriptor":{"text":json!({"title":"Dispatch Lab","skills":[{"id":"count","title":"Counting"}],"modules":[
                     {"id":"capacity","path":"modules/capacity","order":2},
                     {"id":"stock","path":"modules/stock","order":1},
                     {"id":"evil","path":"../../etc","order":3}]}).to_string()}}})
@@ -125,7 +125,7 @@ impl GitHubHttp for Fake {
                 "unsafe module paths must never reach the query"
             );
             json!({"repository":{
-                "m0":{"text":json!({"title":"Count the parcels"}).to_string()},
+                  "m0":{"text":json!({"title":"Count the parcels","skills":["count"],"levels":[{"activity":"practice","primary_skill":"count"}]}).to_string()},
                 "a0":{"text":json!([{"id":"practice","prompt":"Count every parcel.\nMore"}]).to_string()},
                 "m1":{"text":json!({"title":"Route a delivery"}).to_string()},
                 "a1":null}})
@@ -190,6 +190,14 @@ fn trainer_with_the_course_key_sees_every_student_by_name() {
     let titles: Vec<_> = book.modules.iter().map(|m| m.title.as_str()).collect();
     assert_eq!(titles, ["Count the parcels", "Route a delivery"]);
     assert_eq!(book.modules[0].activities[0].label, "Count every parcel.");
+    assert_eq!(
+        book.modules[0].activities[0].skill_id.as_deref(),
+        Some("count")
+    );
+    assert_eq!(
+        book.modules[0].activities[0].skill_title.as_deref(),
+        Some("Counting")
+    );
     // The private fork is excluded; the empty fork is listed last.
     let forks: Vec<_> = book.students.iter().map(|s| s.fork.as_str()).collect();
     assert_eq!(forks, ["asha/dispatch", "bala/dispatch", "new/dispatch"]);
@@ -200,6 +208,11 @@ fn trainer_with_the_course_key_sees_every_student_by_name() {
     assert_eq!((asha.modules_complete, asha.modules_total), (1, 2));
     assert_eq!(asha.current_module.as_deref(), Some("capacity"));
     assert_eq!(asha.modules[0].checkpoint_percent, Some(90));
+    assert_eq!(
+        (asha.checkpoints_passed, asha.checkpoints_total),
+        (Some(1), Some(2))
+    );
+    assert_eq!(asha.checkpoints_below_pass, Some(1));
     assert_eq!(asha.xp, Some(150));
     assert_eq!(asha.project.as_ref().unwrap().steps_total, 3);
     assert_eq!(book.students[2].data, DataLevel::Missing);
@@ -219,8 +232,14 @@ fn without_a_course_key_rows_show_public_progress_only() {
     assert!(!book.readable);
     let asha = &book.students[0];
     assert_eq!(asha.data, DataLevel::Locked);
+    assert_eq!(asha.modules[0].checkpoint_percent, None);
     assert_eq!(asha.name, None);
     assert_eq!(asha.course_complete, None);
+    assert_eq!(asha.checkpoints_below_pass, None);
+    assert_eq!(
+        (asha.checkpoints_passed, asha.checkpoints_total),
+        (None, None)
+    );
     assert_eq!(asha.activities_passed, 1);
 }
 

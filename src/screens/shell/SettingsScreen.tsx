@@ -18,13 +18,19 @@ import {
   getRuntimePacks,
   setAccommodation,
 } from "../../ipc/commands";
-import { BookIcon, GitHubIcon, SettingsIcon, BuildIcon, SaveIcon, PlusIcon } from "../../ui/icons";
+import {
+  BookIcon,
+  GitHubIcon,
+  AppearanceIcon,
+  BuildIcon,
+  SaveIcon,
+  PlusIcon,
+} from "../../ui/icons";
 import { CourseBrowser } from "./CourseBrowser";
-import { GitHubCard } from "../github/GitHubCard";
+import { ProfileGitHub } from "../submissions/ProfileGitHub";
 import { useGitHubServices } from "../github/services";
 import { ContentUpdates, type UpdateServices } from "./ContentUpdates";
 import { CONTENT_UPDATE_SERVICES } from "./contentUpdateServices";
-import { SendingSetting } from "./SendingSetting";
 import { AppUpdates, type AppUpdateServices } from "./AppUpdates";
 import { APP_UPDATE_SERVICES } from "./appUpdateServices";
 import { DisplaySetting } from "./DisplaySetting";
@@ -49,7 +55,7 @@ const SUPPORT_SERVICES: SupportServices = {
 const groups = [
   ["Library", BookIcon],
   ["Profile & GitHub", GitHubIcon],
-  ["Appearance", SettingsIcon],
+  ["Appearance", AppearanceIcon],
   ["Learning tools", BuildIcon],
   ["Data & updates", SaveIcon],
 ] as const;
@@ -134,8 +140,7 @@ export function SettingsScreen({
           {group === "Profile & GitHub" && (
             <>
               <YourDetails />
-              <GitHubCard services={github} />
-              {courses.active && <SendingSetting contentId={courses.active} />}
+              <ProfileGitHub key={courses.active} contentId={courses.active} services={github} />
             </>
           )}
           {group === "Appearance" && (

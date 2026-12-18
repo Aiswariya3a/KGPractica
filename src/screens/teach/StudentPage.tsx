@@ -11,10 +11,12 @@ import { StateView } from "../../ui/components/StateView";
 import { StatusBadge } from "../../ui/components/StatusBadge";
 import { Tabs } from "../../ui/components/Tabs";
 import { useTeachOrg } from "./useTeachOrg";
+import { practicePatterns, submittedConcepts } from "./learningSupport";
 import {
   ACTION_TEXT,
   STATUS_TEXT,
   checkpointAverage,
+  checkpointCompletion,
   checkpointSessions,
   displayName,
   duration,
@@ -23,7 +25,11 @@ import {
   studentStatus,
 } from "./analytics";
 
-type Tab = "progress" | "checkpoints" | "log" | "activity" | "code" | "details";
+function attemptMark(score: number, max: number): string {
+  return max === 10_000 ? String(score / 100) + "%" : String(score) + "/" + String(max);
+}
+
+type Tab = "results" | "practice" | "log";
 
 export function StudentPage({ repository, fork }: { repository: string; fork: string }) {
   const org = useTeachOrg();
@@ -57,7 +63,7 @@ export function StudentPage({ repository, fork }: { repository: string; fork: st
           <p>{detail.error.message}</p>
         </StateView>
       ) : (
-        <StudentView detail={detail.data} book={book} now={detail.dataUpdatedAt} />
+        <StudentView key={fork} detail={detail.data} book={book} now={detail.dataUpdatedAt} />
       )}
     </>
   );
@@ -75,7 +81,9 @@ export function StudentView({
   now: number;
   open?: (url: string) => Promise<void>;
 }) {
-  const [tab, setTab] = useState<Tab>("progress");
+  const [tab, setTab] = useState<Tab>("results");
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [review, setReview] = useState(false);
   const s = detail.row;
   const status = studentStatus(s, book?.version ?? "", now);
   const cp = checkpointAverage(s);
@@ -93,312 +101,397 @@ export function StudentView({
         <div>
           <h1>{displayName(s)}</h1>
           <p className="muted">
-            {[s.register_number, `@${s.login}`, s.content_version && `course ${s.content_version}`]
+            {[
+              s.register_number,
+              s.name && "@" + s.login,
+              s.last_sent && "Last submission · " + relativeDay(s.last_sent, now),
+            ]
               .filter(Boolean)
-              .join(" · ")}
+              .join("  ·  ")}
           </p>
         </div>
-        <div className="gradebook-actions">
-          <StatusBadge tone={STATUS_TEXT[status].tone}>{STATUS_TEXT[status].text}</StatusBadge>
-          <button className="btn btn-secondary" onClick={() => void open(detail.fork_url)}>
-            Open their copy on GitHub
-          </button>
-        </div>
+        <StatusBadge tone={STATUS_TEXT[status].tone}>{STATUS_TEXT[status].text}</StatusBadge>
       </header>
-
-      {s.data === "locked" && (
-        <div className="teach-banner tone-warning" role="note">
-          This device has no key for this course, so the name, scores, attempts and code are hidden.
-          Only public progress is shown.
-        </div>
-      )}
-      {s.data === "missing" && (
-        <div className="teach-banner tone-info" role="note">
-          This student has not sent any work yet.
-        </div>
-      )}
-
-      <dl className="stat-tiles">
-        <div>
-          <dt>Progress</dt>
-          <dd>{percentDone(s)}%</dd>
-          <span className="muted">
-            {s.activities_passed} of {s.activities_total} activities
-          </span>
-        </div>
-        <div>
-          <dt>Modules complete</dt>
-          <dd>
-            {s.modules_complete}/{s.modules_total}
-          </dd>
-          <span className="muted">working on {moduleTitle(s.current_module)}</span>
-        </div>
-        <div>
-          <dt>Average checkpoint</dt>
-          <dd>{cp === null ? "—" : `${String(cp)}%`}</dd>
-          <span className="muted">
-            {s.skills_can_do !== null && s.skills_total !== null
-              ? `${String(s.skills_can_do)} of ${String(s.skills_total)} skills proven`
-              : "best scores"}
-          </span>
-        </div>
-        <div>
-          <dt>XP</dt>
-          <dd>{s.xp ?? "—"}</dd>
-          <span className="muted">{detail.achievements.length} achievements</span>
-        </div>
-        <div>
-          <dt>Last sent</dt>
-          <dd className="small-dd">{relativeDay(s.last_sent, now)}</dd>
-          <span className="muted">
-            {s.last_sent ? new Date(s.last_sent).toLocaleString() : "no submission"}
-          </span>
-        </div>
-        <div className={interruptions || s.integrity_flags ? "tile-alert" : undefined}>
-          <dt>Checkpoint interruptions</dt>
-          <dd>{detail.events_readable ? interruptions : "—"}</dd>
-          <span className="muted">
-            {s.integrity_flags
-              ? `${String(s.integrity_flags)} integrity ${s.integrity_flags === 1 ? "flag" : "flags"}`
-              : "no integrity flags"}
-          </span>
-        </div>
-      </dl>
-
-      <Tabs
-        label="Student details"
-        tabs={[
-          { key: "progress", label: "Progress" },
-          { key: "checkpoints", label: "Checkpoints & skills" },
-          {
-            key: "log",
-            label: detail.events_readable
-              ? `Checkpoint log (${String(interruptions)})`
-              : "Checkpoint log",
-          },
-          { key: "activity", label: `Attempts (${String(detail.attempts.length)})` },
-          { key: "code", label: `Code (${String(detail.files.length)})` },
-          { key: "details", label: "Details" },
-        ]}
-        selected={tab}
-        onSelect={setTab}
-      >
-        {tab === "progress" && (
-          <ol className="module-timeline">
-            {s.modules.map((m) => (
-              <li key={m.module_id}>
-                <div className="module-line">
-                  <strong>{moduleTitle(m.module_id)}</strong>
-                  <ProgressBar
-                    size="sm"
-                    percent={m.total ? (100 * m.passed) / m.total : 0}
-                    label={`${moduleTitle(m.module_id)} progress`}
-                    text={`${String(m.passed)}/${String(m.total)} activities · ${String(m.attempts)} attempts`}
-                  />
-                  <span>
-                    {m.checkpoint_percent === null
-                      ? "No checkpoint score"
-                      : `Checkpoint ${String(m.checkpoint_percent)}%`}
-                  </span>
-                </div>
-                {m.activities.length > 0 && (
-                  <ul className="activity-list">
-                    {m.activities.map((a) => (
-                      <li key={a.activity_id}>
-                        <span aria-hidden="true">{a.passed ? "✓" : a.attempts ? "…" : "○"}</span>
-                        <span>
-                          {activityLabels.get(`${m.module_id}/${a.activity_id}`) ?? a.activity_id}
-                        </span>
-                        <span className="muted">
-                          {a.passed ? "Passed" : a.attempts ? "Not passed yet" : "Not tried"} ·{" "}
-                          {a.attempts} {a.attempts === 1 ? "attempt" : "attempts"}
-                          {a.best_percent !== null && ` · best ${String(a.best_percent)}%`}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            ))}
-            {!s.modules.length && <li className="muted">No progress sent yet.</li>}
-          </ol>
-        )}
-
-        {tab === "checkpoints" && (
-          <div className="two-col">
-            <section>
-              <h2>Checkpoints</h2>
-              {detail.checkpoints.length ? (
-                <table className="gradebook">
-                  <thead>
-                    <tr>
-                      <th scope="col">Checkpoint</th>
-                      <th scope="col">Best score</th>
-                      <th scope="col">Needed</th>
-                      <th scope="col">Result</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {detail.checkpoints.map((c) => (
-                      <tr key={c.module_id}>
-                        <th scope="row">{c.title}</th>
-                        <td>
-                          {c.best_percent === null ? "Not taken" : `${String(c.best_percent)}%`}
-                        </td>
-                        <td>{c.needed_percent}%</td>
-                        <td>
-                          <StatusBadge
-                            tone={
-                              c.passed ? "success" : c.best_percent === null ? "neutral" : "danger"
-                            }
-                          >
-                            {c.passed
-                              ? "Passed"
-                              : c.best_percent === null
-                                ? "Not taken"
-                                : "Not passed"}
-                          </StatusBadge>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+      {s.data === "missing" ? (
+        <StateView kind="empty" title="No work submitted yet" />
+      ) : (
+        <>
+          {s.data === "locked" && (
+            <p role="note" className="teach-banner tone-warning">
+              This device has no key for this course. Only public progress is available.
+            </p>
+          )}
+          <dl className="stat-tiles">
+            <div>
+              <dt>Assessment average</dt>
+              <dd>{cp === null ? "—" : String(cp) + "%"}</dd>
+            </div>
+            <div>
+              <dt>Checkpoints passed</dt>
+              <dd>{checkpointCompletion(s)}</dd>
+            </div>
+            <div>
+              <dt>Practice progress</dt>
+              <dd>{s.activities_total ? String(percentDone(s)) + "%" : "—"}</dd>
+            </div>
+          </dl>
+          <Tabs
+            label="Student details"
+            tabs={[
+              { key: "results", label: "Results" },
+              { key: "practice", label: "Practice" },
+              {
+                key: "log",
+                label:
+                  detail.events_readable && interruptions
+                    ? "Checkpoint log (" + String(interruptions) + ")"
+                    : "Checkpoint log",
+              },
+            ]}
+            selected={tab}
+            onSelect={setTab}
+          >
+            {tab === "results" &&
+              (s.data === "locked" ? (
+                <p>Hidden without the course key.</p>
               ) : (
-                <p className="muted">
-                  {s.data === "locked" ? "Hidden without the course key." : "No checkpoints yet."}
-                </p>
-              )}
-              {s.project && (
+                <Results detail={detail} moduleTitle={moduleTitle} book={book} />
+              ))}
+            {tab === "practice" && (
+              <>
+                <ol className="module-timeline">
+                  {s.modules.map((m) => (
+                    <li key={m.module_id}>
+                      <details>
+                        <summary>
+                          <span className="module-line">
+                            <strong>{moduleTitle(m.module_id)}</strong>
+                            <span className="muted">
+                              {m.passed}/{m.total} activities
+                            </span>
+                          </span>
+                        </summary>
+                        {m.activities.length > 0 && (
+                          <ul className="activity-list">
+                            {m.activities.map((a) => (
+                              <li key={a.activity_id}>
+                                <span aria-hidden="true">
+                                  {a.passed ? "✓" : a.attempts ? "…" : "○"}
+                                </span>
+                                <span>
+                                  {activityLabels.get(`${m.module_id}/${a.activity_id}`) ??
+                                    a.activity_id}
+                                </span>
+                                <span className="muted">
+                                  {a.passed
+                                    ? "Passed"
+                                    : a.attempts
+                                      ? "Not passed yet"
+                                      : "Not tried"}{" "}
+                                  · {a.attempts} {a.attempts === 1 ? "attempt" : "attempts"}
+                                  {a.best_percent !== null && ` · best ${String(a.best_percent)}%`}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </details>
+                    </li>
+                  ))}
+                  {!s.modules.length && <li className="muted">No progress sent yet.</li>}
+                </ol>
+              </>
+            )}
+            {tab === "log" && <CheckpointLog detail={detail} moduleTitle={moduleTitle} />}
+          </Tabs>
+          {s.data === "full" && (
+            <section className="record-review">
+              <button
+                type="button"
+                aria-expanded={review}
+                onClick={() => {
+                  setHistoryOpen(false);
+                  setReview(!review);
+                }}
+              >
+                <span aria-hidden="true">{review ? "▾" : "▸"}</span> Review submitted work
+              </button>
+              {review && (
                 <>
-                  <h2>Project</h2>
-                  <ProgressBar
-                    percent={
-                      s.project.steps_total
-                        ? (100 * s.project.steps_passed) / s.project.steps_total
-                        : 0
-                    }
-                    label="Project progress"
-                    text={`${s.project.title}: ${String(s.project.steps_passed)} of ${String(s.project.steps_total)} steps${s.project.finished ? " · finished" : ""}`}
-                  />
+                  {detail.files.length > 0 && (
+                    <details>
+                      <summary>Code files ({detail.files.length})</summary>
+                      <CodeFiles detail={detail} />
+                    </details>
+                  )}
+                  {detail.attempts.length > 0 && (
+                    <details onToggle={(e) => setHistoryOpen(e.currentTarget.open)}>
+                      <summary>Attempt history ({detail.attempts.length})</summary>
+                      {historyOpen && (
+                        <div className="table-scroll">
+                          <table className="gradebook">
+                            <thead>
+                              <tr>
+                                <th scope="col">When</th>
+                                <th scope="col">Task</th>
+                                <th scope="col">Result</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {detail.attempts.slice(0, 500).map((a, i) => (
+                                <tr key={`${a.at}-${String(i)}`}>
+                                  <td>{new Date(a.at).toLocaleString()}</td>
+                                  <td>
+                                    {a.activity_id
+                                      ? (activityLabels.get(
+                                          `${a.module_id ?? ""}/${a.activity_id}`,
+                                        ) ?? a.activity_id)
+                                      : a.kind.replace(/_/g, " ")}
+                                    <small className="muted">{moduleTitle(a.module_id)}</small>
+                                  </td>
+                                  <td>
+                                    {a.passed === null ? (
+                                      a.score !== null && a.max_score ? (
+                                        attemptMark(a.score, a.max_score)
+                                      ) : (
+                                        "—"
+                                      )
+                                    ) : (
+                                      <StatusBadge tone={a.passed ? "success" : "danger"}>
+                                        {a.passed
+                                          ? "Passed"
+                                          : a.score !== null && a.max_score
+                                            ? `Failed ${attemptMark(a.score, a.max_score)}`
+                                            : "Failed"}
+                                      </StatusBadge>
+                                    )}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                          {detail.attempts.length > 500 && (
+                            <p className="muted">
+                              Showing the latest 500 of {detail.attempts.length}.
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </details>
+                  )}
+                  <button className="btn btn-secondary" onClick={() => void open(detail.fork_url)}>
+                    Open their copy on GitHub
+                  </button>
                 </>
               )}
             </section>
-            <section>
-              <h2>Skills</h2>
-              {detail.skills.length ? (
-                <ul className="skill-list">
-                  {detail.skills.map((k) => (
-                    <li key={k.title}>
-                      <StatusBadge
-                        tone={
-                          k.state === "can_do"
-                            ? "success"
-                            : k.state === "learning"
-                              ? "info"
-                              : "neutral"
-                        }
-                      >
-                        {k.state === "can_do"
-                          ? "Can do"
-                          : k.state === "learning"
-                            ? "Learning"
-                            : "Not started"}
-                      </StatusBadge>
-                      {k.title}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="muted">No skills reported.</p>
-              )}
-            </section>
-          </div>
-        )}
-
-        {tab === "activity" &&
-          (detail.attempts.length ? (
-            <div className="table-scroll">
-              <table className="gradebook">
-                <thead>
-                  <tr>
-                    <th scope="col">When</th>
-                    <th scope="col">What</th>
-                    <th scope="col">Module</th>
-                    <th scope="col">Activity</th>
-                    <th scope="col">Result</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {detail.attempts.slice(0, 500).map((a, i) => (
-                    <tr key={`${a.at}-${String(i)}`}>
-                      <td>{new Date(a.at).toLocaleString()}</td>
-                      <td>{a.kind.replace(/_/g, " ")}</td>
-                      <td>{moduleTitle(a.module_id)}</td>
-                      <td>
-                        {a.activity_id
-                          ? (activityLabels.get(`${a.module_id ?? ""}/${a.activity_id}`) ??
-                            a.activity_id)
-                          : "—"}
-                      </td>
-                      <td>
-                        {a.passed === null ? (
-                          a.score !== null && a.max_score ? (
-                            `${String(a.score)}/${String(a.max_score)}`
-                          ) : (
-                            "—"
-                          )
-                        ) : (
-                          <StatusBadge tone={a.passed ? "success" : "danger"}>
-                            {a.passed
-                              ? "Passed"
-                              : a.score !== null && a.max_score
-                                ? `Failed ${String(a.score)}/${String(a.max_score)}`
-                                : "Failed"}
-                          </StatusBadge>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {detail.attempts.length > 500 && (
-                <p className="muted">Showing the latest 500 of {detail.attempts.length}.</p>
-              )}
-            </div>
-          ) : (
-            <p className="muted">
-              {s.data === "locked" ? "Hidden without the course key." : "No attempts sent yet."}
-            </p>
-          ))}
-
-        {tab === "log" && <CheckpointLog detail={detail} moduleTitle={moduleTitle} />}
-
-        {tab === "code" && <CodeFiles detail={detail} />}
-
-        {tab === "details" && (
-          <dl className="details-list">
-            <dt>Their copy on GitHub</dt>
-            <dd>{s.fork}</dd>
-            <dt>Placement test</dt>
-            <dd>
-              {detail.placement
-                ? `Taken ${new Date(detail.placement.taken_at).toLocaleDateString()}, started at ${moduleTitle(detail.placement.start_module)}`
-                : "Not taken"}
-            </dd>
-            <dt>Name and register number history</dt>
-            <dd>{detail.name_history.length ? detail.name_history.join("; ") : "No changes"}</dd>
-            <dt>Achievements</dt>
-            <dd>{detail.achievements.length ? detail.achievements.join(", ") : "None yet"}</dd>
-            <dt>Integrity</dt>
-            <dd>
-              {s.integrity_flags} flags, {detail.sealed_records} checkpoint log records. Offline
-              work can be changed by a determined student; treat these as reasons to talk, not as
-              proof.
-            </dd>
-          </dl>
-        )}
-      </Tabs>
+          )}
+        </>
+      )}
     </>
+  );
+}
+
+function Results({
+  detail,
+  moduleTitle,
+  book,
+}: {
+  detail: StudentDetail;
+  moduleTitle: (id: string) => string;
+  book?: Gradebook | undefined;
+}) {
+  const { row, checkpoints, skills } = detail;
+  const remaining = checkpoints.filter((c) => !c.passed && c.best_percent !== null);
+  const pending = checkpoints.filter((c) => c.best_percent === null);
+  const passed = checkpoints.filter((c) => c.passed && c.best_percent !== null);
+  const practising = (state: string) => state === "practising" || state === "learning";
+  const groups = [
+    { label: "Needs practice", items: skills.filter((k) => practising(k.state)) },
+    { label: "Demonstrated", items: skills.filter((k) => k.state === "can_do") },
+    {
+      label: "Not started",
+      items: skills.filter((k) => !practising(k.state) && k.state !== "can_do"),
+    },
+  ];
+  return (
+    <div className="student-results">
+      <h2>Assessment results</h2>
+      {checkpoints.length ? (
+        <ul className="mark-list">
+          {[...remaining, ...pending, ...passed].map((c) => (
+            <li key={c.module_id}>
+              <div>
+                <strong>{c.title}</strong>
+                <small className="muted">Pass mark {c.needed_percent}%</small>
+              </div>
+              <strong className="mark-value">
+                {c.best_percent === null ? "—" : String(c.best_percent) + "%"}
+              </strong>
+              <StatusBadge
+                tone={c.best_percent === null ? "neutral" : c.passed ? "success" : "warning"}
+              >
+                {c.best_percent === null ? "Not taken" : c.passed ? "Passed" : "Below pass mark"}
+              </StatusBadge>
+            </li>
+          ))}
+        </ul>
+      ) : row.modules.some((m) => m.checkpoint_percent !== null) ? (
+        <ul className="mark-list">
+          {row.modules
+            .filter((m) => m.checkpoint_percent !== null)
+            .map((m) => (
+              <li key={m.module_id}>
+                <strong>{moduleTitle(m.module_id)}</strong>
+                <strong className="mark-value">{m.checkpoint_percent}%</strong>
+              </li>
+            ))}
+        </ul>
+      ) : (
+        <p className="muted">No assessment results yet.</p>
+      )}
+      <TeachingFocus detail={detail} book={book} moduleTitle={moduleTitle} />
+      {row.project && (
+        <section className="project-result">
+          <h3>Project · {row.project.title}</h3>
+          <ProgressBar
+            label="Project progress"
+            percent={
+              row.project.steps_total
+                ? (100 * row.project.steps_passed) / row.project.steps_total
+                : 0
+            }
+            text={
+              String(row.project.steps_passed) +
+              " of " +
+              String(row.project.steps_total) +
+              " steps" +
+              (row.project.finished ? " · Finished" : "")
+            }
+          />
+        </section>
+      )}
+      {skills.length > 0 && (
+        <details className="skill-review">
+          <summary>
+            Skills · {groups[1]?.items.length} of {skills.length} demonstrated
+          </summary>
+          {groups.map(
+            (g) =>
+              g.items.length > 0 && (
+                <section key={g.label}>
+                  <h3>{g.label}</h3>
+                  <ul>
+                    {g.items.map((k, i) => (
+                      <li key={i}>{k.title}</li>
+                    ))}
+                  </ul>
+                </section>
+              ),
+          )}
+        </details>
+      )}
+    </div>
+  );
+}
+
+function TeachingFocus({
+  detail,
+  book,
+  moduleTitle,
+}: {
+  detail: StudentDetail;
+  book?: Gradebook | undefined;
+  moduleTitle: (id: string) => string;
+}) {
+  const { needsPractice, persisted } = practicePatterns(detail.row, book);
+  const concepts = submittedConcepts(detail.row, book);
+  const weak = concepts.filter((c) => c.unpassed >= 2).slice(0, 3);
+  const strong = concepts.filter((c) => c.passed >= 2 && c.unpassed === 0).slice(0, 3);
+  const label = (moduleId: string, activityId: string) =>
+    book?.modules.find((m) => m.id === moduleId)?.activities.find((a) => a.id === activityId)
+      ?.label ?? activityId;
+  if (!needsPractice.length && !persisted.length && !weak.length && !strong.length) return null;
+  return (
+    <section className="teaching-focus" aria-labelledby="teaching-focus-title">
+      <h2 id="teaching-focus-title">Practice observations</h2>
+      {(weak.length > 0 || strong.length > 0) && (
+        <div className="focus-observation concept-observations">
+          {weak.length > 0 && (
+            <div>
+              <strong>Concepts needing practice</strong>
+              <ul>
+                {weak.map((c) => (
+                  <li key={c.id}>
+                    <span>{c.title}</span>
+                    <small>
+                      {c.unpassed} unpassed of {c.passed + c.unpassed} attempted
+                    </small>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {strong.length > 0 && (
+            <div>
+              <strong>Concepts with passing evidence</strong>
+              <ul>
+                {strong.map((c) => (
+                  <li key={c.id}>
+                    <span>{c.title}</span>
+                    <small>{c.passed} distinct tasks passed</small>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+      {needsPractice.length > 0 && (
+        <div className="focus-observation">
+          <div>
+            <strong>
+              {needsPractice.length} {needsPractice.length === 1 ? "task needs" : "tasks need"}{" "}
+              support
+            </strong>
+            <p className="muted">Attempted more than once, with no recorded pass.</p>
+          </div>
+          <ul>
+            {needsPractice.slice(0, 3).map((p) => (
+              <li key={p.moduleId + "/" + p.activityId}>
+                <div>
+                  {label(p.moduleId, p.activityId)}
+                  <small className="muted">{moduleTitle(p.moduleId)}</small>
+                </div>
+                <strong>{p.attempts} tries</strong>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {persisted.length > 0 && (
+        <div className="focus-observation">
+          <div>
+            <strong>
+              {persisted.length} {persisted.length === 1 ? "task passed" : "tasks passed"} after
+              multiple tries
+            </strong>
+          </div>
+          <ul>
+            {persisted.slice(0, 3).map((p) => (
+              <li key={p.moduleId + "/" + p.activityId}>
+                <div>
+                  {label(p.moduleId, p.activityId)}
+                  <small className="muted">{moduleTitle(p.moduleId)}</small>
+                </div>
+                <strong>{p.attempts} tries</strong>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <small className="muted">Based on the latest submitted work.</small>
+    </section>
   );
 }
 
@@ -414,16 +507,12 @@ function CheckpointLog({
     <>
       {!detail.recording ? (
         <div className="teach-banner tone-warning" role="note">
-          <strong>Interruptions are not recorded for this course.</strong> The app only records
-          checkpoint interruptions when the course lists at least one trainer key in
-          trainer_recipients, because the log is encrypted for trainers. Add your public key to the
-          course and publish a new version; checkpoints taken after students update are recorded.
+          <strong>Interruptions are not recorded for this course.</strong>
         </div>
       ) : !detail.events_readable ? (
         <div className="teach-banner tone-warning" role="note">
           This student has {detail.sealed_records} checkpoint log{" "}
-          {detail.sealed_records === 1 ? "record" : "records"}, encrypted for the course’s trainer
-          keys. This device has none of those keys, so they cannot be read here.
+          {detail.sealed_records === 1 ? "record" : "records"}. This device needs the course key.
         </div>
       ) : (
         !detail.events_intact && (

@@ -10,6 +10,7 @@ import type { RuntimeClient } from "../runtime/client";
 import { mockCommands } from "../test/ipc";
 import { vizServices } from "../test/viz";
 import { PythonTraceView } from "./python/PythonTraceView";
+import { valuePreview } from "./python/GuidedState";
 import { TraceLauncher } from "./python/TraceLauncher";
 import { VIZ_FEATURES } from "./registry";
 import { VizServicesContext } from "./services";
@@ -112,6 +113,53 @@ describe("Stepper", () => {
 });
 
 describe("PythonTraceView", () => {
+  it("shows function results and resumes the caller without exposing heap terminology", async () => {
+    const fn = { id: 2, name: "home", locals: [] };
+    const value = { t: "p" as const, k: "str", v: "Welcome" };
+    const trace: ExecutionTrace = {
+      ...TRACE,
+      stdout: "Welcome\n",
+      steps: [
+        {
+          line: 3,
+          event: "return",
+          stack: [...frame([]), fn],
+          heap: {},
+          stdout: 0,
+          returned: value,
+        },
+        { line: 8, event: "line", stack: frame([["page", value]]), heap: {}, stdout: 0 },
+        { line: 8, event: "return", stack: frame([["page", value]]), heap: {}, stdout: 8 },
+      ],
+    };
+    render(
+      <PythonTraceView
+        trace={trace}
+        code={
+          "def home():\n    # Return the greeting\n    return 'Welcome'\n\n\n\npage = home()\nprint(page)"
+        }
+      />,
+    );
+    const result = screen.getByRole("region", { name: "Function result" });
+    expect(result).toHaveTextContent("home returns");
+    expect(within(result).getByText("'Welcome'")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Next step" }));
+    expect(
+      screen.getByText("Back in the main program: `page` is set to 'Welcome'."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("article", { name: "Variable page" })).toHaveTextContent("New");
+    await userEvent.click(screen.getByRole("button", { name: "Next step" }));
+    expect(screen.getByRole("region", { name: "Output so far" })).toHaveTextContent("Welcome");
+    expect(screen.queryByRole("region", { name: "Objects" })).toBeNull();
+  });
+
+  it("keeps cyclic or missing values understandable without an endless expansion", () => {
+    const ref = { t: "r" as const, id: 1 };
+    expect(valuePreview(ref, { "1": { kind: "list", items: [ref], more: 0 } })).toBe(
+      "[Same object]",
+    );
+    expect(valuePreview(ref, {})).toBe("Value not captured");
+  });
   it("marks the next line, the line that ran, changes and references", async () => {
     const { container } = render(<PythonTraceView trace={TRACE} code={CODE} />);
     expect(screen.getByText("The program starts.")).toBeInTheDocument();
@@ -128,15 +176,87 @@ describe("PythonTraceView", () => {
       .find((li) => li.getAttribute("aria-current") === "step");
     expect(current).toHaveTextContent("3print(len(xs)) (next to run)");
     expect(within(code).getByText("(just ran)").closest("li")).toHaveTextContent("xs.append(2)");
+    const variable = screen.getByRole("article", { name: "Variable xs" });
+    expect(variable).toHaveTextContent("Updated");
+    expect(variable).toHaveTextContent("Before[1]");
+    expect(
+      within(within(variable).getByRole("list", { name: "list items" })).getAllByRole(
+        "listitem",
+      )[1],
+    ).toHaveTextContent("Index 12");
+    expect(screen.queryByRole("link", { name: "list #2" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Memory details" }));
     const objects = screen.getByRole("region", { name: "Objects" });
     expect(within(objects).getByText(/\(changed in this step\)/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "→ object #2" })).toHaveAttribute("href", "#heap-2");
+    const reference = screen.getByRole("link", { name: "list #2" });
+    const target = document.getElementById(reference.getAttribute("href")?.slice(1) ?? "");
+    expect(target).toHaveClass("heap-object");
+    await userEvent.click(reference);
+    expect(target).toHaveFocus();
+    expect(target).toHaveClass("heap-selected");
+    expect(container.querySelector(".arrows")).toBeNull();
     expect((await axe(container)).violations).toEqual([]);
     await userEvent.click(screen.getByRole("button", { name: "Last step" }));
     expect(screen.getByText('The program ends. It printed "2".')).toBeInTheDocument();
     expect(
       within(screen.getByRole("region", { name: "Output so far" })).getByText("2"),
     ).toBeInTheDocument();
+  });
+
+  it("resolves nested function references in either viewing mode and scopes repeated traces", async () => {
+    const step: Step = {
+      line: 1,
+      event: "line",
+      stdout: 0,
+      stack: frame([
+        ["routes", { t: "r", id: 2 }],
+        ["alias", { t: "r", id: 2 }],
+      ]),
+      heap: {
+        "2": {
+          kind: "dict",
+          entries: [
+            [
+              { t: "p", k: "str", v: "/" },
+              { t: "r", id: 3 },
+            ],
+          ],
+          more: 0,
+        },
+        "3": { kind: "function", name: "home", params: [] },
+      },
+    };
+    const trace: ExecutionTrace = { ...TRACE, steps: [step] };
+    render(
+      <>
+        <PythonTraceView trace={trace} code="routes = {}" />
+        <PythonTraceView trace={trace} code="routes = {}" />
+      </>,
+    );
+    const views = screen.getAllByRole("region", { name: "Python execution" });
+    const first = views[0];
+    const second = views[1];
+    if (!first || !second) throw new Error("Missing trace views");
+    const routes = within(first).getByRole("article", { name: "Variable routes" });
+    expect(routes).toHaveTextContent("home (function)");
+    expect(routes).toHaveTextContent("Shares the same object as alias");
+    await userEvent.click(within(first).getByRole("button", { name: "Memory details" }));
+    await userEvent.click(within(second).getByRole("button", { name: "Memory details" }));
+    const href = within(first).getAllByRole("link", { name: "dict #2" })[0]?.getAttribute("href");
+    expect(within(second).getAllByRole("link", { name: "dict #2" })[0]).not.toHaveAttribute(
+      "href",
+      href,
+    );
+    const functionRef = within(first).getByRole("link", { name: "function home #3" });
+    const target = document.getElementById(functionRef.getAttribute("href")?.slice(1) ?? "");
+    await userEvent.click(functionRef);
+    expect(target).toHaveFocus();
+    expect(target?.closest("details")).toHaveAttribute("open");
+    await userEvent.click(within(first).getByRole("button", { name: "Data structures" }));
+    const links = within(first).getAllByRole("link", { name: "dict #2" });
+    await userEvent.click(links[0] ?? document.body);
+    expect(within(first).getByText("Object details").closest("details")).toHaveAttribute("open");
+    for (const ref of links) expect(ref).toHaveClass("trace-ref-selected");
   });
 
   it("explains limits and errors", () => {

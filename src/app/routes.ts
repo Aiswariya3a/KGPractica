@@ -24,7 +24,6 @@ export const routes = {
   /** One course's project: its files and steps. */
   projectOf: (contentId: string) => `/project/${encodeURIComponent(contentId)}`,
   achievements: "/achievements",
-  submissions: "/submissions",
   settings: "/settings",
   help: "/help",
 } as const;

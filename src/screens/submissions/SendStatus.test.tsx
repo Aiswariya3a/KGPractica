@@ -65,14 +65,12 @@ describe("Sending work automatically (ADR-0027)", () => {
     resetAutoSubmit();
   });
 
-  it("shows nothing until something is sent, then when it was sent, with no Git words", async () => {
+  it("keeps successful automatic sends silent", async () => {
     const submit = vi.fn(sent);
     const { container } = show();
     expect(container.querySelector("main")).toBeEmptyDOMElement();
     await act(() => requestSend("python-basics", services(submit)));
-    const status = screen.getByRole("status");
-    expect(status).toHaveTextContent(/Sent to your trainer at/);
-    expect(status).not.toHaveTextContent("abcdef1");
+    expect(container.querySelector("main")).toBeEmptyDOMElement();
     expect(submit).toHaveBeenCalledTimes(1);
     expect((await axe(container)).violations).toEqual([]);
   });
@@ -111,13 +109,13 @@ describe("Sending work automatically (ADR-0027)", () => {
     show();
     await act(() => requestSend("python-basics", services(submit)));
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Saved on this computer. It will be sent to your trainer when GitHub can be reached.",
+      "Waiting for GitHub. Sending will retry automatically.",
     );
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3 * 60 * 1000);
     });
     expect(submit).toHaveBeenCalledTimes(2);
-    expect(screen.getByRole("status")).toHaveTextContent(/Sent to your trainer at/);
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("explains a restored submissions folder", async () => {
@@ -135,14 +133,14 @@ describe("Sending work automatically (ADR-0027)", () => {
     expect(screen.getByRole("note")).toHaveTextContent("KGPractica put your saved work back");
   });
 
-  it("points to the Submissions page when GitHub isn't set up, and sends nothing", async () => {
+  it("points to Profile & GitHub when GitHub isn't set up, and sends nothing", async () => {
     const submit = vi.fn(sent);
     show();
     await act(() => requestSend("python-basics", services(submit, false)));
-    expect(screen.getByRole("link", { name: /connect GitHub/ })).toHaveAttribute(
-      "href",
-      "/submissions",
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Connect GitHub in Settings → Profile & GitHub",
     );
+    expect(screen.queryByRole("link")).toBeNull();
     expect(submit).not.toHaveBeenCalled();
   });
 });

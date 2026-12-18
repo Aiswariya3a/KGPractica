@@ -38,7 +38,6 @@ import { Button } from "../../ui/components/Button";
 import { Dialog } from "../../ui/components/Dialog";
 import { MilestoneList } from "../../ui/components/MilestoneList";
 import { StateView } from "../../ui/components/StateView";
-import { StatusBadge } from "../../ui/components/StatusBadge";
 import { useFocusGuard } from "./useFocusGuard";
 import { ProctoredContext } from "../../markdown/proctored";
 
@@ -134,7 +133,7 @@ function Intro({
           stays on top until you finish. The menu bar is hidden.
         </p>
         <ul>
-          <li>Copy, paste, drag-and-drop, right-click, reload and print are blocked.</li>
+          <li>Copy, paste, external drops, right-click, reload and print are blocked.</li>
           <li>
             If you switch to another window, the questions are hidden and the switch is counted.
           </li>
@@ -182,9 +181,7 @@ function Intro({
       </dl>
       {timed && (
         <p className="muted">
-          The timer starts when you begin and keeps running if you close the app. Your answers are
-          saved as you go. You can change your time accommodation in{" "}
-          <Link to="/settings">Settings</Link>.
+          The timer starts when you begin and keeps running if you close the app.
         </p>
       )}
       {view.blocked_reason ? (
@@ -692,9 +689,6 @@ function Result({
             {result.passed
               ? "Well done."
               : "Look at the questions below, revise the lesson, then try again."}
-          </p>
-          <p className="btn-row">
-            <StatusBadge tone="neutral">Saved on this computer</StatusBadge>
           </p>
         </div>
       </div>

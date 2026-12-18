@@ -292,8 +292,8 @@ describe("Levels (ADR-0025)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Check answer" }));
     expect(await screen.findByText("+25 XP")).toBeInTheDocument();
     // A passed level is sent to the trainer by itself (ADR-0027), once.
-    expect(await screen.findByText(/Sent to your trainer at/)).toBeInTheDocument();
-    expect(calls.filter((c) => c === "submit_work")).toHaveLength(1);
+    await waitFor(() => expect(calls.filter((c) => c === "submit_work")).toHaveLength(1));
+    expect(screen.queryByText(/Sent to your trainer at/)).toBeNull();
     // The list is not fetched again (no reshuffle); the path is.
     expect(calls.filter((c) => c === "get_module_activities")).toHaveLength(1);
     await waitFor(() =>
