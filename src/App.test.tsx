@@ -591,7 +591,7 @@ it("opens one settings section at a time", async () => {
   }
 });
 
-it("automatically syncs Teach without enrollment", async () => {
+it("opens Teach with no courses and returns to learning", async () => {
   let requests = 0;
   mockCommands({
     list_courses: () => ({ archived: [], courses: [], active: null }),
@@ -606,13 +606,13 @@ it("automatically syncs Teach without enrollment", async () => {
   });
   renderApp();
   await userEvent.click(await screen.findByRole("link", { name: "Open teaching workspace" }));
-  expect(await screen.findByText(/No public KGPractica courses/)).toBeInTheDocument();
+  expect(await screen.findByText("No courses found")).toBeInTheDocument();
   expect(requests).toBe(1);
   await userEvent.click(screen.getByRole("link", { name: "Back to learning" }));
   expect(await screen.findByLabelText("Course address")).toBeInTheDocument();
 });
 
-it("changes owner workspace without showing results from the previous scope", async () => {
+it("switches to an organization and opens a course gradebook", async () => {
   const user = userEvent.setup();
   mockCommands({
     list_courses: () => ({ archived: [], courses: [], active: null }),
@@ -623,26 +623,42 @@ it("changes owner workspace without showing results from the previous scope", as
       organizations: ["College"],
       check_membership: false,
       incomplete: false,
+      encrypted: {},
       courses: [
         {
-          repository: "intro",
+          repository: organization === "College" ? "College/intro" : "me/intro",
           title: organization === "College" ? "College course" : "Personal course",
           version: "1",
           updated: "2026-12-18",
-          completed: 3,
-          reporting: 5,
-          concepts: [{ title: "Loops", proven: 2 }],
+          completed: null,
+          reporting: null,
+          concepts: [],
         },
       ],
     }),
+    course_gradebook: ({ repository }) => {
+      expect(repository).toBe("College/intro");
+      return {
+        repository: "College/intro",
+        title: "College course",
+        version: "1",
+        protected: false,
+        readable: false,
+        incomplete: false,
+        modules: [],
+        students: [],
+      };
+    },
   });
   renderApp();
   await user.click(await screen.findByRole("link", { name: "Open teaching workspace" }));
   expect(await screen.findByText("Personal course")).toBeInTheDocument();
-  await user.selectOptions(screen.getByRole("combobox", { name: "Workspace" }), "College");
+  await user.selectOptions(screen.getByRole("combobox", { name: "Courses from" }), "College");
   expect(await screen.findByText("College course")).toBeInTheDocument();
   expect(screen.queryByText("Personal course")).not.toBeInTheDocument();
-  expect(screen.getByText("Practice finished", { exact: false })).toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Back to my courses" }));
-  expect(await screen.findByText("Personal course")).toBeInTheDocument();
+  await user.click(screen.getByRole("link", { name: /College course/ }));
+  expect(await screen.findByRole("heading", { name: "College course" })).toBeInTheDocument();
+  expect(screen.getByText("No students yet")).toBeInTheDocument();
+  await user.click(screen.getByRole("link", { name: "← All courses" }));
+  expect(await screen.findByRole("heading", { name: "Your courses" })).toBeInTheDocument();
 });

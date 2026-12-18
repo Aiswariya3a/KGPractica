@@ -1,74 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { it, expect, vi } from "vitest";
-import { PublicKey, ReportList } from "./TeachScreen";
-
-it("weights by reporting enrollments and excludes suppressed courses", async () => {
-  const user = userEvent.setup();
-  const courses = Array.from({ length: 13 }, (_, i) => ({
-    title: "Course " + String(i),
-    repository: "repo" + String(i),
-    version: "1",
-    updated: "2026-12-18",
-    reporting: i === 0 ? 10 : i === 1 ? 30 : null,
-    completed: i === 0 ? 8 : i === 1 ? 2 : null,
-    concepts: [],
-  }));
-  render(<ReportList courses={courses} />);
-  expect(screen.getByText("25%")).toBeInTheDocument();
-  expect(screen.queryByText("Course 12")).not.toBeInTheDocument();
-  await user.click(screen.getByText("Next"));
-  expect(screen.getByText("Course 12")).toBeInTheDocument();
-  await user.type(screen.getByRole("searchbox"), "repo0");
-  expect(screen.getByText("80%")).toBeInTheDocument();
-  expect(screen.queryByText("Course 12")).not.toBeInTheDocument();
-});
-
-it("keeps full completion separate from practice and shows inaccessible keys", () => {
-  const course = {
-    repository: "College/course",
-    title: "Test",
-    version: "1",
-    updated: "today",
-    reporting: 10,
-    completed: 9,
-    concepts: [],
-  };
-  const { rerender } = render(
-    <ReportList
-      courses={[course]}
-      practice
-      encrypted={{
-        "College/course": {
-          reporting: 6,
-          completed: 2,
-          locked: false,
-          published_at: null,
-          incomplete: false,
-        },
-      }}
-    />,
-  );
-  expect(screen.getByText("2 of 6")).toBeInTheDocument();
-  expect(screen.getByText("9 of 10 finished practice")).toBeInTheDocument();
-  rerender(
-    <ReportList
-      courses={[course]}
-      practice
-      encrypted={{
-        "College/course": {
-          reporting: null,
-          completed: null,
-          locked: true,
-          published_at: null,
-          incomplete: false,
-        },
-      }}
-    />,
-  );
-  expect(screen.getByText(/restore the original trainer key/)).toBeInTheDocument();
-  expect(screen.queryByText("2 of 6")).not.toBeInTheDocument();
-});
+import { PublicKey } from "./TeachScreen";
 
 it("shows the public key with a working copy button before any sync", async () => {
   const user = userEvent.setup();

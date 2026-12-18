@@ -1,5 +1,7 @@
 # Teaching pilot
 
+Teach now opens on per-student gradebooks; see [the gradebook guide](gradebook.md). This page covers keys, sign-in and the older aggregate reporting paths.
+
 Open Teach from Home or initial setup. Sign in once with GitHub. You do not need to enroll, register each course, paste a token, or publish reports to use automatic analytics. Student sign-in is unchanged. If your existing session lacks organization access, expand Organization access and encryption and approve the membership permission using the same GitHub account.
 
 ## Automatic practice analytics

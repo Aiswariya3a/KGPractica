@@ -1,0 +1,152 @@
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { Link } from "react-router";
+import { routes } from "../../app/routes";
+import type { AppError } from "../../ipc/bindings/AppError";
+import type { TeachingRecipient } from "../../ipc/bindings/TeachingRecipient";
+import type { TeachingView } from "../../ipc/bindings/TeachingView";
+import { githubSignInStart, syncTeaching, teachingRecipient } from "../../ipc/commands";
+import { StatusBadge } from "../../ui/components/StatusBadge";
+import { StateView } from "../../ui/components/StateView";
+import { GitHubConnect } from "../github/GitHubConnect";
+import { useGitHubServices } from "../github/services";
+import { PublicKey } from "./PublicKey";
+
+/** Teach start page: the trainer's key and the courses they can open a gradebook for. */
+export function TeachHome({ login, id }: { login: string; id: number }) {
+  const services = useGitHubServices();
+  const [org, setOrg] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  // Local and instant: the key must not wait for, or depend on, the GitHub course list.
+  const key = useQuery<TeachingRecipient, AppError>({
+    queryKey: ["teach-recipient", id],
+    queryFn: teachingRecipient,
+    retry: false,
+    networkMode: "always",
+  });
+  const live = useQuery<TeachingView, AppError>({
+    queryKey: ["teach-live", id, org],
+    queryFn: () => syncTeaching(org),
+    retry: false,
+    networkMode: "always",
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+  });
+  const view = live.data;
+  const recipient = key.data?.recipient ?? view?.recipient ?? null;
+  const courses = (view?.courses ?? []).filter((c) =>
+    `${c.title} ${c.repository}`.toLowerCase().includes(search.trim().toLowerCase()),
+  );
+
+  return (
+    <>
+      <div className="teach-title">
+        <div>
+          <h1>Your courses</h1>
+          <p className="muted">
+            Open a course to see every student: progress, checkpoint scores, attempts and code.
+          </p>
+        </div>
+        <PublicKey
+          id={id}
+          recipient={recipient}
+          pending={key.isPending}
+          retry={() => void key.refetch()}
+        />
+      </div>
+
+      <div className="teach-toolbar">
+        <label>
+          <span>Courses from</span>
+          <select value={org ?? ""} onChange={(e) => setOrg(e.target.value || null)}>
+            <option value="">My courses · @{login}</option>
+            {(view?.organizations ?? (org ? [org] : [])).map((name) => (
+              <option key={name} value={name}>
+                Organization · {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <input
+          type="search"
+          aria-label="Find a course"
+          placeholder="Find a course"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <button
+          className="btn btn-secondary"
+          disabled={live.isFetching}
+          onClick={() => void live.refetch()}
+        >
+          {live.isFetching ? "Loading…" : "Refresh"}
+        </button>
+      </div>
+
+      {live.isPending ? (
+        <StateView kind="loading" title="Finding your courses on GitHub…" />
+      ) : live.isError ? (
+        <StateView
+          kind="error"
+          title="Your courses could not be loaded"
+          actions={
+            <button className="btn btn-primary" onClick={() => void live.refetch()}>
+              Try again
+            </button>
+          }
+        >
+          <p>{live.error.message}</p>
+        </StateView>
+      ) : !view?.courses.length ? (
+        <StateView kind="empty" title="No courses found">
+          <p>
+            Courses you created on GitHub, or that belong to an organization you own, appear here.
+            Choose an organization above to see its courses.
+          </p>
+        </StateView>
+      ) : (
+        <ul className="course-grid" aria-label="Courses">
+          {courses.map((c) => {
+            const protectedCourse = view.encrypted[c.repository];
+            return (
+              <li key={c.repository}>
+                <Link className="course-tile" to={routes.teachCourse(c.repository)}>
+                  <strong>{c.title}</strong>
+                  <span className="muted">
+                    {c.repository} · version {c.version}
+                  </span>
+                  <span className="course-tile-foot">
+                    {protectedCourse ? (
+                      protectedCourse.locked ? (
+                        <StatusBadge tone="warning">Protected · your key is not added</StatusBadge>
+                      ) : (
+                        <StatusBadge tone="success">Protected · you can read results</StatusBadge>
+                      )
+                    ) : (
+                      <StatusBadge tone="neutral">Open course</StatusBadge>
+                    )}
+                    <span className="course-tile-cta">Open gradebook →</span>
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+          {!courses.length && <li className="muted">No course matches “{search}”.</li>}
+        </ul>
+      )}
+
+      {view?.check_membership && (
+        <section className="teach-note">
+          <h2>Missing an organization?</h2>
+          <p>
+            Allow KGPractica to read your organization memberships with the same GitHub account.
+          </p>
+          <GitHubConnect
+            services={{ ...services, start: () => githubSignInStart(true) }}
+            onConnected={() => void live.refetch()}
+          />
+        </section>
+      )}
+    </>
+  );
+}

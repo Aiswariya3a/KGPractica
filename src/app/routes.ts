@@ -1,6 +1,11 @@
 /** Every in-app route in one place, so screens never hand-build paths. */
 export const routes = {
   teach: "/teach",
+  /** A course's gradebook in Teach; `repository` is `owner/name`. */
+  teachCourse: (repository: string) => `/teach/course?repo=${encodeURIComponent(repository)}`,
+  /** One student of a course in Teach; `fork` is `owner/name`. */
+  teachStudent: (repository: string, fork: string) =>
+    `/teach/student?repo=${encodeURIComponent(repository)}&student=${encodeURIComponent(fork)}`,
   home: "/home",
   course: "/course",
   lesson: (moduleId: string) => `/learn/${moduleId}`,

@@ -8,6 +8,7 @@ import "./ui/setup.css";
 import "./ui/course.css";
 import "./ui/skills.css";
 import "./ui/learning.css";
+import "./ui/teach.css";
 
 const rootElement = document.getElementById("root");
 if (!rootElement) {

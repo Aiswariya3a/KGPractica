@@ -30,7 +30,7 @@ pub struct SavedFile {
     pub folder: String,
 }
 
-fn downloads(app: &AppHandle) -> AppResult<PathBuf> {
+pub(super) fn downloads(app: &AppHandle) -> AppResult<PathBuf> {
     app.path()
         .download_dir()
         .ok()
@@ -44,7 +44,7 @@ fn downloads(app: &AppHandle) -> AppResult<PathBuf> {
 }
 
 /// A file name that does not exist yet in `dir`.
-fn new_file(dir: &Path, stem: &str, ext: &str) -> PathBuf {
+pub(super) fn new_file(dir: &Path, stem: &str, ext: &str) -> PathBuf {
     let stamp = crate::clock::now_rfc3339()
         .replace([':', '-'], "")
         .replace('T', "-");
@@ -58,7 +58,7 @@ fn new_file(dir: &Path, stem: &str, ext: &str) -> PathBuf {
     path
 }
 
-fn saved(path: &Path) -> SavedFile {
+pub(super) fn saved(path: &Path) -> SavedFile {
     SavedFile {
         file_name: path
             .file_name()

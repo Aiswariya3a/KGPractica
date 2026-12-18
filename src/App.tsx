@@ -43,7 +43,7 @@ function Root() {
     },
   });
 
-  if (location.pathname === routes.teach)
+  if (location.pathname === routes.teach || location.pathname.startsWith(`${routes.teach}/`))
     return (
       <Suspense fallback={<StateView kind="loading" title="Opening teaching workspace…" />}>
         <TeachScreen />

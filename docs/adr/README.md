@@ -38,6 +38,7 @@ not edited in substance; a later ADR supersedes them.
 | [0030](0030-checkpoint-and-submission-privacy.md) | Checkpoint review and protected submissions | Accepted |
 | [0031](0031-learning-and-teaching-pilot.md) | Local practice suggestions and private teaching reports | Pilot |
 | [0032](0032-organization-analytics.md) | Organization analytics in GitHub Actions | Pilot |
+| [0033](0033-per-student-gradebook.md) | Per-student gradebook in Teach | Accepted |
 
 ## Open questions
 

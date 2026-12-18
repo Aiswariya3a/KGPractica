@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-student-detail"
+description = "Enables the student_detail command without any pre-configured scope."
+commands.allow = ["student_detail"]
+
+[[permission]]
+identifier = "deny-student-detail"
+description = "Denies the student_detail command without any pre-configured scope."
+commands.deny = ["student_detail"]

@@ -9,6 +9,7 @@ pub mod app;
 pub mod app_update;
 pub mod discovery;
 pub mod github;
+pub mod gradebook;
 pub mod learning;
 pub mod lessons;
 pub mod packages;
@@ -62,6 +63,9 @@ pub const REGISTERED_COMMANDS: &[&str] = &[
     "teaching_reports",
     "sync_teaching",
     "teaching_recipient",
+    "course_gradebook",
+    "student_detail",
+    "save_gradebook",
     "get_level_card",
     "get_placement",
     "submit_placement",

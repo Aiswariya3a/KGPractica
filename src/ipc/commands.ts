@@ -3,6 +3,8 @@
 
 import type { TeachingView } from "./bindings/TeachingView";
 import type { TeachingRecipient } from "./bindings/TeachingRecipient";
+import type { Gradebook } from "./bindings/Gradebook";
+import type { StudentDetail } from "./bindings/StudentDetail";
 import type { CourseReport } from "./bindings/CourseReport";
 import type { LearningView } from "./bindings/LearningView";
 import { Channel, invoke } from "@tauri-apps/api/core";
@@ -91,6 +93,9 @@ export const COMMAND_NAMES = [
   "teaching_reports",
   "sync_teaching",
   "teaching_recipient",
+  "course_gradebook",
+  "student_detail",
+  "save_gradebook",
   "get_level_card",
   "get_placement",
   "submit_placement",
@@ -623,4 +628,19 @@ export function syncTeaching(organization: string | null) {
 /** Offline: the signed-in trainer's public recipient, without a GitHub sync. */
 export function teachingRecipient() {
   return call<TeachingRecipient>("teaching_recipient");
+}
+
+/** One row per student of a course, read from their forks (ADR-0033). */
+export function courseGradebook(repository: string) {
+  return call<Gradebook>("course_gradebook", { repository });
+}
+
+/** Everything one student has sent for a course (ADR-0033). */
+export function studentDetail(repository: string, fork: string) {
+  return call<StudentDetail>("student_detail", { repository, fork });
+}
+
+/** Saves an exported gradebook CSV to Downloads. */
+export function saveGradebook(course: string, csv: string) {
+  return call<SavedFile>("save_gradebook", { course, csv });
 }
