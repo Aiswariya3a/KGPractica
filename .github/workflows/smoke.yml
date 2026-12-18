@@ -56,6 +56,7 @@ jobs:
           github-token: ${{ github.token }}
 
       - name: Install tauri-driver
+        if: runner.os == 'Linux'
         run: cargo install tauri-driver --locked
 
       - name: Install msedgedriver matching WebView2
