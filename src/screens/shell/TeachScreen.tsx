@@ -8,6 +8,7 @@ import { GradebookPage } from "../teach/GradebookPage";
 import { StudentPage } from "../teach/StudentPage";
 import { TeachHome } from "../teach/TeachHome";
 import { StateView } from "../../ui/components/StateView";
+import { ArrowLeftIcon } from "../../ui/icons";
 
 export { PublicKey } from "../teach/PublicKey";
 
@@ -19,10 +20,19 @@ export function TeachScreen() {
   return (
     <main className="page teaching">
       <header className="teach-bar">
-        <span className="eyeline">KGPractica · Teach</span>
-        <span>
-          {user && <span className="muted">Signed in as @{user.login} · </span>}
-          <Link to={routes.home}>Back to learning</Link>
+        <span className="brand">
+          <span className="brand-mark" aria-hidden="true">
+            K
+          </span>
+          <span className="brand-name">KGPractica</span>
+          <span className="teach-tag">Teach</span>
+        </span>
+        <span className="teach-bar-end">
+          {user && <span className="muted">@{user.login}</span>}
+          <Link to={routes.home} className="mode-switch">
+            <ArrowLeftIcon />
+            Back to learning
+          </Link>
         </span>
       </header>
       {user ? (

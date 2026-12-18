@@ -124,6 +124,13 @@ export const ArrowLeftIcon = () => (
     <path d="M19 12H5M11 6l-6 6 6 6" />
   </Icon>
 );
+/** A teaching board on a stand. */
+export const TeachIcon = () => (
+  <Icon>
+    <rect x="3" y="4" width="18" height="12" rx="1.5" />
+    <path d="M7 8.5h6M7 11.5h4M12 16v4M8.5 20h7" />
+  </Icon>
+);
 export const CopyIcon = () => (
   <Icon>
     <rect x="8" y="8" width="12" height="12" rx="2" />

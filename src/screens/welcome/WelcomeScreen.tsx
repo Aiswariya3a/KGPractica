@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { TeachIcon } from "../../ui/icons";
 import { Link } from "react-router";
 import { routes } from "../../app/routes";
 import { useState } from "react";
@@ -290,7 +291,12 @@ export function WelcomeScreen({
       {ready && <p className="account-caption">GitHub · @{github.data?.account?.login}</p>}
       {selectionFailed && <p role="alert">Could not open that course. Try again.</p>}
       {body}
-      {step.kind === "source" && <Link to={routes.teach}>Open teaching workspace</Link>}
+      {step.kind === "source" && (
+        <Link to={routes.teach} className="mode-switch teach-entry">
+          <TeachIcon />
+          Open teaching workspace
+        </Link>
+      )}
       {step.kind === "source" && installed.length > 0 && (
         <section className="card recovery">
           <h2>Your courses</h2>

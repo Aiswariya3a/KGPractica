@@ -1,6 +1,6 @@
 import { NavLink, Navigate, Route, Routes, useParams } from "react-router";
 import { routes } from "../../app/routes";
-import { CheckIcon, SettingsIcon } from "../../ui/icons";
+import { CheckIcon, SettingsIcon, TeachIcon } from "../../ui/icons";
 import { CourseScreen } from "../course/CourseScreen";
 import type { CourseList } from "../../ipc/bindings/CourseList";
 import type { InstalledCourse } from "../../ipc/bindings/InstalledCourse";
@@ -82,7 +82,10 @@ export function Shell({
             </ul>
           </nav>
           <div className="topbar-end">
-            <NavLink to={routes.teach}>Teach</NavLink>
+            <NavLink to={routes.teach} className="mode-switch" title="Open the teaching workspace">
+              <TeachIcon />
+              Teach
+            </NavLink>
             <span className="saved-status" title="Your progress is saved on this computer">
               <CheckIcon />
               Saved<span className="visually-hidden"> on this computer</span>
