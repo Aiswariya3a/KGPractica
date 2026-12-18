@@ -141,11 +141,18 @@
 }
 .evidence-state {
   color: var(--color-text-muted);
-  font-size: .82rem;
+  font-size: 0.82rem;
   font-weight: 650;
-  padding: .2rem .5rem;
+  padding: 0.2rem 0.5rem;
   border-radius: var(--radius-sm);
   background: var(--color-surface-raised);
 }
-.evidence-needs_practice { background: var(--color-warning-soft); color: var(--color-warning); }
-.evidence-improving, .evidence-demonstrated { background: var(--color-success-soft); color: var(--color-success); }
+.evidence-needs_practice {
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+}
+.evidence-improving,
+.evidence-demonstrated {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
