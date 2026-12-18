@@ -64,10 +64,11 @@ async function textOf(session, xpath) {
 const IDENTIFIER = "org.kgpractica.desktop";
 const appDataDirs =
   process.platform === "win32"
-    ? [join(process.env.LOCALAPPDATA ?? "", IDENTIFIER), join(process.env.APPDATA ?? "", IDENTIFIER)]
-    : [
-        join(process.env.XDG_DATA_HOME ?? join(process.env.HOME ?? "", ".local/share"), IDENTIFIER),
-      ];
+    ? [
+        join(process.env.LOCALAPPDATA ?? "", IDENTIFIER),
+        join(process.env.APPDATA ?? "", IDENTIFIER),
+      ]
+    : [join(process.env.XDG_DATA_HOME ?? join(process.env.HOME ?? "", ".local/share"), IDENTIFIER)];
 
 function listTree(dir, depth = 2, indent = "  ") {
   if (!existsSync(dir)) return console.log(`${indent}${dir}: (missing)`);
