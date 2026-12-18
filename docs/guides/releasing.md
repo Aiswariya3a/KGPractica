@@ -25,7 +25,7 @@ The update address is derived from the repository: `https://github.com/<owner>/<
    - runs the tests;
    - builds Windows (NSIS and MSI) and Linux (AppImage and deb) in the `release` environment (macOS is not supported, ADR-0028);
    - signs the updater artifacts and creates the draft release;
-   - runs the smoke test on Windows and Linux in a separate job without access to the secrets. The smoke test launches the built app, waits for the Welcome screen, and checks that the Git check works over IPC.
+   - runs the smoke test on Windows and Linux in a separate job without access to the secrets. The smoke test launches the built app, waits for the Welcome screen, and checks that the Git check works over IPC. The job is the reusable `smoke.yml` workflow. If it fails, fix the script and retry it without a new tag: Actions → Smoke test → Run workflow, giving the Release run's id (the number in its URL; its binaries are kept for 7 days). On failure the script prints diagnostics: whether the app stays running on its own, the app data folder, the last lines of `kgpractica.log`, and the WebView2 data folder.
 4. Approve the `release` environment when asked, and wait for all jobs to pass.
 5. Do the manual checks below, write the release notes in the draft, then **publish** it. Release notes are shown to learners as plain text.
 

@@ -9,8 +9,8 @@
 //
 // No npm dependencies: plain fetch against the WebDriver HTTP API.
 
-import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -59,20 +59,75 @@ async function textOf(session, xpath) {
   return wd("GET", `/session/${session}/element/${el[ELEMENT]}/text`);
 }
 
+// Diagnostics. "DevToolsActivePort file doesn't exist" only says that no WebView2 answered the
+// driver; these tell a crash at startup apart from a driver or WebView2 problem.
+const IDENTIFIER = "org.kgpractica.desktop";
+const appDataDirs =
+  process.platform === "win32"
+    ? [join(process.env.LOCALAPPDATA ?? "", IDENTIFIER), join(process.env.APPDATA ?? "", IDENTIFIER)]
+    : [
+        join(process.env.XDG_DATA_HOME ?? join(process.env.HOME ?? "", ".local/share"), IDENTIFIER),
+      ];
+
+function listTree(dir, depth = 2, indent = "  ") {
+  if (!existsSync(dir)) return console.log(`${indent}${dir}: (missing)`);
+  console.log(`${indent}${dir}:`);
+  for (const e of readdirSync(dir, { withFileTypes: true }).slice(0, 40)) {
+    console.log(`${indent}  ${e.name}${e.isDirectory() ? "/" : ""}`);
+    if (e.isDirectory() && depth > 1) listTree(join(dir, e.name), depth - 1, `${indent}    `);
+  }
+}
+
+function dumpDiagnostics(webviewDir) {
+  console.log("--- diagnostics ---");
+  for (const dir of appDataDirs) {
+    listTree(dir);
+    const log = join(dir, "logs", "kgpractica.log");
+    if (existsSync(log)) {
+      console.log(`  ${log} (last 40 lines):`);
+      for (const line of readFileSync(log, "utf8").trimEnd().split("\n").slice(-40))
+        console.log(`    ${line}`);
+    }
+  }
+  if (webviewDir) listTree(webviewDir, 3);
+  console.log("--- end diagnostics ---");
+}
+
+// Start the app on its own first: if it exits within a few seconds, it crashed at startup and
+// the WebDriver error that would follow is only a symptom.
+async function preflight() {
+  if (process.platform === "win32") {
+    const v = spawnSync("msedgedriver", ["--version"], { encoding: "utf8" });
+    console.log(`msedgedriver: ${(v.stdout || v.stderr || String(v.error)).trim()}`);
+  }
+  const child = spawn(app, [], { stdio: "inherit" });
+  let exit;
+  child.on("exit", (code, signal) => (exit = { code, signal }));
+  child.on("error", (e) => (exit = { error: e.message }));
+  await sleep(10_000);
+  if (exit) {
+    throw new Error(`the app exited on its own within 10 s: ${JSON.stringify(exit)}`);
+  }
+  if (process.platform === "win32")
+    spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+  else child.kill();
+  await sleep(2_000);
+  console.log("ok: the app starts and stays running without a driver");
+}
+
 const driver = spawn("tauri-driver", [], { stdio: "inherit" });
 let session;
 let failed = false;
+let webviewDir;
 try {
+  await preflight();
   await until("tauri-driver", async () => (await fetch(`${DRIVER}/status`)).ok);
   const tauriOptions = { application: app };
   if (process.platform === "win32") {
-    // msedgedriver waits for WebView2 to write DevToolsActivePort into the user-data folder it
-    // expects. The app picks its own WebView2 data folder, so on hosted runners the file lands
-    // elsewhere and session creation fails with "DevToolsActivePort file doesn't exist". An
-    // explicit, empty folder (passed on as WEBVIEW2_USER_DATA_FOLDER) puts both in one place.
-    tauriOptions.webviewOptions = {
-      userDataFolder: mkdtempSync(join(tmpdir(), "kgpractica-smoke-webview2-")),
-    };
+    // An explicit, empty WebView2 user-data folder (passed on as WEBVIEW2_USER_DATA_FOLDER), so
+    // the driver and the app's WebView2 agree on where DevToolsActivePort is written.
+    webviewDir = mkdtempSync(join(tmpdir(), "kgpractica-smoke-webview2-"));
+    tauriOptions.webviewOptions = { userDataFolder: webviewDir };
   }
   const created = await wd("POST", "/session", {
     capabilities: { alwaysMatch: { "tauri:options": tauriOptions } },
@@ -99,6 +154,7 @@ try {
 } catch (e) {
   failed = true;
   console.error(`smoke test failed: ${e.message}`);
+  if (!session) dumpDiagnostics(webviewDir);
 } finally {
   if (session) await wd("DELETE", `/session/${session}`).catch(() => undefined);
   driver.kill();
