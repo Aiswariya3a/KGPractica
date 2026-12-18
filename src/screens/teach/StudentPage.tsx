@@ -12,15 +12,18 @@ import { StatusBadge } from "../../ui/components/StatusBadge";
 import { Tabs } from "../../ui/components/Tabs";
 import { useTeachOrg } from "./useTeachOrg";
 import {
+  ACTION_TEXT,
   STATUS_TEXT,
   checkpointAverage,
+  checkpointSessions,
   displayName,
+  duration,
   percentDone,
   relativeDay,
   studentStatus,
 } from "./analytics";
 
-type Tab = "progress" | "checkpoints" | "activity" | "code" | "details";
+type Tab = "progress" | "checkpoints" | "log" | "activity" | "code" | "details";
 
 export function StudentPage({ repository, fork }: { repository: string; fork: string }) {
   const org = useTeachOrg();
@@ -81,6 +84,8 @@ export function StudentView({
     book?.modules.flatMap((m) => m.activities.map((a) => [`${m.id}/${a.id}`, a.label])) ?? [],
   );
   const moduleTitle = (id: string | null) => (id ? (titles.get(id) ?? id) : "—");
+  const sessions = checkpointSessions(detail.events);
+  const interruptions = sessions.reduce((n, x) => n + x.awayCount + x.blocked, 0);
 
   return (
     <>
@@ -149,10 +154,14 @@ export function StudentView({
             {s.last_sent ? new Date(s.last_sent).toLocaleString() : "no submission"}
           </span>
         </div>
-        <div className={s.integrity_flags ? "tile-alert" : undefined}>
-          <dt>Integrity flags</dt>
-          <dd>{s.integrity_flags}</dd>
-          <span className="muted">{detail.sealed_records} sealed records</span>
+        <div className={interruptions || s.integrity_flags ? "tile-alert" : undefined}>
+          <dt>Checkpoint interruptions</dt>
+          <dd>{detail.events_readable ? interruptions : "—"}</dd>
+          <span className="muted">
+            {s.integrity_flags
+              ? `${String(s.integrity_flags)} integrity ${s.integrity_flags === 1 ? "flag" : "flags"}`
+              : "no integrity flags"}
+          </span>
         </div>
       </dl>
 
@@ -161,6 +170,12 @@ export function StudentView({
         tabs={[
           { key: "progress", label: "Progress" },
           { key: "checkpoints", label: "Checkpoints & skills" },
+          {
+            key: "log",
+            label: detail.events_readable
+              ? `Checkpoint log (${String(interruptions)})`
+              : "Checkpoint log",
+          },
           { key: "activity", label: `Attempts (${String(detail.attempts.length)})` },
           { key: "code", label: `Code (${String(detail.files.length)})` },
           { key: "details", label: "Details" },
@@ -356,6 +371,8 @@ export function StudentView({
             </p>
           ))}
 
+        {tab === "log" && <CheckpointLog detail={detail} moduleTitle={moduleTitle} />}
+
         {tab === "code" && <CodeFiles detail={detail} />}
 
         {tab === "details" && (
@@ -374,12 +391,140 @@ export function StudentView({
             <dd>{detail.achievements.length ? detail.achievements.join(", ") : "None yet"}</dd>
             <dt>Integrity</dt>
             <dd>
-              {s.integrity_flags} flags, {detail.sealed_records} sealed records. Offline work can be
-              changed by a determined student; treat flags as reasons to talk, not as proof.
+              {s.integrity_flags} flags, {detail.sealed_records} checkpoint log records. Offline
+              work can be changed by a determined student; treat these as reasons to talk, not as
+              proof.
             </dd>
           </dl>
         )}
       </Tabs>
+    </>
+  );
+}
+
+function CheckpointLog({
+  detail,
+  moduleTitle,
+}: {
+  detail: StudentDetail;
+  moduleTitle: (id: string | null) => string;
+}) {
+  const sessions = checkpointSessions(detail.events);
+  return (
+    <>
+      {!detail.recording ? (
+        <div className="teach-banner tone-warning" role="note">
+          <strong>Interruptions are not recorded for this course.</strong> The app only records
+          checkpoint interruptions when the course lists at least one trainer key in
+          trainer_recipients, because the log is encrypted for trainers. Add your public key to the
+          course and publish a new version; checkpoints taken after students update are recorded.
+        </div>
+      ) : !detail.events_readable ? (
+        <div className="teach-banner tone-warning" role="note">
+          This student has {detail.sealed_records} checkpoint log{" "}
+          {detail.sealed_records === 1 ? "record" : "records"}, encrypted for the course’s trainer
+          keys. This device has none of those keys, so they cannot be read here.
+        </div>
+      ) : (
+        !detail.events_intact && (
+          <div className="teach-banner tone-warning" role="note">
+            <strong>Some log records are missing or out of order.</strong> Records may have been
+            deleted or changed in the student’s copy on GitHub. Talk to the student before drawing
+            conclusions.
+          </div>
+        )
+      )}
+      {detail.events_truncated && (
+        <p className="muted">Showing the first {detail.events.length} records.</p>
+      )}
+
+      {detail.flags.length > 0 && (
+        <section>
+          <h2>Integrity flags</h2>
+          <ul className="flag-list">
+            {detail.flags.map((f) => (
+              <li key={`${f.kind}-${f.detected_at}`}>
+                <StatusBadge tone="danger">{f.kind.replace(/_/g, " ")}</StatusBadge>
+                <span>
+                  {new Date(f.detected_at).toLocaleString()}
+                  {f.voided_assessments > 0 &&
+                    ` · ${String(f.voided_assessments)} checkpoint ${f.voided_assessments === 1 ? "attempt" : "attempts"} voided`}
+                  {f.frozen_xp && " · XP frozen"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {detail.events_readable && (
+        <>
+          <h2>Per checkpoint attempt</h2>
+          {sessions.length ? (
+            <div className="table-scroll">
+              <table className="gradebook">
+                <thead>
+                  <tr>
+                    <th scope="col">Checkpoint</th>
+                    <th scope="col">Started</th>
+                    <th scope="col">Left the window</th>
+                    <th scope="col">Time away</th>
+                    <th scope="col">Blocked actions</th>
+                    <th scope="col">Full screen</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sessions.map((x) => (
+                    <tr key={x.key}>
+                      <th scope="row">{moduleTitle(x.moduleId)}</th>
+                      <td>{x.started ? new Date(x.started).toLocaleString() : "—"}</td>
+                      <td>
+                        {x.awayCount ? (
+                          <StatusBadge tone="warning">{`${String(x.awayCount)} ${x.awayCount === 1 ? "time" : "times"}`}</StatusBadge>
+                        ) : (
+                          "Never"
+                        )}
+                      </td>
+                      <td>{x.awayCount ? duration(x.awaySeconds) : "—"}</td>
+                      <td>{x.blocked || "None"}</td>
+                      <td>{x.lockUnavailable ? "Not available" : "Yes"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="muted">No checkpoint attempts recorded yet.</p>
+          )}
+
+          {detail.events.length > 0 && (
+            <>
+              <h2>Timeline</h2>
+              <ol className="event-timeline">
+                {detail.events.map((e) => (
+                  <li
+                    key={e.seq}
+                    className={
+                      e.action === "away" || e.kind !== "checkpoint_focus"
+                        ? "is-notable"
+                        : undefined
+                    }
+                  >
+                    <time dateTime={e.at}>{new Date(e.at).toLocaleString()}</time>
+                    <span>
+                      {e.kind === "checkpoint_focus"
+                        ? (ACTION_TEXT[e.action ?? ""] ?? e.action ?? "Checkpoint event")
+                        : e.kind.replace(/_/g, " ")}
+                      {e.module_id && <span className="muted"> · {moduleTitle(e.module_id)}</span>}
+                      {e.detail && <small className="muted">{e.detail}</small>}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </>
+          )}
+        </>
+      )}
     </>
   );
 }

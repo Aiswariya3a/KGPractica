@@ -217,8 +217,27 @@ describe("student screen", () => {
     placement: null,
     files: [{ path: "work/stock/practice.py", text: "print(1)\n" }],
     achievements: ["first-pass"],
-    sealed_records: 0,
+    sealed_records: 4,
     name_history: [],
+    recording: true,
+    events_readable: true,
+    events_intact: true,
+    events_truncated: false,
+    flags: [],
+    events: [
+      ["entered", "10:00:00"],
+      ["away", "10:05:00"],
+      ["returned", "10:06:30"],
+      ["clipboard", "10:07:00"],
+    ].map(([action, time], i) => ({
+      seq: i + 1,
+      at: `2026-12-17T${time ?? ""}Z`,
+      kind: "checkpoint_focus",
+      module_id: "stock",
+      session_id: 7,
+      action: action ?? null,
+      detail: null,
+    })),
   };
 
   it("shows progress, attempts and code", async () => {
@@ -242,5 +261,35 @@ describe("student screen", () => {
     expect(screen.getByRole("note")).toHaveTextContent(/no key for this course/);
     await user.click(screen.getByRole("tab", { name: /Code/ }));
     expect(screen.getByText("Hidden without the course key.")).toBeInTheDocument();
+  });
+
+  it("shows checkpoint interruptions per attempt and as a timeline", async () => {
+    const user = userEvent.setup();
+    render(wrap(<StudentView detail={detail} book={book} now={NOW} />));
+    const tile = screen.getByText("Checkpoint interruptions", { selector: "dt" }).closest("div");
+    expect(within(tile as HTMLElement).getByText("2")).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Checkpoint log (2)" }));
+    const row = screen.getByRole("row", { name: /Count the parcels/ });
+    expect(within(row).getByText("1 time")).toBeInTheDocument();
+    expect(within(row).getByText("1 min 30 s")).toBeInTheDocument();
+    expect(screen.getByText("Left the KGPractica window")).toBeInTheDocument();
+    expect(screen.getByText("Copy, cut or paste blocked")).toBeInTheDocument();
+  });
+
+  it("explains why interruptions are missing", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(
+      wrap(<StudentView detail={{ ...detail, recording: false, events: [] }} now={NOW} />),
+    );
+    await user.click(screen.getByRole("tab", { name: /Checkpoint log/ }));
+    expect(screen.getByRole("note")).toHaveTextContent(/not recorded for this course/);
+    rerender(
+      wrap(<StudentView detail={{ ...detail, events_readable: false, events: [] }} now={NOW} />),
+    );
+    await user.click(screen.getByRole("tab", { name: /Checkpoint log/ }));
+    expect(screen.getByRole("note")).toHaveTextContent(/4 checkpoint log records/);
+    rerender(wrap(<StudentView detail={{ ...detail, events_intact: false }} now={NOW} />));
+    await user.click(screen.getByRole("tab", { name: /Checkpoint log/ }));
+    expect(screen.getByRole("note")).toHaveTextContent(/missing or out of order/);
   });
 });

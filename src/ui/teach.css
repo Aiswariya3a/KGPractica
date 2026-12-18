@@ -380,3 +380,47 @@ table.gradebook {
 .details-list dd {
   margin: var(--space-1) 0 0;
 }
+.flag-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.flag-list li {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  flex-wrap: wrap;
+}
+.event-timeline {
+  list-style: none;
+  padding: 0 0 0 var(--space-4);
+  margin: 0;
+  border-left: 2px solid var(--color-border);
+  display: grid;
+  gap: var(--space-3);
+}
+.event-timeline li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 12rem minmax(0, 1fr);
+  gap: var(--space-4);
+  font-size: 0.93rem;
+}
+.event-timeline li::before {
+  content: "";
+  position: absolute;
+  left: calc(-1 * var(--space-4) - 6px);
+  top: 0.45em;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-border-strong);
+}
+.event-timeline li.is-notable::before {
+  background: var(--color-warning);
+}
+.event-timeline time {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}

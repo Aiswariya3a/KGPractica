@@ -30,6 +30,9 @@ const MAX_FORKS: usize = 1_000;
 const MAX_MODULES: usize = 60;
 const MAX_BLOB: usize = 700_000;
 const MAX_FILES: usize = 120;
+/// Checkpoint log records read per student (one per interruption or checkpoint start).
+const MAX_EVENTS: usize = 1_500;
+const MAX_TREE: usize = 3_000;
 const MAX_ATTEMPTS: usize = 2_000;
 const WORKERS: usize = 8;
 
@@ -153,6 +156,44 @@ pub struct StudentDetail {
     pub achievements: Vec<String>,
     pub sealed_records: u32,
     pub name_history: Vec<String>,
+    /// The course lists trainer keys, so the app records checkpoint interruptions (ADR-0012).
+    pub recording: bool,
+    /// Checkpoint log: interruptions and other sealed observations, oldest first.
+    pub events: Vec<IntegrityEvent>,
+    /// The checkpoint log could be decrypted on this device.
+    pub events_readable: bool,
+    /// Every record is present, in order, and chained to the one before (ADR-0009, ADR-0012).
+    pub events_intact: bool,
+    /// More records exist than were read.
+    pub events_truncated: bool,
+    /// Integrity flags the student's app raised itself (public in `snapshot.json`).
+    pub flags: Vec<FlagCell>,
+}
+
+#[derive(Serialize, TS, Debug, Clone)]
+#[ts(export)]
+pub struct IntegrityEvent {
+    pub seq: u32,
+    pub at: String,
+    /// `checkpoint_focus`, `clock_rollback`, `consequences_applied`, …
+    pub kind: String,
+    pub module_id: Option<String>,
+    #[ts(type = "number | null")]
+    pub session_id: Option<i64>,
+    /// For `checkpoint_focus`: `entered`, `away`, `returned`, `clipboard`, `drop`, `shortcut`,
+    /// `lock_unavailable`, `leaving`.
+    pub action: Option<String>,
+    /// A short description of other observations.
+    pub detail: Option<String>,
+}
+
+#[derive(Serialize, TS, Debug, Clone)]
+#[ts(export)]
+pub struct FlagCell {
+    pub kind: String,
+    pub detected_at: String,
+    pub voided_assessments: u32,
+    pub frozen_xp: bool,
 }
 
 #[derive(Serialize, TS, Debug, Clone)]
@@ -801,7 +842,7 @@ fn tree_files(tree: &Value, prefix: &str, out: &mut Vec<(String, String)>) {
             Some("tree") => tree_files(&entry["object"], &path, out),
             _ => {}
         }
-        if out.len() >= MAX_FILES * 2 {
+        if out.len() >= MAX_TREE {
             return;
         }
     }
@@ -827,14 +868,21 @@ fn student_detail_from(
         return Err(invalid("student fork of this course"));
     }
     let key = course_key(account, &course.recipients, device);
-    let mut files = vec![];
-    tree_files(&repo["tree"], "", &mut files);
-    files.sort();
+    let mut all = vec![];
+    tree_files(&repo["tree"], "", &mut all);
+    all.sort();
+    // The checkpoint log is read separately, with its own limit.
+    let (mut log_files, mut files): (Vec<_>, Vec<_>) = all
+        .into_iter()
+        .partition(|(p, _)| p.starts_with("integrity/"));
     files.truncate(MAX_FILES * 2);
+    let events_truncated = log_files.len() > MAX_EVENTS;
+    log_files.truncate(MAX_EVENTS);
 
     // Fetch every file once; `.age` files are decrypted when this device has a course key.
     let jobs: Vec<(String, String)> = files
         .iter()
+        .chain(&log_files)
         .map(|(_, oid)| (fork.to_owned(), oid.clone()))
         .collect();
     let blobs = fetch_blobs(client, jobs);
@@ -987,6 +1035,27 @@ fn student_detail_from(
         })
         .collect();
 
+    let log = read_log(&log_files, &blobs, key.as_ref(), &course.content_id);
+    let flags = fork_data
+        .snapshot
+        .as_ref()
+        .and_then(|s| s["integrity_flags"].as_array().cloned())
+        .unwrap_or_default()
+        .iter()
+        .take(500)
+        .filter_map(|f| {
+            Some(FlagCell {
+                kind: label(f["kind"].as_str()?, 60)?,
+                detected_at: label(f["detected_at"].as_str()?, 40)?,
+                voided_assessments: f["voided_assessments"]
+                    .as_array()
+                    .map_or(0, |v| v.len().min(10_000) as u32),
+                frozen_xp: f["frozen_xp"].as_bool().unwrap_or(false)
+                    || f["frozen_xp"].as_u64().is_some_and(|n| n > 0),
+            })
+        })
+        .collect();
+
     Ok(StudentDetail {
         fork_url: format!("https://github.com/{fork}"),
         row,
@@ -998,7 +1067,89 @@ fn student_detail_from(
         achievements,
         sealed_records,
         name_history,
+        recording: !course.recipients.is_empty(),
+        events_readable: key.is_some(),
+        events_intact: log.intact
+            && (log.events.len() as u32 >= sealed_records.min(MAX_EVENTS as u32) || key.is_none()),
+        events_truncated,
+        events: log.events,
+        flags,
     })
+}
+
+struct Log {
+    events: Vec<IntegrityEvent>,
+    intact: bool,
+}
+
+/// Decrypts the checkpoint log (`integrity/000001.age`, …) and checks its chain: sequence numbers
+/// run from 1 without gaps and each record names the SHA-256 of the previous ciphertext.
+fn read_log(
+    files: &[(String, String)],
+    blobs: &HashMap<String, Vec<u8>>,
+    key: Option<&Identity>,
+    content_id: &str,
+) -> Log {
+    let mut records: Vec<(u32, &Vec<u8>)> = files
+        .iter()
+        .filter_map(|(path, oid)| {
+            let seq = path
+                .strip_prefix("integrity/")?
+                .strip_suffix(".age")?
+                .parse::<u32>()
+                .ok()?;
+            Some((seq, blobs.get(oid)?))
+        })
+        .collect();
+    records.sort_by_key(|r| r.0);
+    let mut intact = records.len() == files.len();
+    let mut prev = "0".repeat(64);
+    let mut events = vec![];
+    for (i, (seq, bytes)) in records.iter().enumerate() {
+        intact &= *seq as usize == i + 1;
+        let Some(key) = key else {
+            prev = crate::services::snapshot::sha256_hex(bytes);
+            continue;
+        };
+        let record: Option<Value> = age::decrypt(key, bytes)
+            .ok()
+            .and_then(|clear| serde_json::from_slice(&clear).ok());
+        let Some(r) = record else {
+            intact = false;
+            prev = crate::services::snapshot::sha256_hex(bytes);
+            continue;
+        };
+        intact &= r["seq"].as_u64() == Some(u64::from(*seq))
+            && r["prev_sealed_sha256"].as_str() == Some(prev.as_str())
+            && r["content_id"].as_str() == Some(content_id);
+        prev = crate::services::snapshot::sha256_hex(bytes);
+        let e = &r["event"];
+        let kind = e["type"]
+            .as_str()
+            .and_then(|s| label(s, 60))
+            .unwrap_or_else(|| "unknown".into());
+        let detail = (kind != "checkpoint_focus").then(|| {
+            let mut rest = e.clone();
+            if let Some(map) = rest.as_object_mut() {
+                map.remove("type");
+            }
+            let text = rest.to_string();
+            text.chars().take(300).collect::<String>()
+        });
+        events.push(IntegrityEvent {
+            seq: *seq,
+            at: r["sealed_at"]
+                .as_str()
+                .and_then(|s| label(s, 40))
+                .unwrap_or_default(),
+            kind,
+            module_id: e["module_id"].as_str().and_then(|s| label(s, 128)),
+            session_id: e["session_id"].as_i64(),
+            action: e["action"].as_str().and_then(|s| label(s, 40)),
+            detail,
+        });
+    }
+    Log { events, intact }
 }
 
 // ---------------------------------------------------------------------------------------------

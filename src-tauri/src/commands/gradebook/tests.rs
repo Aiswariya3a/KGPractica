@@ -15,6 +15,8 @@ struct Fake {
     recipient: String,
     blobs: HashMap<String, Vec<u8>>,
     graphql_calls: Mutex<Vec<String>>,
+    /// Leave the second checkpoint log record out of the fork, as if it was deleted.
+    gap: bool,
 }
 
 #[allow(deprecated)]
@@ -42,6 +44,16 @@ fn fake(permission: &'static str, protected: bool) -> (Fake, Identity) {
         oid(4),
         age::encrypt(&public, b"print(len(weights))\n").unwrap(),
     );
+    // The checkpoint log: three sealed records, each naming the SHA-256 of the one before.
+    let mut prev = "0".repeat(64);
+    for (seq, action) in [(1u64, "entered"), (2, "away"), (3, "returned")] {
+        let record = json!({"sealed_record_version":1,"seq":seq,"content_id":COURSE_ID,
+            "sealed_at":format!("2026-12-01T10:0{seq}:00Z"),"prev_sealed_sha256":prev,
+            "event":{"type":"checkpoint_focus","module_id":"stock","session_id":7,"action":action}});
+        let bytes = seal(record);
+        prev = crate::services::snapshot::sha256_hex(&bytes);
+        blobs.insert(oid(10 + seq as usize), bytes);
+    }
     (
         Fake {
             permission,
@@ -49,6 +61,7 @@ fn fake(permission: &'static str, protected: bool) -> (Fake, Identity) {
             recipient: public.to_string(),
             blobs,
             graphql_calls: Mutex::new(vec![]),
+            gap: false,
         },
         key,
     )
@@ -143,6 +156,10 @@ impl GitHubHttp for Fake {
                     {"name":"student.json.age","type":"blob","oid":oid(1)},
                     {"name":"outcome.json.age","type":"blob","oid":oid(2)},
                     {"name":"attempts.jsonl.age","type":"blob","oid":oid(3)},
+                    {"name":"integrity","type":"tree","oid":oid(10),"object":{"entries":
+                        ([1usize, 2, 3].into_iter().filter(|n| !(self.gap && *n == 2)).map(|n|
+                            json!({"name":format!("{n:06}.age"),"type":"blob","oid":oid(10 + n)})
+                        ).collect::<Vec<_>>())}},
                     {"name":"work","type":"tree","oid":oid(8),"object":{"entries":[
                         {"name":"stock","type":"tree","oid":oid(7),"object":{"entries":[
                             {"name":"practice.py.age","type":"blob","oid":oid(4)}]}}]}}]}}})
@@ -273,4 +290,60 @@ fn student_detail_requires_a_fork_of_the_course() {
     let err = student_detail_from(&client(&f), 1, "College/other", "asha/dispatch", Some(key))
         .unwrap_err();
     assert_eq!(err.code, ErrorCode::InvalidArgument);
+}
+
+#[test]
+fn student_detail_shows_checkpoint_interruptions_in_order() {
+    let (f, key) = fake("ADMIN", true);
+    let d = student_detail_from(
+        &client(&f),
+        1,
+        "College/dispatch",
+        "asha/dispatch",
+        Some(key),
+    )
+    .unwrap();
+    assert!(d.recording && d.events_readable && d.events_intact && !d.events_truncated);
+    let actions: Vec<_> = d
+        .events
+        .iter()
+        .map(|e| e.action.as_deref().unwrap())
+        .collect();
+    assert_eq!(actions, ["entered", "away", "returned"]);
+    assert_eq!(d.events[1].module_id.as_deref(), Some("stock"));
+    assert_eq!(d.events[1].session_id, Some(7));
+    // The log is not shown as code.
+    assert!(d.files.iter().all(|f| !f.path.starts_with("integrity/")));
+}
+
+#[test]
+fn a_missing_checkpoint_record_breaks_the_chain() {
+    let (mut f, key) = fake("ADMIN", true);
+    f.gap = true;
+    let d = student_detail_from(
+        &client(&f),
+        1,
+        "College/dispatch",
+        "asha/dispatch",
+        Some(key),
+    )
+    .unwrap();
+    assert!(!d.events_intact);
+    assert_eq!(d.events.len(), 2);
+}
+
+#[test]
+#[allow(deprecated)]
+fn without_the_key_the_log_is_counted_but_not_read() {
+    let (f, _) = fake("ADMIN", true);
+    let d = student_detail_from(
+        &client(&f),
+        1,
+        "College/dispatch",
+        "asha/dispatch",
+        Some(Identity::generate()),
+    )
+    .unwrap();
+    assert!(!d.events_readable);
+    assert!(d.events.is_empty());
 }

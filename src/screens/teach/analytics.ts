@@ -1,6 +1,7 @@
 // Pure gradebook analytics: statuses, course statistics and CSV export (ADR-0033).
 // Everything here works on data already loaded; nothing is stored.
 import type { Gradebook } from "../../ipc/bindings/Gradebook";
+import type { IntegrityEvent } from "../../ipc/bindings/IntegrityEvent";
 import type { StudentRow } from "../../ipc/bindings/StudentRow";
 import type { Tone } from "../../ui/components/StatusBadge";
 
@@ -237,4 +238,81 @@ export function gradebookCsv(book: Gradebook, now: number): string {
     ];
   });
   return [header, ...rows].map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
+}
+
+/** What a checkpoint log action means, in plain words. */
+export const ACTION_TEXT: Record<string, string> = {
+  entered: "Started the checkpoint",
+  away: "Left the KGPractica window",
+  returned: "Came back",
+  clipboard: "Copy, cut or paste blocked",
+  drop: "Drag and drop blocked",
+  shortcut: "Blocked shortcut pressed",
+  lock_unavailable: "Full screen was not available",
+  leaving: "Closed or left the checkpoint",
+};
+
+export interface CheckpointSession {
+  key: string;
+  moduleId: string | null;
+  started: string | null;
+  awayCount: number;
+  /** Seconds between each "away" and the following "returned". */
+  awaySeconds: number;
+  blocked: number;
+  lockUnavailable: boolean;
+}
+
+/** Interruptions per checkpoint attempt, in the order they were taken. */
+export function checkpointSessions(events: IntegrityEvent[]): CheckpointSession[] {
+  const sessions = new Map<string, CheckpointSession & { awaySince: number | null }>();
+  for (const e of events) {
+    if (e.kind !== "checkpoint_focus") continue;
+    const key = `${e.module_id ?? ""}/${String(e.session_id ?? "")}`;
+    const s = sessions.get(key) ?? {
+      key,
+      moduleId: e.module_id,
+      started: null,
+      awayCount: 0,
+      awaySeconds: 0,
+      blocked: 0,
+      lockUnavailable: false,
+      awaySince: null,
+    };
+    const t = Date.parse(e.at);
+    switch (e.action) {
+      case "entered":
+        s.started ??= e.at;
+        break;
+      case "away":
+        s.awayCount += 1;
+        s.awaySince = Number.isNaN(t) ? null : t;
+        break;
+      case "returned":
+      case "leaving":
+        if (s.awaySince !== null && !Number.isNaN(t)) {
+          s.awaySeconds += Math.max(0, Math.round((t - s.awaySince) / 1000));
+        }
+        s.awaySince = null;
+        break;
+      case "clipboard":
+      case "drop":
+      case "shortcut":
+        s.blocked += 1;
+        break;
+      case "lock_unavailable":
+        s.lockUnavailable = true;
+        break;
+    }
+    s.started ??= e.at;
+    sessions.set(key, s);
+  }
+  return [...sessions.values()].map(({ awaySince: _, ...s }) => s);
+}
+
+export function duration(seconds: number): string {
+  if (seconds < 60) return `${String(seconds)} s`;
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return s ? `${String(m)} min ${String(s)} s` : `${String(m)} min`;
 }

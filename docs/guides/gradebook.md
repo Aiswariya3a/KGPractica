@@ -20,6 +20,12 @@ Statuses: *Finished*; *On track*; *Inactive* (no work sent for 7 days); *Integri
 
 Progress by module with every activity and its attempts, checkpoint results and skills, the full attempt history, the student's code and project files, and details such as the placement test, name changes and achievements. **Open fork on GitHub** shows the raw files.
 
+## Checkpoint interruptions
+
+The student page's **Checkpoint log** shows, for each checkpoint attempt, how often the student left the KGPractica window, the total time away, blocked copy, paste, drag-and-drop and shortcuts, and whether full screen was available, followed by the full timeline. The tile at the top counts interruptions.
+
+The app records these only when the course lists at least one key in `trainer_recipients`, because each record is encrypted for trainers (ADR-0012). It stores them in the student's copy as `submissions/integrity/000001.age` and onwards. Reading them needs one of those keys on your device. Each record names the one before it, so the page warns when records are missing or out of order. These records show what the app observed; a determined student can still use another device, so treat them as reasons to talk, not as proof.
+
 ## When names and scores are hidden
 
 For a course that protects submissions, the app needs a key listed in the course's `trainer_recipients`. If yours is not there, the gradebook shows public progress only and says so. Add your public key to the course and publish a new version; students' next submissions are then readable. Work sent earlier stays readable only with the keys it was sent to. Organization owners can import the organization key once with `teaching import-key`.
