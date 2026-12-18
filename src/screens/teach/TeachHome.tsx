@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { routes } from "../../app/routes";
 import type { AppError } from "../../ipc/bindings/AppError";
 import type { TeachingRecipient } from "../../ipc/bindings/TeachingRecipient";
@@ -11,11 +11,14 @@ import { StateView } from "../../ui/components/StateView";
 import { GitHubConnect } from "../github/GitHubConnect";
 import { useGitHubServices } from "../github/services";
 import { PublicKey } from "./PublicKey";
+import { useTeachOrg } from "./useTeachOrg";
 
 /** Teach start page: the trainer's key and the courses they can open a gradebook for. */
 export function TeachHome({ login, id }: { login: string; id: number }) {
   const services = useGitHubServices();
-  const [org, setOrg] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const org = useTeachOrg();
+  const setOrg = (next: string | null) => void navigate(routes.teachHome(next), { replace: true });
   const [search, setSearch] = useState("");
   // Local and instant: the key must not wait for, or depend on, the GitHub course list.
   const key = useQuery<TeachingRecipient, AppError>({
@@ -110,7 +113,7 @@ export function TeachHome({ login, id }: { login: string; id: number }) {
             const protectedCourse = view.encrypted[c.repository];
             return (
               <li key={c.repository}>
-                <Link className="course-tile" to={routes.teachCourse(c.repository)}>
+                <Link className="course-tile" to={routes.teachCourse(c.repository, org)}>
                   <strong>{c.title}</strong>
                   <span className="muted">
                     {c.repository} · version {c.version}

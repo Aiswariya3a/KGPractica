@@ -1,11 +1,14 @@
 /** Every in-app route in one place, so screens never hand-build paths. */
 export const routes = {
   teach: "/teach",
-  /** A course's gradebook in Teach; `repository` is `owner/name`. */
-  teachCourse: (repository: string) => `/teach/course?repo=${encodeURIComponent(repository)}`,
-  /** One student of a course in Teach; `fork` is `owner/name`. */
-  teachStudent: (repository: string, fork: string) =>
-    `/teach/student?repo=${encodeURIComponent(repository)}&student=${encodeURIComponent(fork)}`,
+  /** Teach's course list, for the account (`null`) or an organization. */
+  teachHome: (org?: string | null) => (org ? `/teach?org=${encodeURIComponent(org)}` : "/teach"),
+  /** A course's gradebook in Teach; `repository` is `owner/name`. `org` is where Back returns. */
+  teachCourse: (repository: string, org?: string | null) =>
+    `/teach/course?repo=${encodeURIComponent(repository)}${org ? `&org=${encodeURIComponent(org)}` : ""}`,
+  /** One student of a course in Teach; `fork` is `owner/name`. `org` is where Back returns. */
+  teachStudent: (repository: string, fork: string, org?: string | null) =>
+    `/teach/student?repo=${encodeURIComponent(repository)}&student=${encodeURIComponent(fork)}${org ? `&org=${encodeURIComponent(org)}` : ""}`,
   home: "/home",
   course: "/course",
   lesson: (moduleId: string) => `/learn/${moduleId}`,

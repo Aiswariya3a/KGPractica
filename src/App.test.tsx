@@ -660,5 +660,8 @@ it("switches to an organization and opens a course gradebook", async () => {
   expect(await screen.findByRole("heading", { name: "College course" })).toBeInTheDocument();
   expect(screen.getByText("No students yet")).toBeInTheDocument();
   await user.click(screen.getByRole("link", { name: "← All courses" }));
-  expect(await screen.findByRole("heading", { name: "Your courses" })).toBeInTheDocument();
+  // Back returns to the organization that was chosen, not to personal courses.
+  expect(await screen.findByText("College course")).toBeInTheDocument();
+  expect(screen.queryByText("Personal course")).not.toBeInTheDocument();
+  expect(screen.getByRole("combobox", { name: "Courses from" })).toHaveValue("College");
 });

@@ -10,6 +10,7 @@ import { ProgressBar } from "../../ui/components/ProgressBar";
 import { StateView } from "../../ui/components/StateView";
 import { StatusBadge } from "../../ui/components/StatusBadge";
 import { Tabs } from "../../ui/components/Tabs";
+import { useTeachOrg } from "./useTeachOrg";
 import {
   STATUS_TEXT,
   checkpointAverage,
@@ -22,6 +23,7 @@ import {
 type Tab = "progress" | "checkpoints" | "activity" | "code" | "details";
 
 export function StudentPage({ repository, fork }: { repository: string; fork: string }) {
+  const org = useTeachOrg();
   const detail = useQuery<StudentDetail, AppError>({
     queryKey: ["student", repository, fork],
     queryFn: () => studentDetail(repository, fork),
@@ -34,7 +36,7 @@ export function StudentPage({ repository, fork }: { repository: string; fork: st
   const book = useQueryClient().getQueryData<Gradebook>(["gradebook", repository]);
   return (
     <>
-      <Link className="back-link" to={routes.teachCourse(repository)}>
+      <Link className="back-link" to={routes.teachCourse(repository, org)}>
         ← {book?.title ?? "Gradebook"}
       </Link>
       {detail.isPending ? (

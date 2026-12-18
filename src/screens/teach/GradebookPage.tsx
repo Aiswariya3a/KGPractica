@@ -11,6 +11,7 @@ import { ProgressBar } from "../../ui/components/ProgressBar";
 import { StateView } from "../../ui/components/StateView";
 import { StatusBadge } from "../../ui/components/StatusBadge";
 import { Tabs } from "../../ui/components/Tabs";
+import { useTeachOrg } from "./useTeachOrg";
 import {
   STATUS_TEXT,
   checkpointAverage,
@@ -40,6 +41,7 @@ const STATUS_ORDER: StudentStatus[] = [
 ];
 
 export function GradebookPage({ repository }: { repository: string }) {
+  const org = useTeachOrg();
   const book = useQuery<Gradebook, AppError>({
     queryKey: ["gradebook", repository],
     queryFn: () => courseGradebook(repository),
@@ -50,7 +52,7 @@ export function GradebookPage({ repository }: { repository: string }) {
   });
   return (
     <>
-      <Link className="back-link" to={routes.teach}>
+      <Link className="back-link" to={routes.teachHome(org)}>
         ← All courses
       </Link>
       {book.isPending ? (
@@ -204,6 +206,7 @@ export function GradebookView({
 
 function StudentTable({ book, now }: { book: Gradebook; now: number }) {
   const navigate = useNavigate();
+  const org = useTeachOrg();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<{ key: SortKey; asc: boolean }>({ key: "status", asc: true });
@@ -300,12 +303,12 @@ function StudentTable({ book, now }: { book: Gradebook; now: number }) {
           <tbody>
             {rows.map(({ s, status }) => {
               const cp = checkpointAverage(s);
-              const open = () => void navigate(routes.teachStudent(book.repository, s.fork));
+              const open = () => void navigate(routes.teachStudent(book.repository, s.fork, org));
               return (
                 <tr key={s.fork} className="clickable" onClick={open}>
                   <th scope="row">
                     <Link
-                      to={routes.teachStudent(book.repository, s.fork)}
+                      to={routes.teachStudent(book.repository, s.fork, org)}
                       onClick={(e) => e.stopPropagation()}
                     >
                       {displayName(s)}
