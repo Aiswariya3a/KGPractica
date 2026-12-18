@@ -10,8 +10,9 @@
 // No npm dependencies: plain fetch against the WebDriver HTTP API.
 
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 
 const DRIVER = "http://127.0.0.1:4444";
 const TIMEOUT_MS = 60_000;
@@ -63,8 +64,18 @@ let session;
 let failed = false;
 try {
   await until("tauri-driver", async () => (await fetch(`${DRIVER}/status`)).ok);
+  const tauriOptions = { application: app };
+  if (process.platform === "win32") {
+    // msedgedriver waits for WebView2 to write DevToolsActivePort into the user-data folder it
+    // expects. The app picks its own WebView2 data folder, so on hosted runners the file lands
+    // elsewhere and session creation fails with "DevToolsActivePort file doesn't exist". An
+    // explicit, empty folder (passed on as WEBVIEW2_USER_DATA_FOLDER) puts both in one place.
+    tauriOptions.webviewOptions = {
+      userDataFolder: mkdtempSync(join(tmpdir(), "kgpractica-smoke-webview2-")),
+    };
+  }
   const created = await wd("POST", "/session", {
-    capabilities: { alwaysMatch: { "tauri:options": { application: app } } },
+    capabilities: { alwaysMatch: { "tauri:options": tauriOptions } },
   });
   session = created.sessionId;
 
