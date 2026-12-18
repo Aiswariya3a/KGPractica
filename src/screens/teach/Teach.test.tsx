@@ -16,6 +16,7 @@ import {
 } from "./analytics";
 import { GradebookView } from "./GradebookPage";
 import { StudentView } from "./StudentPage";
+import { chooseOption } from "../../test/select";
 
 const NOW = Date.parse("2026-12-18T12:00:00Z");
 const daysAgo = (n: number) => new Date(NOW - n * 86_400_000).toISOString();
@@ -149,9 +150,9 @@ describe("gradebook screen", () => {
     const tiles = screen.getByText("Need attention", { selector: "dt" }).closest("div");
     expect(within(tiles as HTMLElement).getByText("2")).toBeInTheDocument();
     expect(screen.getAllByRole("row")).toHaveLength(6);
-    await user.selectOptions(screen.getByRole("combobox", { name: "Show" }), "attention");
+    await chooseOption("Show", "Need attention", user);
     expect(screen.getAllByRole("row")).toHaveLength(3);
-    await user.selectOptions(screen.getByRole("combobox", { name: "Show" }), "all");
+    await chooseOption("Show", "All students", user);
     await user.type(screen.getByRole("searchbox", { name: "Find a student" }), "711726");
     expect(screen.getAllByRole("row")).toHaveLength(2);
     expect(screen.getByRole("link", { name: "Asha R" })).toBeInTheDocument();

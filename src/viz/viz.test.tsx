@@ -96,9 +96,8 @@ describe("Stepper", () => {
   it("plays at the chosen speed and stops at the end", async () => {
     vi.useFakeTimers();
     renderStepper(3);
-    fireEvent.change(screen.getByRole("combobox", { name: "Speed" }), {
-      target: { value: "fast" },
-    });
+    fireEvent.click(screen.getByRole("combobox", { name: "Speed" }));
+    fireEvent.click(screen.getByRole("option", { name: "Fast" }));
     fireEvent.click(screen.getByRole("button", { name: "Play" }));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(250);

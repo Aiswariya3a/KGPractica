@@ -12,6 +12,7 @@ import { GitHubConnect } from "../github/GitHubConnect";
 import { useGitHubServices } from "../github/services";
 import { PublicKey } from "./PublicKey";
 import { useTeachOrg } from "./useTeachOrg";
+import { Select } from "../../ui/components/Select";
 
 /** Teach start page: the trainer's key and the courses they can open a gradebook for. */
 export function TeachHome({ login, id }: { login: string; id: number }) {
@@ -59,17 +60,21 @@ export function TeachHome({ login, id }: { login: string; id: number }) {
       </div>
 
       <div className="teach-toolbar">
-        <label>
-          <span>Courses from</span>
-          <select value={org ?? ""} onChange={(e) => setOrg(e.target.value || null)}>
-            <option value="">My courses · @{login}</option>
-            {(view?.organizations ?? (org ? [org] : [])).map((name) => (
-              <option key={name} value={name}>
-                Organization · {name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="toolbar-field">
+          <label htmlFor="teach-owner">Courses from</label>
+          <Select
+            id="teach-owner"
+            value={org ?? ""}
+            onChange={(next) => setOrg(next || null)}
+            options={[
+              { value: "", label: `My courses · @${login}` },
+              ...(view?.organizations ?? (org ? [org] : [])).map((name) => ({
+                value: name,
+                label: `Organization · ${name}`,
+              })),
+            ]}
+          />
+        </div>
         <input
           type="search"
           aria-label="Find a course"

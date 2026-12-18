@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { App } from "./App";
 import type { CourseList } from "./ipc/bindings/CourseList";
 import { APP_INFO, course, mockCommands } from "./test/ipc";
+import { chooseOption } from "./test/select";
 
 function renderApp() {
   const client = new QueryClient({
@@ -653,7 +654,7 @@ it("switches to an organization and opens a course gradebook", async () => {
   renderApp();
   await user.click(await screen.findByRole("link", { name: "Open teaching workspace" }));
   expect(await screen.findByText("Personal course")).toBeInTheDocument();
-  await user.selectOptions(screen.getByRole("combobox", { name: "Courses from" }), "College");
+  await chooseOption("Courses from", "Organization · College", user);
   expect(await screen.findByText("College course")).toBeInTheDocument();
   expect(screen.queryByText("Personal course")).not.toBeInTheDocument();
   await user.click(screen.getByRole("link", { name: /College course/ }));
@@ -663,5 +664,7 @@ it("switches to an organization and opens a course gradebook", async () => {
   // Back returns to the organization that was chosen, not to personal courses.
   expect(await screen.findByText("College course")).toBeInTheDocument();
   expect(screen.queryByText("Personal course")).not.toBeInTheDocument();
-  expect(screen.getByRole("combobox", { name: "Courses from" })).toHaveValue("College");
+  expect(screen.getByRole("combobox", { name: "Courses from" })).toHaveTextContent(
+    "Organization · College",
+  );
 });

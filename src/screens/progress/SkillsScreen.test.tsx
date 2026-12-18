@@ -7,6 +7,7 @@ import { axe } from "vitest-axe";
 import type { CourseOutcome } from "../../ipc/bindings/CourseOutcome";
 import { mockCommands } from "../../test/ipc";
 import { SkillsScreen } from "./SkillsScreen";
+import { chooseOption } from "../../test/select";
 
 function outcome(extra: Partial<CourseOutcome> = {}): CourseOutcome {
   return {
@@ -164,10 +165,7 @@ it("bounds long lists and searches all pages, including secondary modules", asyn
   expect(container.querySelectorAll("li.skill")).toHaveLength(1);
   expect(screen.getByRole("link", { name: "Skill 999" })).toHaveAttribute("href", "/learn/main");
   await userEvent.clear(input);
-  await userEvent.selectOptions(
-    screen.getByRole("combobox", { name: "Filter by module" }),
-    "extra",
-  );
+  await chooseOption("Filter by module", "Extension");
   expect(container.querySelectorAll("li.skill")).toHaveLength(1);
   await userEvent.click(screen.getByRole("button", { name: "Can do 0" }));
   expect(screen.getByText("No skills match these filters.")).toBeInTheDocument();

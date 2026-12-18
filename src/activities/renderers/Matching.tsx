@@ -5,6 +5,7 @@ import type { Common, Item } from "../guards";
 import { defineRenderer } from "../registry";
 import type { RendererProps } from "../types";
 import { feedbackFor, LETTERS, Mark } from "./shared";
+import { Select } from "../../ui/components/Select";
 
 interface MatchingData extends Common {
   left: Item[];
@@ -54,19 +55,16 @@ function Matching({ data, idPrefix, disabled, feedback, onChange }: RendererProp
             <label htmlFor={`${idPrefix}-${l.id}`}>
               <InlineMarkdown>{l.text}</InlineMarkdown>
             </label>
-            <select
+            <Select
               id={`${idPrefix}-${l.id}`}
               value={pairs[l.id] ?? ""}
               disabled={disabled}
-              onChange={(e) => choose(l.id, e.target.value)}
-            >
-              <option value="">Choose…</option>
-              {data.right.map((r, i) => (
-                <option key={r.id} value={r.id}>
-                  {LETTERS[i]}
-                </option>
-              ))}
-            </select>
+              onChange={(next) => choose(l.id, next)}
+              options={[
+                { value: "", label: "Choose…" },
+                ...data.right.map((r, i) => ({ value: r.id, label: LETTERS[i] ?? r.id })),
+              ]}
+            />
             <Mark correct={feedbackFor(feedback, l.id)} />
           </li>
         ))}

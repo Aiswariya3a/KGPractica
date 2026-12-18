@@ -93,7 +93,7 @@
   align-items: end;
   margin: var(--space-4) 0;
 }
-.teach-toolbar label {
+.toolbar-field {
   display: grid;
   gap: var(--space-1);
   font-size: 0.85rem;
@@ -103,7 +103,6 @@
   flex: 1;
   min-width: 14rem;
 }
-.teach-toolbar select,
 .teach-toolbar input[type="search"] {
   padding: 0.6rem 0.8rem;
   font: inherit;

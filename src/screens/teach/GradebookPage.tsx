@@ -26,6 +26,7 @@ import {
   studentStatus,
   type StudentStatus,
 } from "./analytics";
+import { Select } from "../../ui/components/Select";
 
 type Tab = "students" | "modules" | "activities";
 type Filter = "all" | "attention" | "finished" | "not-started";
@@ -277,15 +278,20 @@ function StudentTable({ book, now }: { book: Gradebook; now: number }) {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <label>
-          <span>Show</span>
-          <select value={filter} onChange={(e) => setFilter(e.target.value as Filter)}>
-            <option value="all">All students</option>
-            <option value="attention">Need attention</option>
-            <option value="finished">Finished</option>
-            <option value="not-started">Not started</option>
-          </select>
-        </label>
+        <div className="toolbar-field">
+          <label htmlFor="gradebook-filter">Show</label>
+          <Select<Filter>
+            id="gradebook-filter"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: "all", label: "All students" },
+              { value: "attention", label: "Need attention" },
+              { value: "finished", label: "Finished" },
+              { value: "not-started", label: "Not started" },
+            ]}
+          />
+        </div>
       </div>
       <div className="table-scroll">
         <table className="gradebook">

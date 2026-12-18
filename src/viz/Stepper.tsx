@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { Button } from "../ui/components/Button";
+import { Select } from "../ui/components/Select";
 
 const SPEEDS = { slow: 1200, normal: 600, fast: 250 } as const;
 type Speed = keyof typeof SPEEDS;
@@ -130,11 +131,16 @@ export function Stepper({
         <label htmlFor={speedId} className="visually-hidden">
           Speed
         </label>
-        <select id={speedId} value={speed} onChange={(e) => setSpeed(e.target.value as Speed)}>
-          <option value="slow">Slow</option>
-          <option value="normal">Normal</option>
-          <option value="fast">Fast</option>
-        </select>
+        <Select<Speed>
+          id={speedId}
+          value={speed}
+          onChange={setSpeed}
+          options={[
+            { value: "slow", label: "Slow" },
+            { value: "normal", label: "Normal" },
+            { value: "fast", label: "Fast" },
+          ]}
+        />
       </div>
       <p className="stepper-caption" aria-live="polite">
         {caption(index)}

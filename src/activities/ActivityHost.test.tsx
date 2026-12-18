@@ -11,6 +11,7 @@ import { mockCommands } from "../test/ipc";
 import { activityRegistry } from ".";
 import { ActivityHost } from "./ActivityHost";
 import { NO_MILESTONES } from "../test/results";
+import { chooseOption } from "../test/select";
 
 function progress(id: string, extra: Partial<ActivityProgress> = {}): ActivityProgress {
   return {
@@ -269,9 +270,9 @@ describe("ActivityHost", () => {
       }),
     );
     expect((await axe(container)).violations).toEqual([]);
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "int" }), "B");
+    await chooseOption("int", "B");
     expect(screen.getByRole("button", { name: "Check answer" })).toBeDisabled();
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "str" }), "A");
+    await chooseOption("str", "A");
     await userEvent.click(screen.getByRole("button", { name: "Check answer" }));
     await waitFor(() =>
       expect(calls[0]?.response).toEqual({

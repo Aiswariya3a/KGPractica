@@ -13,6 +13,7 @@ import { Button } from "../../ui/components/Button";
 import { ArrowRightIcon, ChevronDownIcon } from "../../ui/icons";
 import { StatusBadge, type Tone } from "../../ui/components/StatusBadge";
 import { StateView } from "../../ui/components/StateView";
+import { Select } from "../../ui/components/Select";
 
 /** Under ["course-progress"], so finishing an activity or checkpoint refreshes it too. */
 export function useCourseOutcome(contentId: string) {
@@ -287,21 +288,18 @@ function SkillList({ skills }: { skills: SkillProgress[] }) {
           }}
         />
         {modules.size > 1 && (
-          <select
-            aria-label="Filter by module"
+          <Select
+            label="Filter by module"
             value={moduleId}
-            onChange={(e) => {
-              setModuleId(e.target.value);
+            onChange={(next) => {
+              setModuleId(next);
               setPage(0);
             }}
-          >
-            <option value="">All modules</option>
-            {Array.from(modules, ([id, title]) => (
-              <option key={id} value={id}>
-                {title}
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: "", label: "All modules" },
+              ...Array.from(modules, ([id, title]) => ({ value: id, label: title })),
+            ]}
+          />
         )}
       </div>
       <div className="skill-filter" role="group" aria-label="Show skills">
